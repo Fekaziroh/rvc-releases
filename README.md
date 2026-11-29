@@ -81,11 +81,36 @@ Nome, foto, tema e configurações ficam guardados no seu PC e continuam depois 
 As versões são numeradas 0.x.y. Cada versão sai primeiro como **experimental** (marcada como *Pre-release*), para
 testar; quando está boa, vira a versão oficial e chega a todo mundo pela atualização automática.
 
-## Privacidade
+## Privacidade e segurança
 
-Tudo fica no seu PC e na rede do Radmin do seu grupo. O RVC não tem conta, não coleta dados e não manda nada para
-nenhum servidor dele. A única coisa que vai para a internet é a pergunta ao GitHub se há versão nova (ao abrir e a
-cada 6 horas). A voz, a transmissão, o seu nome e a sua foto só circulam entre os PCs da sua rede do Radmin.
+O RVC não tem conta, não tem servidor próprio e não coleta nem envia dados de uso.
+
+**O que fica só entre os PCs da sua rede do Radmin:** voz, transmissão, mensagens, anexos, seu nome, sua foto e seu status.
+
+**O que vai para a internet, e só quando você usa:**
+
+| O quê | Para onde | Quando |
+|---|---|---|
+| Procurar versão nova | GitHub | Ao abrir o app e a cada 6 horas (dá para desligar em Aplicativo). |
+| GIFs e figurinhas animadas | GIPHY | Só ao abrir o painel de GIF. |
+| Prévia de links (título e imagem) | O site do link | Ao receber um link; dá para desligar em Aplicativo. |
+| Clima no relógio | Open-Meteo | Só se você ligar o clima. |
+
+**O que fica guardado no seu PC:** perfil, conversas e anexos, na pasta `%LOCALAPPDATA%\app.sala.voz`. Apagar essa pasta
+apaga tudo. As conversas ficam em arquivos comuns, sem senha, como na maioria dos apps de conversa.
+
+**Cuidados que o app já tem:**
+- Só instala atualizações assinadas com a chave do RVC.
+- Só conversa com PCs da rede do Radmin (endereços 26.x); o resto é ignorado.
+- Mensagens assinadas por quem escreveu, para ninguém inventar mensagem em nome de outra pessoa.
+- Limites de tamanho e de quantidade para tudo o que chega de outros PCs.
+- A prévia de links não acessa endereços da sua rede local.
+
+**O que ainda não tem:** quem está na mesma rede do Radmin vê as salas e pode entrar, e as mensagens dependem da
+criptografia do próprio Radmin. Um código do grupo e a criptografia do próprio RVC estão nos planos.
+
+Achou um problema de segurança? Abra um [relato de problema](https://github.com/Fekaziroh/rvc-releases/issues/new/choose)
+sem detalhes de como explorar e peça um contato privado.
 
 ## Assinatura do código
 
