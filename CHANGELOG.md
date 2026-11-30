@@ -15,6 +15,10 @@ Inclui tudo da 1.2.5.
 - No estilo Doca, a barra se esconde sozinha dentro do servidor; uma setinha no pé da tela traz de volta.
 - Depois de atualizar, as novidades mostram todas as versões que você pulou.
 - Caixas de texto e a Doca viram o padrão.
+- Tela própria de mensagens, pelo balão da barra.
+- Foto e banner em GIF grande ficam menores e continuam animados.
+- Foto em GIF só mexe com o mouse em cima, na lista de online, ou quando a pessoa fala.
+- Modo calmo trava os GIFs e mostra a personalização dos outros no padrão.
 
 ### Aparência e personalização
 - Configurações novas, com o seu cartão no alto.
@@ -26,11 +30,17 @@ Inclui tudo da 1.2.5.
 - Rastro do mouse mais sutil, com cor que segue o tema.
 - Aparência em grupos, com prévia do chat.
 - Ícone com as cores de cada tema.
+- Fundos: Padrão, Céu, Pasto e Onda; bolhas e gradiente viram opções do Padrão.
+- Hora e visto embaixo da última bolha; a sua bolha com o tom do tema.
+- Início e servidor trocam sem uma tela por cima da outra; a barra muda de tamanho e se esconde com animação.
 
 ### Correções
 - Conversas perdiam as mensagens mais antigas.
 - Mensagem apagada continuava aparecendo na lista de conversas.
 - Troca entre o início e o servidor travava.
+- Foto esticada na lista da sala.
+- Arrastar a coluna soltava ela da borda.
+- Som de trocar de aba nas Configurações repetitivo.
 
 ## RVC! 1.2.5 (experimental)
 
