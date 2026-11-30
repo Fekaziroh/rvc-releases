@@ -2,6 +2,36 @@
 
 Todas as versões do RVC, da mais nova para a mais antiga. Versões marcadas como *experimental* ainda estão em teste.
 
+## RVC! 1.2.6 (experimental)
+
+Inclui tudo da 1.2.5.
+
+### Novidades
+- Mensagens antigas não são mais apagadas: passando de 3.000 numa conversa, vão para o histórico e voltam ao rolar para cima.
+- Atalho para ligar e desligar o apertar para falar, mesmo com o jogo aberto.
+- Live de outra pessoa só abre quando você clica em Assistir (ou sozinha, em Aplicativo).
+- Botão direito na tela inicial: servidor, conversas, novo grupo e configurações.
+- Colunas recolhem e abrem puxando pela beira.
+- No estilo Doca, a barra se esconde sozinha dentro do servidor; uma setinha no pé da tela traz de volta.
+- Depois de atualizar, as novidades mostram todas as versões que você pulou.
+- Caixas de texto e a Doca viram o padrão.
+
+### Aparência e personalização
+- Configurações novas, com o seu cartão no alto.
+- Cada tela inicial tem o seu jeito dentro do servidor: barra na Doca, abas no Gadgets, trilho de bolhas no Bolhas e categorias no Menu cruzado.
+- Gadgets em mesa de blocos.
+- Céu com nuvens novas.
+- Pasto (antes Colina) com nuvens andando e morros que acompanham o mouse.
+- Bolhas e estouros variados, com som de pop.
+- Rastro do mouse mais sutil, com cor que segue o tema.
+- Aparência em grupos, com prévia do chat.
+- Ícone com as cores de cada tema.
+
+### Correções
+- Conversas perdiam as mensagens mais antigas.
+- Mensagem apagada continuava aparecendo na lista de conversas.
+- Troca entre o início e o servidor travava.
+
 ## RVC! 1.2.5 (experimental)
 
 Inclui tudo da 1.2.4.
