@@ -19,12 +19,15 @@ Inclui tudo da 1.2.5.
 - Foto e banner em GIF grande ficam menores e continuam animados.
 - Foto em GIF só mexe com o mouse em cima, na lista de online, ou quando a pessoa fala.
 - Modo calmo trava os GIFs e mostra a personalização dos outros no padrão.
+- Molduras novas: Folha, Vidro, Cromo, Neon, Bolha e Orvalho, cada uma com duas versões (segure o clique para escolher).
+- AO VIVO na lista de salas abre a live.
+- Prévia das opções da aba do meio.
 
 ### Aparência e personalização
 - Configurações novas, com o seu cartão no alto.
 - Cada tela inicial tem o seu jeito dentro do servidor: barra na Doca, abas no Gadgets, trilho de bolhas no Bolhas e categorias no Menu cruzado.
 - Gadgets em mesa de blocos.
-- Céu com nuvens novas.
+- Céu com nuvens de volume, com a luz do sol atravessando.
 - Pasto (antes Colina) com nuvens andando e morros que acompanham o mouse.
 - Bolhas e estouros variados, com som de pop.
 - Rastro do mouse mais sutil, com cor que segue o tema.
@@ -33,6 +36,7 @@ Inclui tudo da 1.2.5.
 - Fundos: Padrão, Céu, Pasto e Onda; bolhas e gradiente viram opções do Padrão.
 - Hora e visto embaixo da última bolha; a sua bolha com o tom do tema.
 - Início e servidor trocam sem uma tela por cima da outra; a barra muda de tamanho e se esconde com animação.
+- Mensagens com Conversas no título e transição ao abrir.
 
 ### Correções
 - Conversas perdiam as mensagens mais antigas.
@@ -41,6 +45,17 @@ Inclui tudo da 1.2.5.
 - Foto esticada na lista da sala.
 - Arrastar a coluna soltava ela da borda.
 - Som de trocar de aba nas Configurações repetitivo.
+- Microfone abaixava de volume sozinho.
+- Céu, Pasto e Onda não se mexiam.
+- Bolhas ligadas pelo menu do fundo não mexiam nem estouravam.
+- Live escondida sumia atrás das pessoas da chamada.
+- Volume da pessoa saía para fora do cartão.
+- Barra de baixo cobria a caixa de mensagem.
+- Coluna mudava de tamanho entre servidor e mensagens.
+- Som do apertar para falar alto demais.
+
+### Desempenho
+- Live mais estável em conexão com perda de pacotes.
 
 ## RVC! 1.2.5 (experimental)
 
