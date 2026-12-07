@@ -2,6 +2,35 @@
 
 Todas as versões do RVC, da mais nova para a mais antiga. Versões marcadas como *experimental* ainda estão em teste.
 
+## RVC! 1.2.7 (experimental)
+
+Inclui tudo da 1.2.6.
+
+### Novidades
+- Arraste uma pessoa para outra sala para mover.
+- Cor da moldura Neon.
+- Prévia do rastro do mouse nas Configurações.
+- AO VIVO sempre leva até a live, mesmo com ela escondida.
+- Na Doca, a barra fica presa embaixo do painel do meio, sempre à vista.
+- Nuvens do Céu andando devagar.
+
+### Correções
+- Live travando e perdendo qualidade com som ligado ou com várias pessoas assistindo.
+- Ligar o Céu travava a janela por um instante.
+- Bolinha de fala acendia com o áudio desligado.
+- Nome com fonte escolhida ficava diferente no claro e no escuro.
+- Saudação do início ilegível no tema Claro com céu de noite.
+- Rastro do mouse comprido demais, e nenhum aparecia marcado.
+- Botões Padrão e Gel do menu rápido não mudavam de estilo.
+- Barra de baixo mudava de tamanho ao sair do início.
+
+### Aparência e personalização
+- Lua com crateras e mares.
+- Nuvens mais limpas, sem granulado.
+- Bolhas e gradiente dentro do fundo Padrão.
+- Sons de abrir e fechar as Configurações mais suaves.
+- Silenciado só para você com ícone próprio.
+
 ## RVC! 1.2.6 (experimental)
 
 Inclui tudo da 1.2.5.
