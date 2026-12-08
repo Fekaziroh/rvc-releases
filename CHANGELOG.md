@@ -2,6 +2,20 @@
 
 Todas as versões do RVC, da mais nova para a mais antiga. Versões marcadas como *experimental* ainda estão em teste.
 
+## RVC! 1.2.8 (experimental)
+
+Inclui tudo da 1.2.7.
+
+### Desempenho
+- Live com pouca internet baixa a resolução em vez de ficar quadriculada.
+- Som da live comprimido: gasta 10 vezes menos internet de quem transmite.
+- Live começa direto na qualidade que a sua internet aguenta.
+
+### Correções
+- Live quadriculada para todos quando uma pessoa tinha internet ruim.
+- Live ruim para quem assistia pelo PC de alguém que também transmitia.
+- Ping e voz piorando durante a live com várias pessoas assistindo.
+
 ## RVC! 1.2.7 (experimental)
 
 Inclui tudo da 1.2.6.
