@@ -6,10 +6,14 @@ Todas as versões do RVC, da mais nova para a mais antiga. Versões marcadas com
 
 Inclui tudo da 1.2.7.
 
+### Novidades
+- Aviso de conexão instável ao lado de quem está com o ping variando.
+
 ### Desempenho
 - Live com pouca internet baixa a resolução em vez de ficar quadriculada.
 - Som da live comprimido: gasta 10 vezes menos internet de quem transmite.
 - Live começa direto na qualidade que a sua internet aguenta.
+- Live para de subir e cair a qualidade toda hora com o ping oscilando.
 
 ### Correções
 - Live quadriculada para todos quando uma pessoa tinha internet ruim.
