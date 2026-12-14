@@ -1001,6 +1001,11 @@ async function encherListaArmaz(k, lista) {
     else if (tipo === 'video') { const v = el('video'); v.muted = true; v.preload = 'metadata'; v.src = 'http://anexo.localhost/' + x.nome + '#t=0.5'; prev.append(v, el('span', 'armaz-play')); prev.lastChild.append(icone('play')); }
     else prev.append(el('span', 'armaz-ext', (nome.includes('.') ? nome.split('.').pop() : '?').slice(0, 4).toUpperCase()));
     const pe = el('div', 'armaz-pe'); pe.append(el('b', '', nome), el('small', '', tamanho(x.tam)));
+    // clicar abre: imagem no visualizador do app; vídeo e o resto no programa do Windows
+    c.onclick = () => {
+      if (tipo === 'image') abrirImagem(null, { id: 'armaz-' + x.nome, de: eu.id, nome: x.meu ? eu.nome : '', ts: x.ts, anexo: { nome: x.nome, original: nome, tam: x.tam, mime: 'image/' } });
+      else invoke('anexo_abrir', { nome: x.nome, pasta: false }).catch(() => aviso('Não foi possível abrir.', true));
+    };
     c.append(prev, pe, apagarBtn(x, nome, x.meu ? 'Apagar|Quem ainda não baixou não consegue mais' : 'Apagar|Baixa de novo de quem ainda tiver', c));
     grade.append(c);
   }
@@ -1564,10 +1569,12 @@ function ligarBotoes() {
   logo.onclick = async () => {
     if (st.atualizacao) { instalarAtualizacao(); return; }
     if (logo.classList.contains('procurando')) return;
+    som('aba');
+    UI.animar(logo, [{ transform: 'scale(1)' }, { transform: 'scale(.8)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 380, easing: UI.SUAVE });
     logo.classList.add('procurando');
-    const r = await verificarAtualizacao(true);
-    logo.classList.remove('procurando');
-    UI.dicaRapida(logo, r === null ? 'Sem conexão com o GitHub.' : r ? `Versão ${r} disponível. Clique de novo para atualizar.` : 'Versão mais recente instalada.');
+    const [r] = await Promise.all([verificarAtualizacao(true), new Promise((ok) => setTimeout(ok, 700))]); // a animação aparece mesmo com resposta rápida
+    logo.classList.toggle('procurando', false);
+    balaoLogo(logo, r === null ? 'Sem conexão' : r ? `${r} disponível` : 'Atualizado', r === null ? 'erro' : r ? 'nova' : 'ok');
   };
   logo.onkeydown = (e) => { if (e.key === 'Enter') logo.onclick(); };
   logo.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); abrirConfig('sobre'); };
@@ -1763,4 +1770,17 @@ async function renderRedeVirtual() {
   }
   $('rede-status').textContent = txt;
   $('rede-ip').textContent = st.rede.ip || '–';
+}
+
+/** Resposta do clique no logo: uma pílula de vidro que sai de trás dele e volta (no lugar da dica de texto). */
+function balaoLogo(logo, texto, tipo) {
+  document.querySelector('.balao-logo')?.remove();
+  const b = el('div', 'balao-logo ' + tipo);
+  b.append(icone(tipo === 'ok' ? 'check' : tipo === 'nova' ? 'baixar' : 'fechar'), el('span', '', texto));
+  document.body.append(b);
+  const r = logo.getBoundingClientRect();
+  b.style.right = (innerWidth - r.left + 8) + 'px'; b.style.top = (r.top + r.height / 2) + 'px';
+  som(tipo === 'erro' ? 'fechar' : 'chegou');
+  UI.animar(b, [{ opacity: 0, transform: 'translate(14px, -50%) scale(.9)' }, { opacity: 1, transform: 'translate(0, -50%)' }], { duration: 260, easing: UI.SUAVE });
+  setTimeout(() => { const a = UI.animar(b, [{ opacity: 1 }, { opacity: 0, transform: 'translate(10px, -50%)' }], { duration: 220, fill: 'forwards' }); (a?.finished || Promise.resolve()).catch(() => {}).then(() => b.remove()); }, 1800);
 }

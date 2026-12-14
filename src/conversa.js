@@ -1937,7 +1937,8 @@ function abrirImagem(a, m) {
   const c = box ? convs.get(box._conv) : null;
   const lista = (c?.msgs || [m]).filter((x) => x.anexo?.mime.startsWith('image/') && (x.de === eu.id || temAnexo.get(x.anexo.nome) > 0));
   let i = Math.max(0, lista.findIndex((x) => x.id === m.id));
-  const v = el('div', 'ver-imagem');
+  // diálogo: fica por cima de tudo, até das configurações (o Armazenamento abre imagens de lá)
+  const v = el('dialog', 'ver-imagem');
   v.tabIndex = -1;
   const palco = el('div', 'ver-palco');
   const img = el('img'); img.draggable = false;
@@ -1979,7 +1980,9 @@ function abrirImagem(a, m) {
   v.append(palco, info, barra);
   if (lista.length > 1) v.append(ant, prox);
   document.body.append(v);
-  v._fechar = () => v.remove();
+  v._fechar = () => { if (v.open) v.close(); v.remove(); };
+  v.addEventListener('cancel', (e) => { e.preventDefault(); fecharImagem(); });
+  v.showModal();
   mostrar();
   v.focus();
   // fechar clicando fora da imagem; roda do mouse dá zoom; arrastar move quando ampliada

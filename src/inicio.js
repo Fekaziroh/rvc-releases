@@ -485,3 +485,8 @@ function renderDocaServidor() {
   if (mudaram.length && !UI.semMovimento()) { void pil.offsetWidth; for (const b of mudaram) b.classList.toggle('na-chamada'); }
   else for (const b of mudaram) b.classList.toggle('na-chamada');
 }
+// som baixinho nos ícones da barra (início, servidores, mensagens, busca, configurações)
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('#barra-srv .ini-pilula .ic, #barra-srv .ini-pilula .doca-item, #barra-srv #btn-config');
+  if (b && !b.disabled) som('aba');
+}, true);
