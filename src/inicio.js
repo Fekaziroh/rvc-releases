@@ -58,7 +58,7 @@ async function abrirMensagens(id) {
   const vindoDoServidor = !noInicio && !st.modoMsgs;
   st.modoMsgs = true;
   // do início: a conversa já carregada antes de a tela entrar (carregar no meio da animação dava solavancos)
-  const alvo = id || st.dm || dmsRecentes()[0]?.[0];
+  const alvo = id || st.dm; // sem conversa escolhida: a tela inicial das mensagens
   if (alvo) await abrirDm(alvo); else { st.verSala = null; render(); }
   if (noInicio) mostrarInicio(false);
   renderDocaServidor();

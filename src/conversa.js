@@ -1422,6 +1422,10 @@ function desenharPainel(box, id) {
   montarPainel(box);
   const trocou = box._conv !== id;
   box._conv = id;
+  // cada conversa guarda o que estava sendo escrito nela
+  const campo = box.querySelector('.escrever textarea');
+  if (trocou && campo) { (box._rasc ||= {})[box._conv0] = campo.value; campo.value = box._rasc[id] || ''; campo.dispatchEvent(new Event('input')); }
+  box._conv0 = id;
   if (trocou) box._limite = 200;
   // outra conversa: as mensagens chegam deslizando de leve (não na primeira vez que o painel aparece)
   if (trocou && box._jaMostrou) UI.animar(box._msgs, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: UI.SUAVE });

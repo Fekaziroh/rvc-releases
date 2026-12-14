@@ -3173,14 +3173,14 @@ dialog:not([open])::backdrop { opacity: 0; }
 .ini-pilula .ic.mais { width: 0; margin: 0 -2px; opacity: 0; overflow: hidden; transition: width .25s var(--suave), opacity .15s, margin .25s var(--suave); }
 /* só com o mouse parado nos servidores (ou no próprio +); abre com atraso e fecha devagar, para a pílula não crescer debaixo do clique */
 .ini-pilula .ic.mais { transition-delay: .5s; }
-.ini-pilula:has(.doca-item.srv:hover, .ic.mais:hover) .ic.mais, .ini-pilula .ic.mais:focus-visible { width: 30px; margin: 0; opacity: 1; transition-delay: .35s; }
+.ini-pilula:has(.doca-item.srv:hover, .ic.mais:hover) .ic.mais, .ini-pilula .ic.mais:focus-visible { width: 32px; margin: 0; opacity: 1; transition-delay: .35s; }
 .ini-pilula .ic.mais .icone-svg { width: 16px; height: 16px; }
 /* colunas com o mesmo vidro da barra (aro claro em vez da borda), sem desfoque ao vivo */
 .app > .vidro { border-color: transparent; box-shadow: inset 1.5px 1.5px 0 -.5px var(--vl-aro), inset -1px -1px 0 -.5px var(--vl-aro2), inset 0 0 16px -6px var(--vl-halo), 0 14px 30px -14px var(--sombra), 0 2px 6px -2px var(--sombra); }
 .app > .vidro, .barra-srv { --vl-aro: rgba(255,255,255,.95); --vl-aro2: rgba(255,255,255,.45); --vl-halo: rgba(255,255,255,.45); }
 :root[data-tema="escuro"] .app > .vidro { --vl-aro: rgba(255,255,255,.4); --vl-aro2: rgba(255,255,255,.12); --vl-halo: rgba(255,255,255,.1); }
-.ini-pilula .sep + .ic.mais { width: 30px; margin: 0; opacity: 1; } /* sem servidor nenhum: o + fica à vista */
-.barra-srv > .painel-eu { min-width: 0; overflow: clip; overflow-clip-margin: 10px; } /* clip com margem: encolhe sem cortar a sombra dos botões */
+.ini-pilula .sep + .ic.mais { width: 32px; margin: 0; opacity: 1; } /* sem servidor nenhum: o + fica à vista */
+.barra-srv > .painel-eu { min-width: 0; overflow: clip; overflow-clip-margin: 18px; } /* clip com margem: encolhe sem cortar a sombra dos botões */
 .barra-srv > .painel-eu > .eu { flex: 0 1 auto; min-width: 44px; overflow: clip; overflow-clip-margin: 6px; }
 .barra-srv .pil-eu { flex: 0 1 auto; min-width: 0; }
 .barra-srv .cartao-voz { flex: 0 1 auto; }
@@ -3811,3 +3811,6 @@ dialog:not(.dlg-config):not(.dlg-ligacao) { transition: --bolha-x 2.6s cubic-bez
 .barra-srv .eu:hover #eu-status:not([data-tag=""])::after, .ini-eu:hover small:not([data-tag=""])::after { translate: none; }
 /* aba escolhida das configurações: o destaque é só o marcador que desliza (a aba acendia na hora e ficavam dois destaques no caminho) */
 #dlg-config .config-aba.sel { background: none; box-shadow: none; border-color: transparent; }
+/* campo de mensagem: cresce até o limite e rola com a roda ou as setas, sem barra */
+.escrever textarea { scrollbar-width: none; }
+.escrever textarea::-webkit-scrollbar { display: none; }

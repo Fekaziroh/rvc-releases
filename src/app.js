@@ -249,6 +249,7 @@ document.addEventListener('keydown', (e) => {
     // num campo com texto, o Esc é do campo; o campo de mensagem vazio não segura
     || (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) && (document.activeElement.value || !document.activeElement.closest('.escrever')));
   if (aberto) return;
+  if (st.modoMsgs && (st.dm || st.verSala)) { st.dm = null; st.verSala = null; render(); return; } // primeiro fecha a conversa (fica a tela das mensagens)
   if (st.modoMsgs) { st.modoMsgs = false; st.dm = null; st.verSala = null; render(); mostrarInicio(true); return; } // mensagens abertas: volta ao início
   if (st.dm || st.verSala) { fecharDm(); return; }
   if (!document.querySelector('.app').classList.contains('mr')) alternarColuna('meio');
