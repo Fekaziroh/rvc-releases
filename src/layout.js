@@ -296,7 +296,7 @@ function esquecerTeste(id) {
 // as duas cópias de teste da 1.1.0/1.1.1 entraram nas listas antes de existir a marca "teste"
 const TESTES_ANTIGOS = ['14e0df47-e99e-4718-a7ed-0deb44211393', '06ac2b97-360e-4c6b-a69c-e1ec7288803a'];
 function limparTestesAntigos() {
-  if (st.rede.perfil && st.rede.perfil !== 'principal') return; // as próprias cópias de teste guardam umas às outras
+  if (souCopiaTeste()) return; // as próprias cópias de teste guardam umas às outras
   for (const id of TESTES_ANTIGOS) if (id !== eu.id && (eu.conhecidos[id] || eu.dms[id])) { delete eu.conhecidos[id]; delete eu.dms[id]; salvarEmBreve(); }
 }
 

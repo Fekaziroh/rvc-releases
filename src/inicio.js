@@ -461,6 +461,9 @@ function renderDocaServidor() {
   const antes = new Set([...barra.querySelectorAll('.doca-item.na-chamada')].map((b) => b.dataset.srv));
   const mudaram = [...pil.querySelectorAll('.doca-item[data-srv]')].filter((b) => antes.has(b.dataset.srv) !== b.classList.contains('na-chamada'));
   for (const b of mudaram) b.classList.toggle('na-chamada');
+  // a foto de cada servidor é a mesma de antes (refeita, ela piscava cada vez que alguém entrava ou saía)
+  const velhas = new Map([...barra.querySelectorAll('.doca-item[data-srv] > .doca-foto')].map((f) => [f.parentNode.dataset.srv, f]));
+  for (const f of pil.querySelectorAll('.doca-item[data-srv] > .doca-foto')) { const v = velhas.get(f.parentNode.dataset.srv); if (v && v.outerHTML === f.outerHTML) f.replaceWith(v); }
   barra.querySelector('.barra-meio').replaceChildren(pil);
   if (mudaram.length && !UI.semMovimento()) { void pil.offsetWidth; for (const b of mudaram) b.classList.toggle('na-chamada'); }
   else for (const b of mudaram) b.classList.toggle('na-chamada');

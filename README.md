@@ -2,7 +2,7 @@
 
 Voice, chat and screen sharing for a group of friends. No server, no account, no subscription.
 
-[Português](README.pt-BR.md)
+[![English](https://img.shields.io/badge/English-2b6cb0?style=for-the-badge)](README.md) [![Português](https://img.shields.io/badge/Portugu%C3%AAs-444?style=for-the-badge)](README.pt-BR.md)
 
 [![Download for Windows](https://img.shields.io/badge/Download-RVC--Setup.exe-2ea44f?style=for-the-badge)](https://github.com/Fekaziroh/rvc-releases/releases/latest)
 [![Version](https://img.shields.io/github/v/release/Fekaziroh/rvc-releases?include_prereleases&style=for-the-badge&label=version&color=444)](https://github.com/Fekaziroh/rvc-releases/releases)
@@ -11,7 +11,7 @@ Voice, chat and screen sharing for a group of friends. No server, no account, no
 > [!NOTE]
 > RVC is an independent hobby project, not affiliated with Famatech (Radmin VPN), Tailscale or any other voice app. Group code, Tailscale and encrypted chat history arrive with version 1.3.
 
-![RVC! home screen](docs/img/inicio.png)
+![RVC! home screen](docs/img/inicio-en.png)
 
 ## What it does
 
@@ -20,18 +20,53 @@ Voice, chat and screen sharing for a group of friends. No server, no account, no
 - **Play together.** Hand keyboard, mouse or a virtual controller to whoever is watching.
 - **Chat.** Rooms and direct messages, with photos, video, audio, GIFs, stickers, polls and reactions.
 - **Friends.** Usernames, friend requests, mutual friends and servers.
-- **Looks.** Glass themes (Aero, Light, Dark, Color), sky and meadow backgrounds that follow the time of day.
+- **Looks.** Glass themes (Aero, Light, Dark, Color) and animated backgrounds.
 
 Windows 10 and 11 only.
+
+## A quick tour
+
+### Servers and rooms
+
+Each server has its own voice channels and the list of who is online. An empty channel is free: the first one to click hosts it, and the others join in one click. Click a person to see their profile, what they are playing and to message them.
+
+![Server with rooms, chats and the online list](docs/img/servidor-en.png)
+
+### Chat
+
+Room chat and direct messages, also in groups. Messages go PC to PC; whoever was offline gets them when they come back.
+
+![Group chat](docs/img/conversa-en.png)
+
+### Screen sharing
+
+Click share, pick the screen or window and choose **Quality** (1080p, 1440p, native) and **Frames per second** (30, 60, 90), with a live preview. The bitrate is set on its own: about 6 Mbps for 1080p60, less when the screen is still. If the connection or the PC can't keep up, the app keeps the frame rate and lowers the resolution.
+
+Each viewer receives their own copy of the stream, so your upload needs roughly *bitrate × viewers*.
+
+### Looks
+
+Pick the theme, background and buttons in Settings, or right-click the background for the quick menu.
+
+| Settings | Quick menu |
+|---|---|
+| ![Appearance settings](docs/img/aparencia-en.png) | ![Quick menu with themes and backgrounds](docs/img/temas-en.png) |
 
 ## How the network works
 
 There is no RVC server. The apps find each other on a network the group already shares and talk directly, PC to PC:
 
 - **Radmin VPN** or **Tailscale** (virtual LAN);
-- **IPv6 or a public IP**, swapping a short code (does not work behind CGNAT).
+- **IPv6**, swapping a short code. Works even behind CGNAT, as long as both ISPs provide IPv6;
+- **public IPv4**, same code, but it needs a real public IP (does not work behind CGNAT).
 
 An optional **group code** encrypts the presence announcements: only people with the same code see and reach each other.
+
+## Getting started
+
+1. Everyone joins the same network: a Radmin VPN network or the same Tailscale account (or uses IPv6, see above).
+2. Install RVC! and pick your name and username.
+3. Friends on the network show up on their own. Create a server, share the invite and talk.
 
 ## Install
 

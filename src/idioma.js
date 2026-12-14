@@ -187,7 +187,7 @@ const EN = {
 // textos com partes que mudam (nome, número, hora...): a parte do meio é traduzida também, se der
 const EN_PADROES = [
   [/^Entrar no (.+)$/, 'Join $1'], [/^Você cutucou (.+) · (.+) às (.+)$/, 'You nudged $1 · $2 at $3'], [/^(.+) te cutucou · (.+) às (.+)$/, '$1 nudged you · $2 at $3'], [/^(\d+) · (\d+) online$/, '$1 · $2 online'], [/^Expulsar (.+)\?$/, 'Kick $1?'], [/^Banir (.+)\?$/, 'Ban $1?'], [/^Banidos · (\d+)$/, 'Banned · $1'], [/^O (.+) foi excluído\.$/, '$1 was deleted.'], [/^Você foi banido do (.+)\.$/, 'You were banned from $1.'], [/^Você foi expulso do (.+)\.$/, 'You were kicked from $1.'], [/^Você entrou no (.+)\.$/, 'You joined $1.'], [/^Sair do (.+)\?$/, 'Leave $1?'], [/^No máximo (\d+) servidores\.$/, 'Up to $1 servers.'], [/^(\d+) membros$/, '$1 members'], [/^O dono \((.+)\) pode tudo\.$/, 'The owner ($1) can do everything.'], [/^Cargo (\d+)$/, 'Role $1'], [/^(.+) liberados\.$/, '$1 freed.'], [/^Tirar (.+)$/, (_, a) => 'Remove ' + (traduzirMiolo(a) ?? a)], [/^Pacote de (.+)$/, (_, a) => (traduzirMiolo(a) ?? a) + ' pack'], [/^Volume de (.+)$/, "$1's volume"], [/^(.+) tirou você da sala\.$/, '$1 removed you from the room.'],
-  [/^(.+) moveu você para (.+)\.$/, '$1 moved you to $2.'], [/^Atualizar para a (.+)$/, 'Update to $1'], [/^Versão (\S+)$/, 'Version $1'],
+  [/^(.+) moveu você para (.+)\.$/, '$1 moved you to $2.'], [/^Atualizar para a (.+)$/, 'Update to $1'], [/^Conversar com (.+)$/, 'Message $1'], [/^Você: (.+)$/, 'You: $1'], [/^Você, (.+)$/, 'You, $1'], [/^Versão (\S+)$/, 'Version $1'],
   [/^RVC! (\S+) disponível$/, 'RVC! $1 available'], [/^Clique para atualizar$/, 'Click to update'], [/^Clique para procurar atualização$/, 'Click to check for updates'],
   [/^(\d+) online\.?$/, '$1 online'], [/^Versão (\S+) disponível$/, 'Version $1 available'], [/^Versão (\S+) · verificado às (.+)$/, 'Version $1 · checked at $2'],
   [/^Instalar a versão (.+)\?$/, 'Install version $1?'], [/^Baixando a versão (.+)…$/, 'Downloading version $1…'], [/^Novidades desde a (.+)$/, "What's new since $1"],
@@ -294,6 +294,7 @@ function aplicarIdioma() {
     observador.disconnect(); observador = null;
     destraduzir(document.body);
   }
+  if (typeof forcarInicio === 'function') forcarInicio(); // a data do Início vem formatada no idioma
 }
 
 // ------------------------------------------------------------ teste rápido (no console das cópias de teste)

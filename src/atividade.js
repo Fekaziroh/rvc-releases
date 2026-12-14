@@ -139,7 +139,8 @@ const semTraduzir = (tag, cls, t) => { const e = el(tag, cls, t); e.translate = 
 /** Linha da lista de online: "Jogando X" / "Ouvindo Spotify". */
 function linhaAtividade(p) {
   const a = atividadeDe(p);
-  return a.jogo ? 'Jogando ' + a.jogo : a.musica ? 'Ouvindo ' + (a.musApp || 'música') : '';
+  const en = eu.idioma === 'en'; // vai num lugar que não se traduz (é texto da pessoa)
+  return a.jogo ? (en ? 'Playing ' : 'Jogando ') + a.jogo : a.musica ? (en ? 'Listening to ' : 'Ouvindo ') + (a.musApp || (en ? 'music' : 'música')) : '';
 }
 
 /** Bloco do cartão: jogando agora, ouvindo e a coleção. */
@@ -147,7 +148,7 @@ function blocoAtividade(p) {
   const a = atividadeDe(p), box = el('div', 'perfil-atv');
   if (a.jogo) {
     const l = el('div', 'atv-linha'), ic = el('span', 'atv-ic' + classeJogo(a, a.jogo, true)); ic.append(iconeJogo(a, a.jogo, true));
-    const t = el('div', 'txt'); t.append(el('small', '', 'Jogando'), semTraduzir('b', '', a.jogo), el('small', '', 'há ' + tempoJogando(Date.now() - a.jogoDesde)));
+    const t = el('div', 'txt'); t.append(el('small', '', 'Jogando'), semTraduzir('b', '', a.jogo), semTraduzir('small', '', (eu.idioma === 'en' ? 'for ' : 'há ') + tempoJogando(Date.now() - a.jogoDesde)));
     l.append(ic, t); box.append(l);
   }
   if (a.musica) {

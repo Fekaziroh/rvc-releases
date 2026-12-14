@@ -339,3 +339,6 @@ function preencherAvatar(a, p) {
   else a.textContent = (p.nome || '?').trim().charAt(0).toUpperCase() || '?';
   if (!foto && !sem && gp) a.style.background = gradCss(gp, 160); // gradiente do perfil no lugar da cor
 }
+
+/** Cópia de teste (perfis de uma letra: a, b, c...). O perfil "dono" (a build nova que o dono usa no dia a dia) conta como app de verdade. */
+function souCopiaTeste() { return /^[a-z]$/.test(st.rede.perfil || ''); }

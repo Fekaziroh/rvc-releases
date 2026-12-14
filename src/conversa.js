@@ -231,7 +231,6 @@ function destinatarios(id) {
   const srv = servidorDoCanal(id.slice(2));
   return [...st.presenca.values()].filter((p) => p.porta && doServidor(p, srv));
 }
-const souCopiaTeste = () => !!(st.rede.perfil && st.rede.perfil !== 'principal');
 /** Conta para o "Visto" da sala? Cópias de teste não (a não ser entre elas); offline, só quem é do grupo. */
 const contaNoVisto = (x) => { const p = st.presenca.get(x); return p ? souCopiaTeste() || !p.teste : !!eu.conhecidos[x]; };
 /** Quem precisa ver uma mensagem da sala para ela ficar "Vista": o grupo todo, online ou não (quem apareceu nos últimos 30 dias). */
@@ -338,7 +337,7 @@ async function receberMsgs(m, ip) {
   // sala escondida (privada, de teste) que não é a minha: não guarda nem conta como não lida
   if (id.startsWith('s:') && m.salaId !== st.sala && !salaConhecida(m.salaId)) return;
   // cópias de teste não escrevem no app de verdade
-  if (p.teste && st.rede.perfil === 'principal') return;
+  if (p.teste && !souCopiaTeste()) return;
   const lista = (Array.isArray(m.msgs) ? m.msgs : []).slice(0, 60).map(msgValida).filter(Boolean)
     .filter((x) => x.de === de); // só aceita mensagens que são dela mesma
   if (!lista.length) return;
@@ -628,7 +627,7 @@ function avisarNova(id, m, p) {
 // ------------------------------------------------------------ aviso estilo MSN (janelinha no canto da tela)
 /** Mostra a janelinha do RVC! no canto da tela, nas cores do tema. alvo: conversa que abre ao clicar. */
 function avisoMsn({ pessoa, titulo, texto: txt, alvo = '', cutucada = false, chamada = false }) {
-  if (st.rede.perfil && st.rede.perfil !== 'principal' && !window.__testeAviso) return; // cópias de teste não mostram aviso
+  if (souCopiaTeste() && !window.__testeAviso) return; // cópias de teste não mostram aviso
   const p = pessoa || {};
   invoke('mostrar_aviso', { dados: {
     titulo: `RVC! · ${titulo}`, nome: p.nome || '', texto: txt || '', alvo, cutucada, chamada,
@@ -786,7 +785,7 @@ function lembrarDm(pessoa, m, recebida = false) {
   const p = st.presenca.get(pessoa) || eu.conhecidos[pessoa] || {};
   const d = eu.dms[pessoa] || { nl: 0 };
   d.nome = p.nome || d.nome || 'Sem nome'; d.cor = corValida(p.cor || d.cor); d.ts = m.ts;
-  d.previa = (m.de === eu.id ? 'Você: ' : '') + resumoMsg(m).slice(0, 60);
+  d.previa = (m.de === eu.id ? (eu.idioma === 'en' ? 'You: ' : 'Você: ') : '') + resumoMsg(m).slice(0, 60);
   if (recebida && !(convVisivel() === convDm(pessoa) && janelaAtiva())) d.nl = (d.nl || 0) + 1;
   if (m.de === eu.id) d.pend = true;
   eu.dms[pessoa] = d;
@@ -1016,7 +1015,7 @@ function renderCabDm() {
   $('btn-dm-chamar').classList.toggle('oculto', id.startsWith('g:'));
   if (id.startsWith('g:')) {
     const g = eu.dms[id] || { nome: 'Grupo', membros: [] };
-    const nomes = g.membros.map((x) => (x === eu.id ? 'Você' : st.presenca.get(x)?.nome || eu.conhecidos[x]?.nome || 'Sem nome'));
+    const nomes = g.membros.map((x) => (x === eu.id ? (eu.idioma === 'en' ? 'You' : 'Você') : st.presenca.get(x)?.nome || eu.conhecidos[x]?.nome || 'Sem nome'));
     const chave = JSON.stringify([id, g.nome, nomes, g.membros.map((x) => !!st.presenca.get(x))]);
     if ($('dm-av')._chave === chave) return;
     $('dm-av')._chave = chave;

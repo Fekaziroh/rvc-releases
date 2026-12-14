@@ -250,7 +250,7 @@ function anunciar() {
       srvs: eu.servidores.length ? eu.servidores.map((e) => e.id) : undefined, srvd: eu.servidores.length ? Object.fromEntries(eu.servidores.map((e) => [e.id, e.entrou || 0])) : undefined, srvx: registroDaVez(), salaSrv: st.sala && !st.privada ? st.salaSrv : undefined,
       chSeg: st.sala && st.chInicio ? Math.round((Date.now() - st.chInicio) / 1000) : undefined, // há quanto tempo a chamada da sala existe
       ver: st.versao || undefined, prv: st.minhaPrevia && transmitindo() && !st.privada ? st.minhaPrevia.id : undefined, // quem tem versão antiga (sem conversa, por exemplo) aparece assim para os outros
-      teste: st.rede.perfil && st.rede.perfil !== 'principal' ? true : undefined, // cópias de teste não ficam nas listas dos outros
+      teste: souCopiaTeste() || undefined, // cópias de teste não ficam nas listas dos outros
       pk: eu.assin?.pub || undefined, // chave pública das mensagens assinadas
       cf: eu.assin?.pub ? 1 : undefined, // aceito mensagens diretas cifradas
       ...tagsParaAnunciar(), // nome de usuário (o meu e alguns dos outros, assinados)
@@ -1053,7 +1053,7 @@ function enviar(par, corpo) {
 
 function enviarDireto(ip, porta, corpo) {
   const msg = JSON.stringify({ ...corpo, de: eu.id, nome: eu.nome, porta: minhaPorta(ip) });
-  const id = [...st.presenca.values()].find((p) => p.ip === ip)?.id;
+  const id = [...st.presenca.values()].find((p) => p.ip === ip && p.porta === porta)?.id; // mesmo IP pode ter mais de um app (cópias no mesmo PC)
   return cifrarPara(id, msg).then((m) => invoke('enviar_sinal', { ip, porta, msg: m })).catch((e) => console.warn(e));
 }
 /** Abre o envelope cifrado (se for um) e entrega. A porta de fora vale (IPv6/IP público: a de onde veio). */
