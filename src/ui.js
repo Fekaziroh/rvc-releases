@@ -181,10 +181,18 @@ const UI = (() => {
   addEventListener('resize', fecharMenu);
 
   // ------------------------------------------------------------ sons do app (sintetizados, sem arquivos)
-  let ctx = null, saida = '';
+  let ctx = null, saida = '', mestre = null;
   function contexto() {
-    if (!ctx) { ctx = new AudioContext({ latencyHint: 'interactive' }); if (saida) ctx.setSinkId?.(saida).catch(() => {}); }
-    ctx.resume().catch(() => {});
+    // buffer maior (playback): com o app ocupado (mutar, entrar ou sair de sala) o som não engasga; o atraso não se nota
+    if (!ctx) {
+      ctx = new AudioContext({ latencyHint: 'playback' });
+      if (saida) ctx.setSinkId?.(saida).catch(() => {});
+      // tudo passa por um limitador: dois sons ao mesmo tempo não estouram (era o "crocante")
+      mestre = ctx.createDynamicsCompressor();
+      mestre.threshold.value = -10; mestre.knee.value = 6; mestre.ratio.value = 12; mestre.attack.value = 0.002; mestre.release.value = 0.12;
+      mestre.connect(ctx.destination);
+    }
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
     return ctx;
   }
   function nota(c, freq, ini, dur, vol, tipo = 'sine') {
@@ -194,7 +202,7 @@ const UI = (() => {
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(vol, t + 0.012);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(c.destination);
+    o.connect(g).connect(mestre);
     o.start(t); o.stop(t + dur + 0.02);
   }
   // tecla de máquina de escrever: "tec" de ruído curtinho e filtrado. Para não soar repetido ao digitar rápido,
@@ -220,14 +228,14 @@ const UI = (() => {
     const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + 0.02 + t0;
     o.type = tipo; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
+    o.connect(g).connect(mestre); o.start(t); o.stop(t + dur + 0.02);
   }
   function ruidoCurto(c, { f, q = 1, vol, tipo = 'bandpass', taxa = 1 }) {
     if (!estalos) criarEstalos(c);
     const s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain();
     s.buffer = estalos[Math.floor(Math.random() * estalos.length)]; s.playbackRate.value = taxa;
     fl.type = tipo; fl.frequency.value = f; fl.Q.value = q; g.gain.value = vol;
-    s.connect(fl).connect(g).connect(c.destination); s.start(c.currentTime + 0.02);
+    s.connect(fl).connect(g).connect(mestre); s.start(c.currentTime + 0.02);
   }
   const TECLAS = {
     pesado: (c, v, ap) => { ruidoCurto(c, { f: ap ? 1400 : rnd(1800, 2600), q: 1.4, vol: (ap ? 0.04 : rnd(0.06, 0.08)) * v }); tomCurto(c, { f: ap ? 140 : rnd(170, 230), f2: ap ? 100 : 120, dur: 0.05, vol: (ap ? 0.04 : 0.05) * v }); },
@@ -253,7 +261,7 @@ const UI = (() => {
     f.Q.value = 0.6 + Math.random() * 0.6;
     // bem baixo; digitando rápido fica um pouco mais baixo ainda
     g.gain.value = (apagar ? 0.03 : 0.05 + Math.random() * 0.025) * (rapido ? 0.8 : 1) * volume;
-    s.connect(passa).connect(f).connect(g).connect(c.destination);
+    s.connect(passa).connect(f).connect(g).connect(mestre);
     s.start();
   }
   // trocar de aba: um toque bem baixinho, cada vez uma nota (repetir o mesmo som cansava)
@@ -266,7 +274,7 @@ const UI = (() => {
     const t = c.currentTime + 0.01, o = c.createOscillator(), g = c.createGain(), f = NOTAS_ABA[n] * (0.995 + Math.random() * 0.01);
     o.type = 'sine'; o.frequency.setValueAtTime(f, t);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.022 * volume, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
-    o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.1);
+    o.connect(g).connect(mestre); o.start(t); o.stop(t + 0.1);
   }
   // abrir/fechar janela (configurações, live): duas notinhas de vidro, baixinhas e curtas, subindo ao abrir e descendo ao fechar;
   // cada vez de uma altura diferente, para não cansar (antes era um acorde de três notas, longo e alto)
@@ -281,7 +289,7 @@ const UI = (() => {
       const t = c.currentTime + 0.01 + d, o = c.createOscillator(), g = c.createGain();
       o.type = 'sine'; o.frequency.setValueAtTime(f * (0.996 + Math.random() * 0.008), t);
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.02 * volume, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
-      o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.12);
+      o.connect(g).connect(mestre); o.start(t); o.stop(t + 0.12);
     }
   }
   function plop(c, volume) {
@@ -289,12 +297,12 @@ const UI = (() => {
     const f = 520 + Math.random() * 260;
     o.type = 'sine'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.45, t + 0.06);
     g1.gain.setValueAtTime(0, t); g1.gain.linearRampToValueAtTime(0.09 * volume, t + 0.004); g1.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
-    o.connect(g1).connect(c.destination); o.start(t); o.stop(t + 0.1);
+    o.connect(g1).connect(mestre); o.start(t); o.stop(t + 0.1);
     if (!estalos) criarEstalos(c);
     const s = c.createBufferSource(), fl = c.createBiquadFilter(), g2 = c.createGain();
     s.buffer = estalos[Math.floor(Math.random() * estalos.length)]; s.playbackRate.value = 1.4;
     fl.type = 'highpass'; fl.frequency.value = 2500; g2.gain.value = 0.02 * volume;
-    s.connect(fl).connect(g2).connect(c.destination); s.start(t);
+    s.connect(fl).connect(g2).connect(mestre); s.start(t);
   }
   /** Estouro de bolha de sabão: estalinho seco da película, um "blip" que sobe de tom (como bolha de verdade)
    *  e um brilho agudo bem baixinho. Cada estouro sai um pouco diferente. */
@@ -306,17 +314,17 @@ const UI = (() => {
     s.buffer = estalos[Math.floor(Math.random() * estalos.length)]; s.playbackRate.value = 1.6 * k;
     bp.type = 'bandpass'; bp.frequency.value = 4200 * k; bp.Q.value = 1.2;
     gs.gain.setValueAtTime(0.11 * volume, t); gs.gain.exponentialRampToValueAtTime(0.0001, t + 0.018);
-    s.connect(bp).connect(gs).connect(c.destination); s.start(t); s.stop(t + 0.03);
+    s.connect(bp).connect(gs).connect(mestre); s.start(t); s.stop(t + 0.03);
     // corpo: blip que sobe de tom e some rápido
     const o = c.createOscillator(), go = c.createGain();
     o.type = 'sine'; o.frequency.setValueAtTime(420 * k, t); o.frequency.exponentialRampToValueAtTime(1350 * k, t + 0.035);
     go.gain.setValueAtTime(0, t); go.gain.linearRampToValueAtTime(0.13 * volume, t + 0.003); go.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
-    o.connect(go).connect(c.destination); o.start(t); o.stop(t + 0.09);
+    o.connect(go).connect(mestre); o.start(t); o.stop(t + 0.09);
     // brilho: um tilintar agudo, baixinho, logo depois
     const b = c.createOscillator(), gb = c.createGain(), tb = t + 0.012;
     b.type = 'sine'; b.frequency.setValueAtTime(2900 * k, tb); b.frequency.exponentialRampToValueAtTime(3600 * k, tb + 0.05);
     gb.gain.setValueAtTime(0, tb); gb.gain.linearRampToValueAtTime(0.018 * volume, tb + 0.004); gb.gain.exponentialRampToValueAtTime(0.0001, tb + 0.09);
-    b.connect(gb).connect(c.destination); b.start(tb); b.stop(tb + 0.1);
+    b.connect(gb).connect(mestre); b.start(tb); b.stop(tb + 0.1);
   }
   const SONS = {
     bolha: [],

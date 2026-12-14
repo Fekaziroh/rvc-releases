@@ -487,6 +487,6 @@ function renderDocaServidor() {
 }
 // som baixinho nos ícones da barra (início, servidores, mensagens, busca, configurações)
 document.addEventListener('click', (e) => {
-  const b = e.target.closest?.('#barra-srv .ini-pilula .ic, #barra-srv .ini-pilula .doca-item, #barra-srv #btn-config');
+  const b = e.target.closest?.('#barra-srv .barra-meio .ic, #barra-srv .barra-meio .doca-item');
   if (b && !b.disabled) som('aba');
 }, true);
