@@ -109,6 +109,23 @@ function maisServidores(cls) {
   b.onclick = () => { const r = b.getBoundingClientRect(); menuMaisServidores({ x: r.left, y: r.top - 8 }); };
   return b;
 }
+// O + aparece com o mouse nos servidores ou nele (a parte entre as barras). Fica pelo menos 600 ms à vista e some
+// 600 ms depois de o mouse sair: passar rápido pela foto e pelo + não abre e fecha a pílula.
+{
+  let tSumir = 0, desde = 0;
+  const alvo = (n) => n?.closest?.('#barra-srv .doca-item.srv, #barra-srv .ic.mais');
+  document.addEventListener('pointerover', (e) => {
+    if (!alvo(e.target)) return;
+    clearTimeout(tSumir);
+    const b = $('barra-srv');
+    if (b && !b.classList.contains('mostra-mais')) { b.classList.add('mostra-mais'); desde = Date.now(); }
+  });
+  document.addEventListener('pointerout', (e) => {
+    if (!alvo(e.target) || alvo(e.relatedTarget)) return;
+    clearTimeout(tSumir);
+    tSumir = setTimeout(() => $('barra-srv')?.classList.toggle('mostra-mais', false), Math.max(600, 1200 - (Date.now() - desde)));
+  });
+}
 /** Os servidores da barra (até 3). Clique abre; botão direito, o menu dele; segurar, a lista de todos. O + só cabe com menos de 3. */
 function botoesServidores(cls, marcar, clsMais) {
   const ids = servidoresDaBarra(), bts = [];
