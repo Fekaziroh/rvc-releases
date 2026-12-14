@@ -111,7 +111,7 @@ async function iniciar() {
   if (!fotoValida(eu.grupoFoto)) eu.grupoFoto = null;
   eu.volSons = Number.isFinite(+eu.volSons) ? Math.min(100, Math.max(0, +eu.volSons)) : 60;
   eu.sonsDesligados = Array.isArray(eu.sonsDesligados) ? eu.sonsDesligados.filter((k) => GRUPOS_SOM.some(([g]) => g === k)) : [];
-  eu.maxFotos = Math.min(500, Math.max(10, Math.round(Number(eu.maxFotos)) || 30));
+  eu.maxFotos = Number(eu.maxFotos) === 0 ? 0 : Math.min(500, Math.max(10, Math.round(Number(eu.maxFotos)) || 30)); // 0 = sem limite
   if (!['padrao', 'pesado', 'bolha', 'vidro', 'gota'].includes(eu.somTecla)) eu.somTecla = 'padrao';
   UI.definirTecla(eu.somTecla);
   aplicarPacoteSom();

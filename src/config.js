@@ -956,7 +956,7 @@ const tipoAnexo = (x) => { const t = String(x.mime || '').split('/')[0]; return 
 async function encherListaArmaz(k, lista) {
   const itens = k === 'anexos' ? await invoke('armazenamento_lista', { eu: eu.id }).catch(() => []) : await invoke('perfis_guardados').catch(() => []);
   const apagarBtn = (x, nome, dica, alvo) => {
-    const b = el('button', 'gota pequena armaz-x'); b.type = 'button'; b.append(icone('fechar'));
+    const b = el('button', 'gota pequena armaz-x'); b.type = 'button'; b.append(icone('lixo'));
     b.dataset.dica = dica; b.setAttribute('aria-label', 'Apagar ' + nome);
     b.onclick = async (e) => {
       e.stopPropagation();
@@ -1360,7 +1360,8 @@ function ligarConfig() {
   };
   renderSegTecla();
   $('inp-max-fotos').onchange = () => {
-    eu.maxFotos = Math.min(500, Math.max(10, Math.round(+$('inp-max-fotos').value) || 30));
+    const n = Math.round(+$('inp-max-fotos').value);
+    eu.maxFotos = n === 0 ? 0 : Math.min(500, Math.max(10, n || 30)); // 0 = sem limite
     $('inp-max-fotos').value = eu.maxFotos;
     salvarEmBreve();
     invoke('fotos_limite', { max: eu.maxFotos }).catch(() => {});

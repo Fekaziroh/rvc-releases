@@ -204,6 +204,7 @@ const UI = (() => {
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g).connect(mestre);
     o.start(t); o.stop(t + dur + 0.02);
+    return { o, g };
   }
   // tecla de máquina de escrever: "tec" de ruído curtinho e filtrado. Para não soar repetido ao digitar rápido,
   // são 6 estalos diferentes (cada um com seu corpo e duração) e, a cada tecla, tom, timbre e volume mudam um pouco.
@@ -361,6 +362,7 @@ const UI = (() => {
     bolhas: { plop: true },                         // tudo vira "plop"
   };
   let pacote = 'aero', porEvento = {};
+  const tocando = new Map(); // nome do som -> notas ainda tocando
   function definirPacote(p, mapa) { pacote = PACOTES[p] ? p : 'aero'; porEvento = mapa && typeof mapa === 'object' ? mapa : {}; }
   /** volume 0..1 */
   function tocar(nome, volume = 0.6, forcarPacote = null) {
@@ -376,9 +378,14 @@ const UI = (() => {
       const pk = PACOTES[forcarPacote || porEvento[nome] || pacote] || PACOTES.aero;
       if (pk.plop) { notas.forEach(([, ini], i) => setTimeout(() => plop(c, volume * 1.6), ini * 1000 + i * 30)); return; }
       const onda = pk.onda || (nome === 'chamada' || nome === 'cutucada' ? 'triangle' : 'sine');
+      // o mesmo som de novo antes de acabar (mutar e desmutar rápido): o anterior some em 15 ms em vez de empilhar e estourar
+      const chave = nome === 'ligado' ? 'mudo' : nome; // mutar e desmutar cortam um ao outro
+      for (const v of tocando.get(chave) || []) { try { const a = c.currentTime; v.g.gain.cancelScheduledValues(a); v.g.gain.setValueAtTime(v.g.gain.value, a); v.g.gain.linearRampToValueAtTime(0, a + 0.015); v.o.stop(a + 0.02); } catch {} }
+      const vozes = [];
+      tocando.set(chave, vozes);
       for (const [f, ini, dur] of notas) {
-        nota(c, f * pk.f, ini, dur * pk.d, 0.18 * volume * (pk.v || 1) * (nome === 'abrir' || nome === 'fechar' ? 0.35 : nome === 'pttOn' || nome === 'pttOff' ? 0.4 : 1), onda);
-        if (pk.eco) nota(c, f * pk.f, ini + 0.16, dur * pk.d, 0.06 * volume, onda);
+        vozes.push(nota(c, f * pk.f, ini, dur * pk.d, 0.18 * volume * (pk.v || 1) * (nome === 'abrir' || nome === 'fechar' ? 0.35 : nome === 'pttOn' || nome === 'pttOff' ? 0.4 : 1), onda));
+        if (pk.eco) vozes.push(nota(c, f * pk.f, ini + 0.16, dur * pk.d, 0.06 * volume, onda));
       }
     } catch {}
   }

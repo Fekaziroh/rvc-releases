@@ -297,6 +297,7 @@ pub fn guardar_foto(dono: &str, id: &str, foto: &str, max: usize) -> Result<(), 
 
 /// Deixa só as `max` fotos mais recentes.
 pub fn podar_fotos(max: usize) {
+    if max == 0 { return; } // 0 = sem limite
     let max = max.clamp(10, 500);
     let Ok(p) = pasta("fotos") else { return };
     if let Ok(lista) = std::fs::read_dir(p) {
