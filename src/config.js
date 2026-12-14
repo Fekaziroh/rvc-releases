@@ -1468,12 +1468,13 @@ function abrirGrupo(criar = false) {
   if (criar) montarRedes($('seg-rede'), d._rede, (r) => { d._rede = r; });
   d._foto = g.foto;
   d._fotoId = d._foto ? g.fotoId : null;
-  $('inp-grupo').value = g.nome;
-  const previa = () => { preencherFotoGrupo($('grupo-previa'), $('inp-grupo').value.trim() || (d._criar ? ' ' : GRUPO_PADRAO), d._foto); $('btn-grupo-tirar').classList.toggle('oculto', !d._foto); };
-  $('inp-grupo').oninput = previa;
-  $('btn-grupo-ok').disabled = false;
+  $('inp-srv-nome').value = g.nome;
+  const previa = () => { preencherFotoGrupo($('grupo-previa'), $('inp-srv-nome').value.trim() || (d._criar ? ' ' : GRUPO_PADRAO), d._foto); $('btn-grupo-tirar').classList.toggle('oculto', !d._foto); };
+  const okNome = () => { $('btn-grupo-ok').disabled = !$('inp-srv-nome').value.trim(); }; // só com nome
+  $('inp-srv-nome').oninput = () => { previa(); okNome(); };
+  okNome();
   // sem nome, Criar/Salvar não fecha a janela: aponta o campo
-  $('btn-grupo-ok').onclick = (e) => { if (!$('inp-grupo').value.trim()) { e.preventDefault(); $('inp-grupo').focus(); UI.animar?.($('inp-grupo'), [{ transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'none' }], { duration: 200 }); } };
+  $('btn-grupo-ok').onclick = (e) => { if (!$('inp-srv-nome').value.trim()) { e.preventDefault(); $('inp-srv-nome').focus(); UI.animar?.($('inp-srv-nome'), [{ transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'none' }], { duration: 200 }); } };
   $('btn-grupo-foto').onclick = () => $('inp-grupo-foto').click();
   $('inp-grupo-foto').onchange = async () => {
     const r = await processarImagem($('inp-grupo-foto').files[0], '#1b8be0', '');
@@ -1483,7 +1484,7 @@ function abrirGrupo(criar = false) {
   $('btn-grupo-tirar').onclick = () => { d._foto = null; d._fotoId = null; previa(); };
   previa();
   d.showModal();
-  setTimeout(() => $('inp-grupo').select(), 50);
+  setTimeout(() => $('inp-srv-nome').select(), 50);
 }
 
 function ligarBotoes() {
@@ -1512,7 +1513,7 @@ function ligarBotoes() {
   $('dlg-grupo').addEventListener('close', () => {
     const d = $('dlg-grupo');
     if (d.returnValue !== 'ok') return;
-    const nome = $('inp-grupo').value.trim().slice(0, 32);
+    const nome = $('inp-srv-nome').value.trim().slice(0, 32);
     if (!nome) return;
     const fotoId = d._fotoId || null;
     if (d._criar) { criarServidor(nome, d._rede, d._foto || null, fotoId); return; }
