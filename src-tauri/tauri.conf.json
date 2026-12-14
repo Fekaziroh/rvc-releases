@@ -1,0 +1,55 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "RVC",
+  "mainBinaryName": "RVC",
+  "version": "1.2.8",
+  "identifier": "app.sala.voz",
+  "build": {
+    "frontendDist": "../src"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://anexo.localhost https://*.giphy.com; media-src 'self' data: blob: http://anexo.localhost; connect-src 'self' ipc: http://ipc.localhost http://anexo.localhost https://api.giphy.com https://api.github.com ws: blob: data:; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-src https://www.youtube-nocookie.com https://w.soundcloud.com"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "PortugueseBR"
+        ],
+        "displayLanguageSelector": false
+      }
+    },
+    "createUpdaterArtifacts": true,
+    "publisher": "Fekaziroh",
+    "copyright": "Copyright (c) 2026 Fekaziroh",
+    "category": "SocialNetworking",
+    "shortDescription": "RVC - voz e transmissao de tela entre amigos na mesma rede local virtual",
+    "longDescription": "RVC conecta amigos que estao na mesma rede local virtual (Radmin VPN) para conversar por voz e transmitir a tela, sem servidor central e sem conta."
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDc2NzExNjA1OEQ5N0UzODgKUldTSTQ1ZU5CUlp4ZG1jV2pZS3dTcG4xZG85S2pYNDh2MmtsTkpwSDFyMmV0Q2lzbGRqZXJFSE0K",
+      "endpoints": [
+        "https://github.com/Fekaziroh/rvc-releases/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

@@ -1,0 +1,467 @@
+'use strict';
+// Tela inicial: o app abre aqui. Clicar no servidor entra nele; fechar para a bandeja e voltar
+// continua onde estava; volta ao início pela casinha ou abrindo o app de novo.
+// Só a Doca por enquanto (o Menu cruzado e os outros estilos estão na pasta guardado).
+// Nada anima sozinho (custo zero parado); só passa o mouse e cresce.
+
+Object.assign(ICONES, {
+  lupa: '<circle class="d" cx="11" cy="11" r="7"/><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/>',
+  casa: '<path class="d" d="M4.5 10.2 12 4l7.5 6.2V19a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 19Z"/><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v9a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-9"/><path d="M10 20.5v-4.5a2 2 0 0 1 4 0v4.5"/>',
+  casaAberta: '<path class="d" d="M4.5 10.2 12 4l7.5 6.2V19a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 19Z"/><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v9a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-9"/><path d="M10 20.5v-5.2l4-1.3v6.5"/>',
+  envelopeAberto: '<path class="d" d="M3 10.5V19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8.5L12 4Z"/><path d="M3 10.5V19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8.5L12 4Z"/><path d="m3.5 11 8.5 6 8.5-6"/>',
+  play: '<path class="d" d="M8 5.5v13l10.5-6.5Z"/><path d="M8 5.5v13l10.5-6.5Z"/>',
+});
+
+let noInicio = true;
+let iniOnlineVistos = new Set(); // quem já estava no cartão Online (os novos entram animados)
+
+/** Troca entre o início e o servidor, com um som de vidro (subindo ou descendo). */
+function mostrarInicio(sim, animar = true) {
+  const mudou = noInicio !== sim;
+  noInicio = sim;
+  renderDocaServidor(); // a barra é uma só: só a casinha/servidor marcado muda
+  const tela = $('tela-inicio'), raiz = document.documentElement;
+  if (sim) renderInicioTela(); // só refaz se algo mudou (refazer tudo travava a volta)
+  if (!mudou || !animar || UI.semMovimento() || !tela.isConnected) {
+    tela.classList.toggle('oculto', !sim); raiz.classList.toggle('no-inicio', sim); document.querySelector('.app').inert = sim;
+    return;
+  }
+  som(sim ? 'fechar' : 'abrir');
+  const cols = ['coluna-salas', 'palco', 'coluna-online'].map((id) => $(id)).filter(Boolean);
+  const suave = 'cubic-bezier(.2,.8,.2,1)';
+  if (!sim) {
+    // ---- início -> servidor
+    raiz.classList.remove('no-inicio'); document.querySelector('.app').inert = false;
+    const saida = [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(1.03)' }];
+    tela.classList.add('saindo');
+    UI.animar(tela, saida, { duration: 170, easing: 'ease-in', fill: 'forwards' }).finished.then(() => { tela.classList.remove('saindo'); if (!noInicio) { tela.classList.add('oculto'); tela.getAnimations().forEach((a) => a.cancel()); } });
+    cols.forEach((c, i) => UI.animar(c, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: 140 + 45 * i, easing: suave, fill: 'backwards' }));
+  } else {
+    // ---- servidor -> início
+    tela.classList.remove('oculto');
+    const fim = () => { if (noInicio) { raiz.classList.add('no-inicio'); document.querySelector('.app').inert = true; } cols.forEach((c) => c.getAnimations().forEach((a) => a.cancel())); };
+    cols.forEach((c, i) => UI.animar(c, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(16px)' }], { duration: 220, delay: 20 * i, easing: 'ease-in', fill: 'forwards' }));
+    UI.animar(tela, [{ opacity: 0, transform: 'scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: 200, easing: suave, fill: 'backwards' })
+      .finished.then(fim);
+    setTimeout(fim, 560);
+  }
+}
+/** Entra no servidor (a tela de sempre) e, se pedido, já faz algo lá dentro. */
+function entrarNoServidor(depois) {
+  st.modoMsgs = false;
+  mostrarInicio(false); renderDocaServidor();
+  depois?.();
+}
+// ------------------------------------------------------------ tela das mensagens
+// Só as conversas (lista à esquerda, a conversa no meio), separadas do servidor.
+async function abrirMensagens(id) {
+  const vindoDoServidor = !noInicio && !st.modoMsgs;
+  st.modoMsgs = true;
+  // do início: a conversa já carregada antes de a tela entrar (carregar no meio da animação dava solavancos)
+  const alvo = id || st.dm || dmsRecentes()[0]?.[0];
+  if (alvo) await abrirDm(alvo); else { st.verSala = null; render(); }
+  if (noInicio) mostrarInicio(false);
+  renderDocaServidor();
+  if (vindoDoServidor) trocarPagina();
+}
+function sairMensagens() { st.modoMsgs = false; st.dm = null; st.verSala = null; render(); renderDocaServidor(); trocarPagina(); }
+/** Servidor <-> mensagens: as colunas entram de novo, uma depois da outra. */
+function trocarPagina() {
+  ['coluna-salas', 'palco', 'coluna-online'].map((x) => $(x)).filter((c) => c?.offsetParent && !(st.modoMsgs && c.id === 'coluna-online')).forEach((c, i) =>
+    UI.animar(c, [{ opacity: 0, transform: 'translateY(12px) scale(.99)' }, { opacity: 1, transform: 'none' }], { duration: 340, delay: 50 * i, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
+}
+
+
+// ------------------------------------------------------------ dados (os mesmos da tela do servidor)
+function dadosInicio() {
+  const pessoas = pessoasVisiveis();
+  const salas = salasVisiveis().filter((s) => s.membros.length);
+  const vivos = pessoas.filter((p) => p.transmitindo && p.sala && !p.privada);
+  const conversas = Object.entries(eu.dms).sort((a, b) => (b[1].ts || 0) - (a[1].ts || 0)).slice(0, 4);
+  const naoLidas = Object.values(eu.dms).reduce((n, d) => n + (d.nl || 0), 0);
+  return { pessoas, salas, vivos, conversas, naoLidas, nome: grupoAtual().nome };
+}
+function fotoServidor(cls, id = st.srv) {
+  const box = el('div', 'grupo-foto ' + cls);
+  const v = st.srv; st.srv = id; const g = grupoAtual(); st.srv = v;
+  preencherFotoGrupo(box, g.nome, g.foto);
+  return box;
+}
+const meuNome = () => pintarNome(el('b', 'nome', eu.nome || 'Sem nome'), { eu: true });
+const meuAvatar = (cls = 'g') => avatar({ id: eu.id, eu: true, nome: eu.nome, cor: eu.cor }, cls);
+function saudacao() {
+  const h = new Date().getHours();
+  return h < 5 ? 'Boa noite' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+}
+function linhaData() {
+  const d = new Date().toLocaleDateString(local(), { weekday: 'long', day: 'numeric', month: 'long' });
+  return climaAgora && eu.clima?.ligado ? `${d} · ${grau(climaAgora.temp)}` : d;
+}
+const resumoServidor = (d) => {
+  const n = d.pessoas.length;
+  const partes = [n ? `${n} online` : 'ninguém online'];
+  if (d.vivos.length) partes.push(`${d.vivos[0].nome} ao vivo`);
+  return partes.join(' · ');
+};
+function maisServidores(cls) {
+  const b = el('button', cls); b.type = 'button'; b.append(icone('mais'));
+  b.dataset.dica = 'Criar ou entrar num servidor'; b.setAttribute('aria-label', 'Criar ou entrar num servidor');
+  b.onclick = () => { const r = b.getBoundingClientRect(); menuMaisServidores({ x: r.left, y: r.top - 8 }); };
+  return b;
+}
+/** Os servidores da barra (até 3). Clique abre; botão direito, o menu dele; segurar, a lista de todos. O + só cabe com menos de 3. */
+function botoesServidores(cls, marcar, clsMais) {
+  const ids = servidoresDaBarra(), bts = [];
+  for (const id of ids) {
+    const b = el('button', cls + (marcar && id === st.srv ? ' sel' : '')); b.type = 'button'; b.dataset.srv = id;
+    // na chamada de um canal deste servidor ele já está na pílula da chamada: some da barra (volta com o mouse em cima, como o +)
+    if (st.sala && !st.privada && (st.salaSrv || 'geral') === id) b.classList.add('na-chamada');
+    b.append(fotoServidor('doca-foto', id));
+    const v = st.srv; st.srv = id;
+    const nome = grupoAtual().nome, on = [...st.presenca.values()].filter((p) => (p.status !== 'inv' || p.sala) && doServidor(p)).length;
+    st.srv = v;
+    b.dataset.dica = nome + '|' + (on ? `${on} online` : 'Ninguém online');
+    b.setAttribute('aria-label', nome);
+    marcasServidor(b, marcar && id === st.srv ? 0 : on, id); // o aberto já mostra o online no topo
+    // segurar parado: a lista de todos; arrastar para o lado: muda a ordem na barra
+    let tSegurar = 0, segurou = false, x0 = 0, arrastando = false;
+    b.addEventListener('pointerdown', (e) => {
+      if (e.button) return;
+      segurou = false; arrastando = false; x0 = e.clientX;
+      tSegurar = setTimeout(() => { segurou = true; const r = b.getBoundingClientRect(); menuListaServidores({ x: r.left, y: r.top - 8 }); }, 450);
+      b.setPointerCapture(e.pointerId);
+    });
+    b.addEventListener('pointermove', (e) => {
+      if (!b.hasPointerCapture(e.pointerId) || segurou) return;
+      const dx = e.clientX - x0;
+      if (!arrastando && Math.abs(dx) < 8) return;
+      if (!arrastando) { arrastando = true; clearTimeout(tSegurar); b.classList.add('arrastando-srv'); som('pegar'); }
+      b.style.translate = dx + 'px 0';
+      const vizinho = [...b.parentNode.querySelectorAll('[data-srv]')].find((o) => o !== b && Math.abs(o.getBoundingClientRect().left + o.offsetWidth / 2 - e.clientX) < o.offsetWidth / 2);
+      if (vizinho) {
+        const ordem = servidoresDaBarra(), i = ordem.indexOf(id), j = ordem.indexOf(vizinho.dataset.srv);
+        ordem.splice(i, 1); ordem.splice(j, 0, id); eu.barraSrvs = ordem;
+        const r0 = vizinho.getBoundingClientRect().left;
+        if (j > i) vizinho.after(b); else vizinho.before(b);
+        UI.animar(vizinho, [{ translate: (r0 - vizinho.getBoundingClientRect().left) + 'px 0' }, { translate: '0 0' }], { duration: 220, easing: UI.SUAVE });
+        x0 = e.clientX; b.style.translate = '';
+        som('soltar'); salvarEmBreve();
+      }
+    });
+    const soltar = () => { clearTimeout(tSegurar); if (arrastando) { b.classList.remove('arrastando-srv'); b.style.translate = ''; segurou = true; setTimeout(() => { segurou = false; }, 0); } };
+    for (const ev of ['pointerup', 'pointercancel']) b.addEventListener(ev, soltar);
+    b.onclick = (e) => { if (segurou) { e.preventDefault(); return; } if (id === st.srv && st.modoMsgs) sairMensagens(); else if (id === st.srv && !noInicio) return; else if (id === st.srv) entrarNoServidor(); else trocarServidor(id); };
+    b.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); menuServidor({ x: e.clientX, y: e.clientY }, id); });
+    bts.push(b);
+  }
+  return ids.length < BARRA_MAX ? [...bts, maisServidores(clsMais)] : bts;
+}
+// ------------------------------------------------------------ grade de balões
+// Cada um monta o seu início: arrasta os cartões para qualquer lugar, puxa o canto para mudar o tamanho,
+// botão direito no fundo põe ou tira. Fica salvo em eu.inicio. Nada anima parado.
+const INI_COLS = 12, INI_ALT = 110, INI_GAP = 16;
+const CARTOES_INI = {
+  oi: { nome: 'Saudação', w: 7, h: 1, min: [4, 1] },
+  vivo: { nome: 'Ao vivo', w: 5, h: 2, min: [4, 2] },
+  salas: { nome: 'Salas com gente', w: 4, h: 2, min: [3, 1] },
+  online: { nome: 'Online', w: 3, h: 2, min: [2, 1] },
+  conversas: { nome: 'Conversas', w: 4, h: 2, min: [3, 1] },
+};
+const INI_PADRAO = () => [{ id: 'oi', x: 0, y: 0 }, { id: 'vivo', x: 0, y: 1 }, { id: 'salas', x: 5, y: 1 }, { id: 'online', x: 9, y: 1 }];
+let iniMexendo = false; // arrastando ou mudando tamanho: não redesenha no meio
+function cfgInicio() {
+  const v = eu.inicio;
+  const ok = v && Array.isArray(v.cards) && v.cards.every((c) => CARTOES_INI[c.id] && Number.isInteger(c.x) && Number.isInteger(c.y));
+  if (!ok) eu.inicio = { cards: INI_PADRAO(), oi: {} };
+  eu.inicio.oi ||= {};
+  // até aqui a saudação ficava fora da grade: entra no topo e o resto desce uma linha
+  if (!eu.inicio.v2) { eu.inicio.v2 = 1; delete eu.inicio.oi.texto; if (!eu.inicio.oi.oculto && !eu.inicio.cards.some((c) => c.id === 'oi')) { for (const c of eu.inicio.cards) c.y += 1; eu.inicio.cards.unshift({ id: 'oi', x: 0, y: 0 }); } }
+  return eu.inicio;
+}
+const dimIni = (c) => ({ w: c.w ?? CARTOES_INI[c.id].w, h: c.h ?? CARTOES_INI[c.id].h });
+const cruzaIni = (a, b) => { const A = dimIni(a), B = dimIni(b); return a.x < b.x + B.w && b.x < a.x + A.w && a.y < b.y + B.h && b.y < a.y + A.h; };
+/** Quem ficou embaixo do cartão solto desce até caber. */
+function acomodarIni(fixo) {
+  const cards = cfgInicio().cards;
+  for (let volta = 0; volta < 40; volta++) {
+    let mexeu = false;
+    for (const c of cards) for (const o of cards) if (c !== o && o !== fixo && cruzaIni(c, o) && (c === fixo || c.y <= o.y)) { o.y = c.y + dimIni(c).h; mexeu = true; }
+    if (!mexeu) break;
+  }
+}
+function lugarLivreIni(id) {
+  const { w, h } = CARTOES_INI[id], cards = cfgInicio().cards;
+  for (let y = 0; y < 30; y++) for (let x = 0; x <= INI_COLS - w; x++) if (!cards.some((o) => cruzaIni({ id, x, y, w, h }, o))) return { x, y };
+  return { x: 0, y: 30 };
+}
+function posIni(e, c) { const { w, h } = dimIni(c); e.style.gridColumn = `${c.x + 1} / span ${w}`; e.style.gridRow = `${c.y + 1} / span ${h}`; }
+/** Muda o layout e anima cada cartão do lugar antigo para o novo. */
+function flipIni(grade, mudar) {
+  const antes = new Map([...grade.children].map((e) => [e.dataset.id, e.getBoundingClientRect()]));
+  mudar();
+  for (const e of grade.querySelectorAll('.cart')) {
+    const a = antes.get(e.dataset.id), b = e.getBoundingClientRect();
+    if (!a) { UI.animar(e, [{ opacity: 0, transform: 'scale(.85)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: UI.MOLA }); continue; }
+    if (a.left !== b.left || a.top !== b.top) UI.animar(e, [{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px)` }, { transform: 'none' }], { duration: 340, easing: UI.MOLA });
+    if (a.width !== b.width || a.height !== b.height) UI.animar(e, [{ clipPath: `inset(0 ${Math.max(0, b.width - a.width)}px ${Math.max(0, b.height - a.height)}px 0 round 34px)` }, { clipPath: 'inset(0 0 0 0 round 34px)' }], { duration: 300, easing: UI.SUAVE });
+  }
+}
+function salvarInicio() { salvarEmBreve(); }
+
+// ---- conteúdo de cada cartão (textos sempre por textContent)
+function linhaIni(av, titulo, sub, acao) {
+  const b = el('button', 'ini-lin'); b.type = 'button';
+  const t = el('span', 'ini-lin-t'); t.append(el('b', '', titulo), el('small', '', sub));
+  b.append(av, t); b.onclick = acao;
+  return b;
+}
+function conteudoIni(id, d) {
+  const box = el('div', 'cart-corpo');
+  if (id === 'vivo') {
+    const p = d.vivos[0];
+    if (!p) { box.append(el('div', 'ini-vazio', 'Ninguém ao vivo')); return box; }
+    const sala = salasVisiveis().find((s) => s.id === p.sala);
+    const cena = el('div', 'cena'); cena.append(el('span', 'selo-vivo', 'AO VIVO'));
+    const img = previaDe(p);
+    if (img) { cena.classList.add('com-previa'); cena.style.backgroundImage = `url("${img}")`; }
+    const ver = el('button', 'assistir'); ver.type = 'button'; ver.append(icone('play'), 'Assistir'); ver.onclick = () => assistirLive(p.sala, sala?.nome || '', p.id);
+    cena.append(ver);
+    const pe = el('div', 'pe'); const t = el('span', 'ini-lin-t'); t.append(el('b', '', `${p.nome} está ao vivo`), el('small', '', sala?.nome || ''));
+    pe.append(avatar(p, 'p'), t);
+    box.append(cena, pe);
+  } else if (id === 'salas') {
+    if (!d.salas.length) box.append(el('div', 'ini-vazio', 'Nenhuma sala com gente'));
+    for (const s of d.salas.slice(0, 6)) {
+      const pilha = el('span', 'ini-pilha'); for (const m of s.membros.slice(0, 3)) pilha.append(avatar(st.presenca.get(m) || { id: m, nome: '?' }, 'p'));
+      const b = linhaIni(pilha, s.nome, `${s.membros.length} na sala`, () => entrarNoServidor(() => entrarSala(s.id, s.nome)));
+      box.append(b);
+    }
+  } else if (id === 'online') {
+    box.classList.add('ini-gente');
+    if (!d.pessoas.length) box.append(el('div', 'ini-vazio', 'Ninguém online'));
+    const primeira = !iniOnlineVistos.size;
+    d.pessoas.slice(0, 12).forEach((p, i) => {
+      const b = el('button', 'ini-pessoa'); b.type = 'button'; b.dataset.id = p.id;
+      // quem acabou de ficar online entra com um pulinho (na primeira vez, todos em sequência)
+      if (!iniOnlineVistos.has(p.id)) { b.classList.add('chegou'); b.style.animationDelay = primeira ? i * 70 + 'ms' : '0ms'; }
+      const av = el('span', 'ini-av'); av.append(avatar(p, 'g'), pontoStatus(p.status)); b.append(av, el('small', '', p.nome)); b.dataset.dica = STATUS[p.status] || ''; b.onclick = () => abrirCartaoPerfil(p, b);
+      box.append(b);
+    });
+    iniOnlineVistos = new Set(d.pessoas.map((p) => p.id));
+  } else if (id === 'conversas') {
+    const lista = dmsRecentes().slice(0, 5);
+    if (!lista.length) box.append(el('div', 'ini-vazio', 'Nenhuma conversa'));
+    for (const [cid, c] of lista) {
+      const av = cid.startsWith('g:') ? avatarGrupo(c, 'p') : avatar({ ...(st.presenca.get(cid) || eu.conhecidos[cid] || {}), id: cid, nome: c.nome, cor: c.cor }, 'p');
+      box.append(linhaIni(av, c.nome, c.nl ? `${c.nl} nova${c.nl > 1 ? 's' : ''}` : '', () => abrirMensagens(cid)));
+    }
+  }
+  return box;
+}
+
+function gradeIni(d, grade = el('div', 'ini-grade')) {
+  grade.replaceChildren(); // redesenhar usa a grade que está na tela (os cartões guardam ela para arrastar)
+  // cartão sem nada mostra o estado vazio, no lugar que você escolheu (escondê-lo deixava só a saudação na tela)
+  const vis = cfgInicio().cards, lugar = new Map(vis.map((c) => [c, c]));
+  // Online sem tamanho escolhido: a bolha cresce e encolhe com quem está online (sem passar por cima do vizinho)
+  const on = vis.find((c) => c.id === 'online' && c.w == null);
+  if (on) {
+    const p = lugar.get(on), n = d.pessoas.length;
+    const passo = (Math.min(innerWidth - 96, 1336 - 96) + INI_GAP) / INI_COLS;
+    const porLinha = (w) => Math.max(1, Math.floor((w * passo - INI_GAP - 40) / 70));
+    const h = dimIni(p).h;
+    const teto = Math.min(INI_COLS - p.x, ...[...lugar.values()].filter((o) => o !== p && o.x > p.x && o.y < p.y + h && p.y < o.y + dimIni(o).h).map((o) => o.x - p.x));
+    let w = CARTOES_INI.online.min[0];
+    while (w < teto && porLinha(w) < n) w++; // todos numa linha enquanto couber; depois quebra
+    // altura também: uma linha de gente cabe num cartão baixo; mais linhas, mais alto (só se a altura não foi escolhida à mão)
+    const linhasGente = Math.ceil(Math.max(1, n) / porLinha(w));
+    const hAuto = on.h == null ? Math.max(1, Math.ceil((linhasGente * 80 + 30 + INI_GAP) / (INI_ALT + INI_GAP))) : p.h;
+    lugar.set(on, { ...p, w, h: hAuto });
+  }
+  // Salas e Conversas sem altura escolhida: do tamanho da lista (uma linha ~49 px, título e margens ~50 px), sem invadir o cartão de baixo
+  for (const c of vis.filter((x) => (x.id === 'salas' || x.id === 'conversas') && x.h == null)) {
+    const p = lugar.get(c), w = dimIni(p).w;
+    const n = c.id === 'salas' ? Math.min(6, d.salas.length) : Math.min(5, dmsRecentes().length);
+    const teto = Math.min(9, ...[...lugar.values()].filter((o) => o !== p && o.y > p.y && o.x < p.x + w && p.x < o.x + dimIni(o).w).map((o) => o.y - p.y));
+    lugar.set(c, { ...p, h: Math.max(1, Math.min(teto, Math.ceil((50 + n * 49 + INI_GAP) / (INI_ALT + INI_GAP)))) });
+  }
+  for (const c of vis) {
+    const k = CARTOES_INI[c.id], e = el('section', 'cart cart-' + c.id); e.dataset.id = c.id;
+    if (c.id === 'oi') { e.append(saudacaoIni()); e.addEventListener('contextmenu', (ev) => { ev.preventDefault(); ev.stopPropagation(); menuSaudacao({ x: ev.clientX, y: ev.clientY }, grade); }); }
+    else { if (c.id !== 'vivo') e.append(el('h3', '', k.nome)); e.append(conteudoIni(c.id, d)); }
+    const x = el('button', 'cart-x'); x.type = 'button'; x.append(icone('fechar')); x.setAttribute('aria-label', 'Tirar ' + k.nome);
+    x.onclick = (ev) => { ev.stopPropagation(); tirarCartao(grade, c.id); };
+    const alca = el('span', 'alca'); alca.setAttribute('aria-hidden', 'true');
+    e.append(x, alca);
+    e._lugar = lugar.get(c); posIni(e, e._lugar);
+    e.onpointerdown = (ev) => (ev.target === alca ? redimIni(ev, grade, e, c) : pegarIni(ev, grade, e, c));
+    grade.append(e);
+  }
+  return grade;
+}
+function redesenharGrade(grade) { gradeIni(dadosInicio(), grade); }
+function tirarCartao(grade, id) {
+  const e = grade.querySelector(`[data-id="${id}"]`);
+  const fim = () => flipIni(grade, () => { cfgInicio().cards = cfgInicio().cards.filter((c) => c.id !== id); redesenharGrade(grade); salvarInicio(); });
+  const a = UI.animar(e, [{ opacity: 1 }, { opacity: 0, transform: 'scale(.9)' }], { duration: 140, easing: 'ease-in', fill: 'forwards' });
+  a.finished ? a.finished.then(fim) : fim();
+}
+function alternarCartao(grade, id) {
+  const cfg = cfgInicio();
+  if (cfg.cards.some((c) => c.id === id)) return tirarCartao(grade, id);
+  flipIni(grade, () => { cfg.cards.push({ id, ...lugarLivreIni(id) }); redesenharGrade(grade); salvarInicio(); });
+}
+function medidaGrade(grade) { const g = grade.getBoundingClientRect(); return { g, passo: (g.width + INI_GAP) / INI_COLS, alt: INI_ALT + INI_GAP }; }
+/** A grade fica centralizada na tela: ganhar ou perder uma linha no meio do arraste a deslocava e o cartão caía em outro lugar.
+ *  Enquanto mexe, ela fica presa onde está; ao soltar volta ao centro (com o FLIP animando). */
+function congelarIni(grade) { const m = grade.parentNode; m.style.paddingTop = grade.getBoundingClientRect().top - m.getBoundingClientRect().top + 'px'; m.style.justifyContent = 'flex-start'; }
+function soltarGradeIni(grade) { const m = grade.parentNode; m.style.paddingTop = m.style.justifyContent = ''; }
+function pegarIni(e, grade, card, c) {
+  if (e.button !== 0 || e.target.closest('button')) return;
+  card.getAnimations().forEach((a) => a.cancel()); // uma animação de antes (FLIP) passaria por cima do arraste
+  // a partir do lugar do cartão na grade (offset), não do desenho na tela, e com o tamanho que ele tem na tela
+  const { g, passo, alt } = medidaGrade(grade), dx0 = e.clientX - g.left - card.offsetLeft, dy0 = e.clientY - g.top - card.offsetTop;
+  const vista = card._lugar || c, { w } = dimIni(vista);
+  let vaga = null, alvo = { x: c.x, y: c.y };
+  const mover = (ev) => {
+    if (!vaga && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 6) return;
+    if (!vaga) { iniMexendo = true; congelarIni(grade); UI.esconderDica(); som('pegar'); vaga = el('div', 'vaga'); grade.append(vaga); card.classList.add('pego'); }
+    card.style.transform = `translate(${ev.clientX - e.clientX}px,${ev.clientY - e.clientY}px) rotate(${Math.max(-2, Math.min(2, (ev.movementX || 0) * .3))}deg) scale(1.03)`;
+    alvo = { x: Math.max(0, Math.min(INI_COLS - w, Math.round((ev.clientX - dx0 - g.left) / passo))), y: Math.max(0, Math.round((ev.clientY - dy0 - g.top) / alt)) };
+    posIni(vaga, { ...vista, ...alvo });
+  };
+  const soltar = () => {
+    removeEventListener('pointermove', mover); removeEventListener('pointerup', soltar);
+    if (!vaga) return;
+    vaga.remove(); card.classList.remove('pego'); card.style.transform = ''; iniMexendo = false; som('soltar');
+    flipIni(grade, () => { soltarGradeIni(grade); c.x = alvo.x; c.y = alvo.y; acomodarIni(c); redesenharGrade(grade); salvarInicio(); });
+  };
+  addEventListener('pointermove', mover); addEventListener('pointerup', soltar);
+}
+function redimIni(e, grade, card, c) {
+  if (e.button !== 0) return;
+  e.stopPropagation(); UI.esconderDica(); iniMexendo = true; congelarIni(grade); som('pegar');
+  const { passo, alt } = medidaGrade(grade), { w: w0, h: h0 } = dimIni(card._lugar || c), [mw, mh] = CARTOES_INI[c.id].min;
+  const base = card._lugar || c; card.classList.add('pego', 'mudando');
+  let tam = { w: w0, h: h0 };
+  const mover = (ev) => {
+    const dx = ev.clientX - e.clientX, dy = ev.clientY - e.clientY;
+    const novo = { w: Math.max(mw, Math.min(INI_COLS - base.x, Math.round(w0 + dx / passo))), h: Math.max(mh, Math.min(4, Math.round(h0 + dy / alt))) };
+    if (novo.w === tam.w && novo.h === tam.h) return;
+    tam = novo; posIni(card, { ...base, ...tam });
+  };
+  const soltar = () => {
+    removeEventListener('pointermove', mover); removeEventListener('pointerup', soltar);
+    card.classList.remove('pego', 'mudando'); iniMexendo = false; som('soltar');
+    flipIni(grade, () => { soltarGradeIni(grade); Object.assign(c, { x: base.x, y: base.y }, tam); acomodarIni(c); redesenharGrade(grade); salvarInicio(); });
+  };
+  addEventListener('pointermove', mover); addEventListener('pointerup', soltar);
+}
+/** Botão direito no fundo do início: o que aparece. */
+function menuCartoes(pos) {
+  const grade = $('tela-inicio').querySelector('.ini-grade'), cfg = cfgInicio();
+  UI.abrirMenu(pos, [
+    ...Object.entries(CARTOES_INI).map(([id, k]) => ({ texto: k.nome, marcado: cfg.cards.some((c) => c.id === id), acao: () => alternarCartao(grade, id) })),
+    '-',
+    { texto: 'Voltar ao padrão', acao: () => flipIni(grade, () => { cfg.cards = INI_PADRAO(); redesenharGrade(grade); salvarInicio(); }) },
+  ]);
+}
+/** Botão direito na saudação: tamanho ou esconder (arrastar é como os cartões). */
+function menuSaudacao(pos, grade) {
+  const oi = cfgInicio().oi;
+  const tam = (t) => () => { oi.t = t; salvarInicio(); forcarInicio(); };
+  UI.abrirMenu(pos, [
+    { texto: 'Pequena', marcado: oi.t === 'P', acao: tam('P') },
+    { texto: 'Média', marcado: !oi.t || oi.t === 'M', acao: tam('M') },
+    { texto: 'Grande', marcado: oi.t === 'G', acao: tam('G') },
+    '-',
+    { texto: 'Esconder', acao: () => tirarCartao(grade, 'oi') },
+  ]);
+}
+function forcarInicio() { const t = $('tela-inicio'); if (t) t._chave = ''; renderInicioTela(); }
+
+function saudacaoIni() {
+  const oi = cfgInicio().oi, box = el('div', 'ini-oi' + (oi.t ? ' t-' + oi.t : ''));
+  const h1 = el('h1', 'grande'); h1.append(saudacao() + ', ', meuNome());
+  box.append(h1, el('div', 'ini-data', linhaData()));
+  return box;
+}
+/** A pílula do meio da barra (início, servidores, +, mensagens): a mesma no início e dentro do servidor. */
+function pilulaBarra(d, inicio) {
+  const pil = el('div', 'ini-pilula');
+  const casa = el('button', 'ic' + (inicio ? ' on' : '')); casa.type = 'button'; casa.append(icone(inicio ? 'casaAberta' : 'casa')); casa.dataset.dica = 'Início';
+  if (!inicio) casa.onclick = () => mostrarInicio(true);
+  const srvs = botoesServidores('doca-item srv', !inicio && !st.modoMsgs, 'ic mais');
+  const conv = el('button', 'ic conv' + (st.modoMsgs && !inicio ? ' on' : '')); conv.type = 'button'; conv.append(icone(st.modoMsgs && !inicio ? 'envelopeAberto' : 'envelope')); conv.dataset.dica = 'Mensagens';
+  conv.onclick = () => (st.modoMsgs && !inicio ? sairMensagens() : abrirMensagens());
+  if (d.naoLidas) conv.append(el('span', 'conta aviso', d.naoLidas > 99 ? '99+' : String(d.naoLidas)));
+  const lupa = el('button', 'ic busca'); lupa.type = 'button'; lupa.append(icone('lupa')); lupa.dataset.dica = 'Buscar|Ctrl+K';
+  lupa.onclick = () => abrirBuscaRapida();
+  pil.append(casa, el('span', 'sep'), ...srvs, el('span', 'sep'), conv, lupa);
+  for (const b of pil.querySelectorAll('button')) if (b.dataset.dica && !b.getAttribute('aria-label')) b.setAttribute('aria-label', b.dataset.dica.split('|')[0]);
+  return pil;
+}
+/** Botão direito no seu nome: todas as seções das configurações. */
+function menuSecoesConfig(pos) {
+  UI.abrirMenu(pos, [...document.querySelectorAll('#dlg-config .config-aba[data-sec]')].map((b) => ({ texto: b.querySelector('b').textContent, acao: () => abrirConfig(b.dataset.sec) })));
+}
+
+// ------------------------------------------------------------ desenhar (só quando algo mudou)
+function renderInicioTela() {
+  const tela = $('tela-inicio');
+  if (!noInicio || !tela || iniMexendo) return;
+  const d = dadosInicio();
+  const chave = JSON.stringify([st.sala, st.salaSrv, eu.nome, eu.cor, eu.fotoId, eu.semBorda, eu.status, eu.tag?.t, eu.grupo, st.srv, servidoresDaBarra(), eu.servidores.map((e) => [e.nome, e.fotoTem]), eu.inicio, st.grupoFotoTem, d.pessoas.map((p) => [p.id, p.nome, p.sala, p.transmitindo, p.status, p.fotoId, p.prv, st.previas?.get(p.id)?.id]),
+    d.salas.map((s) => [s.id, s.membros]), d.conversas, d.naoLidas, new Date().getHours(), climaAgora?.temp, st.fotos.size]);
+  renderDocaServidor();
+  if (tela._chave === chave) return;
+  tela._chave = chave;
+  const meio = el('div', 'ini-meio');
+  meio.append(gradeIni(d));
+  tela.replaceChildren(meio, el('div', 'ini-espaco')); // a barra de baixo é a #barra-srv, fixa por cima
+}
+/** Hora, clima e logo: na ponta da barra de baixo. */
+function levarMarca() {
+  const m = document.querySelector('.marca');
+  if (!m) return;
+  m._casa ||= { pai: m.parentNode, depois: m.nextSibling };
+  const fim = $('barra-srv')?.querySelector('.ini-barra-fim');
+  if (fim) fim.append(m); else if (m.parentNode !== m._casa.pai) m._casa.pai.insertBefore(m, m._casa.depois);
+}
+
+/** Online discreto embaixo do ícone (o número verde em destaque parecia aviso); aviso de verdade é vermelho:
+ *  bolinha com mensagem nova numa sala, @ se citaram você. */
+function marcasServidor(srv, n, id = st.srv) {
+  const av = avisosSalas(id);
+  if (n) srv.append(el('span', 'online-n', String(n)));
+  if (av.mencoes) srv.append(el('span', 'conta aviso', '@'));
+  else if (av.nl) srv.append(el('span', 'ponto-aviso'));
+}
+// Dentro do servidor fica a mesma barra do início: você (com microfone, fone e configurações), a pílula e a hora com o logo.
+function renderDocaServidor() {
+  document.documentElement.classList.add('doca-fixa');
+  let barra = $('barra-srv');
+  if (!barra) {
+    barra = el('div', 'ini-barra barra-srv'); barra.id = 'barra-srv';
+    const eu = document.querySelector('.painel-eu'), pilEu = el('div', 'ini-pilula pil-eu');
+    // a chamada (câmera, tela, sair) entra na mesma pílula do microfone e do fone; ela fica verde durante a chamada
+    pilEu.append($('btn-mic'), $('btn-fone'), $('cartao-voz')); eu.append(pilEu);
+    barra.append(eu, el('span', 'barra-meio'), el('span', 'ini-barra-fim'));
+    document.body.append(barra);
+    levarMarca();
+  }
+  const d = dadosInicio();
+  // só o servidor da chamada importa: trocar de canal no mesmo servidor não refaz a pílula (as fotos piscavam)
+  const chave = JSON.stringify([st.sala && !st.privada ? st.salaSrv || 'geral' : '', eu.grupo, st.grupoFotoTem, st.srv, noInicio, servidoresDaBarra(), eu.servidores.map((e) => [e.nome, e.fotoTem]), [...st.presenca.values()].map((p) => p.srvs.join()), d.pessoas.length, d.vivos.length, d.naoLidas, !!st.modoMsgs, avisosSalas()]);
+  if (barra._chave === chave) return;
+  barra._chave = chave;
+  const pil = pilulaBarra(d, noInicio);
+  pil.append(el('span', 'sep'), $('btn-config')); // configurações no fim da pílula (o seu nome também abre)
+  // a pílula é refeita: o servidor que entrou (ou saiu) da chamada começa no estado de antes e anda até o novo
+  const antes = new Set([...barra.querySelectorAll('.doca-item.na-chamada')].map((b) => b.dataset.srv));
+  const mudaram = [...pil.querySelectorAll('.doca-item[data-srv]')].filter((b) => antes.has(b.dataset.srv) !== b.classList.contains('na-chamada'));
+  for (const b of mudaram) b.classList.toggle('na-chamada');
+  barra.querySelector('.barra-meio').replaceChildren(pil);
+  if (mudaram.length && !UI.semMovimento()) { void pil.offsetWidth; for (const b of mudaram) b.classList.toggle('na-chamada'); }
+  else for (const b of mudaram) b.classList.toggle('na-chamada');
+}

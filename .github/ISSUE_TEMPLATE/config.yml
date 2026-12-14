@@ -3,3 +3,6 @@ contact_links:
   - name: Dúvidas e conversa
     url: https://github.com/Fekaziroh/rvc-releases/discussions
     about: Pergunte, mostre como seu grupo usa o RVC ou converse sobre ideias.
+  - name: Falha de segurança
+    url: https://github.com/Fekaziroh/rvc-releases/security/advisories/new
+    about: Relate em particular, sem abrir uma issue pública.

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>RVC!</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font: 13px "Segoe UI", system-ui, sans-serif; color: #fff; user-select: none; }
+    canvas { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .barra { position: fixed; left: 10px; right: 10px; bottom: 10px; display: flex; gap: 8px; align-items: center; padding: 6px 10px; border-radius: 10px;
+      background: rgba(8, 24, 44, .62); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, .18); opacity: 0; transition: opacity .15s; }
+    body:hover .barra { opacity: 1; }
+    .barra b { margin-right: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .barra input { width: 90px; accent-color: #46b52a; }
+    .barra button { background: none; border: 1px solid rgba(255, 255, 255, .25); color: #fff; border-radius: 7px; padding: 3px 8px; font: inherit; cursor: pointer; }
+    .barra button.ligado { background: rgba(70, 181, 42, .5); }
+    .barra .ic, .barra button svg { display: inline-grid; place-items: center; vertical-align: middle; }
+    .pct { min-width: 34px; font-variant-numeric: tabular-nums; font-size: 12px; }
+    .estado { position: fixed; inset: 0; display: grid; place-items: center; color: rgba(255, 255, 255, .7); pointer-events: none; }
+  </style>
+</head>
+<body>
+  <canvas id="tela"></canvas>
+  <div id="estado" class="estado">conectando…</div>
+  <div class="barra">
+    <b id="nome"></b>
+    <span title="Volume" class="ic"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></span><input id="vol" type="range" min="0" max="100" value="100" aria-label="Volume"><span id="pct" class="pct">100%</span>
+    <button id="topo" type="button" title="Sempre por cima">Fixar</button>
+    <button id="cheia" type="button" title="Tela cheia (ou clique duas vezes)" aria-label="Tela cheia"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
+  </div>
+  <script>
+    'use strict';
+    const q = new URLSearchParams(location.search);
+    function el(tag, cls, texto) { const e = document.createElement(tag); if (cls) e.className = cls; if (texto != null) e.textContent = texto; return e; }
+    const eu = { saida: q.get('saida') || '' };
+    const st = { surdo: false };
+  </script>
+  <script src="visor-nucleo.js"></script>
+  <script>
+    'use strict';
+    const janela = window.__TAURI__?.window.getCurrentWindow();
+    const nome = q.get('nome') || 'Live';
+    document.getElementById('nome').textContent = nome;
+    const v = criarVisor(q.get('ip'), Number(q.get('porta')), true, q.get('chave') || '', q.get('udp') === '1', (q.get('diretos') || '').split(',').filter(Boolean).map((s) => { const i = s.lastIndexOf(':'); return { ip: s.slice(0, i).replace(/^\[|\]$/g, ''), porta: Number(s.slice(i + 1)) }; }));
+    v.canvas.id = 'tela';
+    document.getElementById('tela').replaceWith(v.canvas);
+    const vol = document.getElementById('vol');
+    try { vol.value = localStorage.getItem('vol-visor') ?? 100; } catch {}
+    const pct = document.getElementById('pct');
+    v.definirVolume(vol.value / 100); pct.textContent = `${vol.value}%`;
+    vol.oninput = () => { v.definirVolume(vol.value / 100); pct.textContent = `${vol.value}%`; try { localStorage.setItem('vol-visor', vol.value); } catch {} };
+    const estado = document.getElementById('estado');
+    setInterval(() => { estado.textContent = v.erro || (v.fechado ? 'a live terminou' : v.w ? '' : 'conectando…'); if (v.fechado && !v.erro) setTimeout(() => janela?.close(), 3000); }, 500);
+    let fixo = false;
+    janela?.isAlwaysOnTop?.().then((x) => { fixo = x; document.getElementById('topo').classList.toggle('ligado', fixo); }).catch(() => {});
+    document.getElementById('topo').onclick = async () => { fixo = !fixo; await janela?.setAlwaysOnTop(fixo).catch(() => {}); document.getElementById('topo').classList.toggle('ligado', fixo); };
+    const cheia = async () => { const f = await janela?.isFullscreen().catch(() => false); janela?.setFullscreen(!f).catch(() => {}); };
+    document.getElementById('cheia').onclick = cheia;
+    document.addEventListener('dblclick', cheia);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') janela?.setFullscreen(false).catch(() => {}); });
+    document.addEventListener('contextmenu', (e) => e.preventDefault());
+    addEventListener('beforeunload', () => v.fechar());
+  </script>
+</body>
+</html>

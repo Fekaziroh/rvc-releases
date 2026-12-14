@@ -109,8 +109,7 @@ apaga tudo. As conversas ficam em arquivos comuns, sem senha, como na maioria do
 **O que ainda não tem:** quem está na mesma rede do Radmin vê as salas e pode entrar, e as mensagens dependem da
 criptografia do próprio Radmin. Um código do grupo e a criptografia do próprio RVC estão nos planos.
 
-Achou um problema de segurança? Abra um [relato de problema](https://github.com/Fekaziroh/rvc-releases/issues/new/choose)
-sem detalhes de como explorar e peça um contato privado.
+Achou um problema de segurança? Relate em particular em [Security → Report a vulnerability](https://github.com/Fekaziroh/rvc-releases/security/advisories/new) (veja [SECURITY.md](SECURITY.md)).
 
 ## Assinatura do código
 
@@ -119,8 +118,7 @@ versões o Microsoft Defender já marcou o instalador por engano (um palpite da 
 final `!ml`, comum em apps novos com poucos downloads).
 
 - Toda versão é assinada com a chave de atualização do RVC: o app só instala atualizações feitas por ele.
-- A assinatura gratuita para projetos de código aberto ([SignPath Foundation](https://signpath.org)) está nos planos
-  para quando o código for aberto.
+- Cada versão publicada ganha nas notas o SHA-256 do instalador, para conferir o download.
 - Responsável pelos commits e por aprovar cada versão: [Fekaziroh](https://github.com/Fekaziroh).
 
 ## Problemas e ideias
@@ -130,6 +128,6 @@ final `!ml`, comum em apps novos com poucos downloads).
 
 ## Código-fonte
 
-O código do RVC ainda não é público; este repositório guarda só os instaladores e as novidades de cada versão.
+O código do RVC está neste repositório, sob a [licença MIT](LICENSE). Como compilar: [CONTRIBUTING.md](CONTRIBUTING.md).
 Feito com [Tauri](https://tauri.app) e o WebView2 da Microsoft. Os componentes de terceiros que vão no instalador
 estão em [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

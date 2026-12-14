@@ -1,0 +1,742 @@
+﻿<!doctype html>
+<html lang="pt-BR" data-tema="aero">
+<head>
+  <meta charset="utf-8">
+  <title>RVC!</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="tela-inicio" class="tela-inicio"></div>
+  <div class="app">
+    <!-- coluna das salas + seu painel -->
+    <aside id="coluna-salas" class="coluna-salas vidro">
+     <div class="cheia">
+      <div class="grupo-cab">
+        <div id="grupo-foto" class="grupo-foto"></div>
+        <div class="grupo-txt">
+          <span class="grupo-linha"><button id="btn-inicio" class="gota pequena sem-borda" type="button" title="Início" aria-label="Início"></button><b id="grupo-nome"></b><button id="btn-grupo" class="grupo-editar" title="Editar o grupo" aria-label="Editar o grupo"></button></span>
+          <small id="grupo-info"></small>
+        </div>
+      </div>
+      <div class="coluna-topo">
+        <span class="rotulo-secao">Salas</span>
+        <span class="topo-btns">
+          <button id="btn-nova-sala" class="gota pequena oculto" title="Criar canal" aria-label="Criar canal"></button>
+          <button id="btn-recolher-salas" class="gota pequena recolher" title="Recolher" aria-label="Recolher a coluna"></button>
+        </span>
+      </div>
+      <nav id="lista-salas" class="salas" aria-label="Salas"></nav>
+      <div id="topo-conversas" class="coluna-topo oculto"><button id="btn-envelope" class="envelope" type="button"><span class="rotulo-secao">Conversas</span></button><button id="btn-novo-grupo" class="gota sem-borda pequeno" type="button" data-dica="Novo grupo" aria-label="Novo grupo"></button></div>
+      <div id="lista-conversas" class="conversas"></div>
+      <div class="espaco-col"></div>
+
+      <div id="cartao-voz" class="cartao-voz oculto">
+        <div class="cv-texto">
+          <b><span class="sinal" id="cv-sinal"><i></i><i></i><i></i></span><span id="cv-estado-txt">Voz conectada</span></b>
+          <small class="cv-linha"><span id="cv-sala"></span></small>
+        </div>
+        <button id="btn-camera" class="gota" type="button"></button>
+        <button id="btn-tela" class="gota" title="Transmitir tela" aria-label="Transmitir tela"></button>
+        <button id="btn-sair" class="gota perigo" title="Sair da sala" aria-label="Sair da sala"></button>
+      </div>
+
+      <div class="painel-eu">
+        <button id="btn-perfil" class="eu" aria-haspopup="menu" aria-label="Seu status">
+          <span class="av-wrap"><span id="eu-avatar"></span><span id="eu-ponto" class="ponto-status s-disp"></span></span>
+          <span class="eu-texto"><b id="eu-nome"></b><small id="eu-status"></small></span>
+        </button>
+        <button id="btn-mic" class="gota"></button>
+        <button id="btn-fone" class="gota"></button>
+        <button id="btn-config" class="gota" title="Configurações" aria-label="Configurações"></button>
+      </div>
+     </div>
+     <div id="trilho-salas" class="trilho"></div>
+    </aside>
+
+    <!-- palco -->
+    <main id="palco" class="palco vidro">
+      <div id="faixas" class="faixas"></div>
+
+      <section id="inicio" class="inicio">
+        <div class="inicio-cab"><h1 id="inicio-grupo"></h1><span id="inicio-sub" class="sub"></span></div>
+        <div id="inicio-salas" class="inicio-salas"></div>
+        <div id="inicio-agora" class="agora oculto"></div>
+      </section>
+
+      <section id="sala" class="sala oculto">
+        <header class="sala-cab">
+          <h1 id="sala-nome"></h1>
+          <span id="sala-info" class="sub"></span>
+          <span class="sala-acoes">
+            <button id="btn-sala-buscar" class="gota" type="button" data-dica="Buscar" aria-label="Buscar"></button>
+            <button id="btn-conversa" class="gota ligada" type="button" title="Conversa" aria-label="Conversa"></button>
+          </span>
+        </header>
+        <div id="chamando" class="chamando oculto">
+          <div id="chamando-foto" class="halo azul"></div>
+          <div id="chamando-nome" class="ch-nome"></div>
+          <div id="chamando-estado" class="ch-estado"></div>
+          <div class="lig-tempo azul"><b id="chamando-barra"></b></div>
+          <button id="btn-chamando-cancelar" class="btn perigo" type="button">Cancelar</button>
+        </div>
+        <div id="sala-corpo" class="sala-corpo">
+        <div class="sala-voz">
+        <div id="telas-ocultas" class="telas-ocultas oculto"></div>
+        <div id="telas" class="telas"></div>
+        <div id="divisor-telas" class="divisor h oculto" title="Arraste para ajustar · dois cliques restaura"></div>
+        <div id="live-ctrl" class="live-ctrl oculto">
+          <span class="tag-vivo">AO VIVO</span>
+          <span id="live-info" class="live-info tem-dica"></span>
+          <button id="btn-live-qual" class="mini-escolha" type="button" aria-haspopup="menu"></button>
+          <button id="btn-live-fps" class="mini-escolha" type="button" aria-haspopup="menu"></button>
+          <button id="btn-live-trocar" class="gota pequena" type="button" data-dica="Trocar tela" aria-label="Trocar tela"></button>
+          <button id="btn-live-som" class="gota pequena" type="button" aria-label="Som da tela"></button>
+          <button id="btn-live-parar" class="gota pequena perigo" type="button" data-dica="Parar a live" aria-label="Parar a live"></button>
+        </div>
+        <div id="membros" class="membros"></div>
+        </div>
+        <div id="divisor-conversa" class="divisor v" title="Arraste para ajustar · dois cliques restaura"></div>
+        <div id="conversa-sala" class="conversa"></div>
+        </div>
+      </section>
+
+      <section id="msgs-vazio" class="msgs-vazio oculto"><span>Escolha uma conversa</span></section>
+
+      <section id="dm" class="dm oculto">
+        <header class="dm-cab">
+          <span id="dm-av" class="av-wrap"></span>
+          <div class="txt"><h1 id="dm-nome"></h1><span id="dm-sub" class="sub"></span></div>
+          <span class="acoes-dm">
+            <button id="btn-dm-buscar" class="gota" type="button" data-dica="Buscar" aria-label="Buscar"></button>
+            <button id="btn-dm-midias" class="gota" type="button" data-dica="Mídias" aria-label="Mídias"></button>
+            <button id="btn-dm-chamar" class="btn primario" type="button">Chamar</button>
+            <button id="btn-dm-fechar" class="gota pequena" type="button" title="Fechar" aria-label="Fechar"></button>
+          </span>
+        </header>
+        <div id="conversa-dm" class="conversa"></div>
+      </section>
+    </main>
+
+    <!-- quem está online -->
+    <aside id="coluna-online" class="coluna-online vidro">
+     <div class="cheia">
+      <div class="coluna-topo"><span class="rotulo-secao">Online · <span id="contagem-online">0</span></span>
+        <button id="btn-recolher-online" class="gota pequena recolher" title="Recolher" aria-label="Recolher a coluna"></button></div>
+      <div class="listas-pessoas">
+        <ul id="lista-pessoas" class="pessoas"></ul>
+        <div id="rotulo-offline" class="rotulo-secao rotulo-lista oculto">Offline · <span id="contagem-offline">0</span></div>
+        <ul id="lista-offline" class="pessoas"></ul>
+      </div>
+      <div class="marca">
+        <img id="marca-icone" class="marca-icone" src="img/rvc-azul-128.png" alt="Sobre o RVC!" title="Sobre" role="button" tabindex="0">
+        <span id="relogio-clima" class="relogio-clima oculto"></span>
+        <button id="btn-versao" class="chip-versao" title="Versão do app"><span id="versao-txt">…</span></button>
+      </div>
+     </div>
+     <div id="trilho-pessoas" class="trilho"></div>
+    </aside>
+  </div>
+
+  <div id="audios" hidden></div>
+
+  <!-- Configuração inicial (só na primeira vez) -->
+  <div id="boas-vindas" class="boas-vindas oculto">
+    <div class="assistente" role="dialog" aria-label="Configuração inicial">
+      <div class="bv-topo">
+        <img id="bv-bonequinho" alt="">
+        <div class="bv-passos" id="bv-passos"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+
+      <section class="bv-passo" data-n="1">
+        <h2>Bem-vindo ao RVC!</h2>
+        <p class="bv-txt">Crie seu perfil.</p>
+        <div class="bv-campo">Idioma <div class="idioma-bandeiras" id="bv-idioma" role="radiogroup" aria-label="Idioma"></div></div>
+        <label class="bv-campo">Apelido <input class="bv-entrada" id="bv-nome" maxlength="32" autocomplete="off" placeholder="Nome ou apelido"></label>
+        <label class="bv-campo" id="bv-tag-campo">Nome de usuário <span class="bv-tag"><span class="tag-arroba">@</span><input class="bv-entrada" id="bv-tag" maxlength="12" autocomplete="off" spellcheck="false"></span></label>
+        <span id="bv-tag-erro" class="tag-erro"></span>
+      </section>
+
+      <section class="bv-passo" data-n="2">
+        <h2>Perfil</h2>
+        <div class="bv-linha-foto">
+          <div id="bv-av" class="avatar gg"></div>
+          <div class="bv-botoes-foto">
+            <button class="btn" id="bv-btn-foto" type="button">Escolher foto</button>
+          </div>
+        </div>
+        <span class="rotulo">Cor do perfil</span>
+        <div class="cores" id="bv-cores"></div>
+        <span class="rotulo">Formato da foto</span>
+        <div class="segmentos" id="bv-formato"><button type="button" class="segmento" data-formato="">Arredondado</button><button type="button" class="segmento" data-formato="redondo">Redondo</button></div>
+        <label class="bv-campo">Bio <input class="bv-entrada" id="bv-bio" maxlength="80" autocomplete="off" placeholder="Opcional"></label>
+      </section>
+
+      <section class="bv-passo" data-n="3">
+        <h2>Aparência</h2>
+                <div class="temas" id="bv-temas"></div>
+      </section>
+
+      <section class="bv-passo" data-n="4">
+        <h2>Microfone</h2>
+        <div class="bv-mic">
+          <label class="bv-campo">Microfone <select class="bv-entrada" id="bv-sel-mic"></select></label>
+          <button class="btn" id="bv-ouvir" type="button">Ouvir minha voz</button>
+        </div>
+        <div class="medidor bv-medidor"><div id="bv-nivel" class="medidor-nivel"></div><div id="bv-linha" class="medidor-linha"></div></div>
+        <div class="bv-estado" id="bv-estado-mic"></div>
+        <span class="rotulo">Falar</span>
+        <div class="segmentos" id="bv-fala">
+          <button type="button" class="segmento" data-fala="voz">Detecção automática</button>
+          <button type="button" class="segmento" data-fala="tecla">Apertar para falar</button>
+        </div>
+        <div class="opcao-linha" id="bv-linha-tecla"><span>Tecla</span>
+          <span class="linha-botoes" style="align-items:center"><span id="bv-tecla-ptt" class="tecla">V</span><button type="button" id="bv-btn-tecla" class="btn pequeno">Trocar</button></span></div>
+      </section>
+
+      <section class="bv-passo" data-n="5">
+        <h2>Preferências</h2>
+        <span class="rotulo">Ao fechar a janela</span>
+        <label class="check grande"><input type="radio" name="bv-fechar" id="bv-bandeja" checked> Minimizar na bandeja</label>
+        <label class="check grande"><input type="radio" name="bv-fechar" id="bv-fechar"> Fechar</label>
+        <label class="check grande"><input type="checkbox" id="bv-avisos" checked> Avisar mensagens novas</label>
+        <label class="check grande"><input type="checkbox" id="bv-sons" checked> Sons do app</label>
+        <div class="opcao-linha"><span>Relógio</span><button type="button" class="sw" id="bv-sw-relogio" role="switch" aria-label="Relógio"></button></div>
+        <div class="opcao-linha"><span>Clima</span><button type="button" class="sw" id="bv-sw-clima" role="switch" aria-label="Clima"></button></div>
+        <div class="campo-cidade" id="bv-linha-cidade"><input id="bv-inp-cidade" maxlength="80" autocomplete="off" placeholder="Cidade" aria-label="Cidade"><button type="button" class="btn" id="bv-btn-cidade">Procurar</button><span id="bv-cidade-achada" class="achou"></span></div>
+        <label class="check grande" id="bv-autostart-linha"><input type="checkbox" id="bv-autostart"> Abrir com o Windows</label>
+      </section>
+
+      <section class="bv-passo" data-n="6">
+        <h2>Tudo pronto</h2>
+        <p class="bv-txt">Você está no grupo <b id="bv-grupo"></b>.</p>
+        <div class="bv-estado" id="bv-estado-radmin"></div>
+        <div class="bv-amigos" id="bv-amigos"></div>
+      </section>
+
+      <div class="bv-rodape">
+        <button class="btn fantasma" id="bv-voltar" type="button">Voltar</button>
+        <span class="bv-espaco"></span>
+        <button class="btn fantasma" id="bv-pular" type="button">Pular</button>
+        <button class="btn primario" id="bv-continuar" type="button">Continuar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- cartão de perfil de outra pessoa -->
+  <div id="cartao-perfil" class="cartao-perfil vidro oculto" role="dialog" aria-label="Perfil"></div>
+
+  <!-- Transmitir -->
+  <dialog id="dlg-tela" class="dlg-tela">
+    <form method="dialog" class="dlg">
+      <button value="cancelar" class="fechar" title="Fechar" aria-label="Fechar"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
+      <div class="tela-cab"><span class="gota tela-ic" id="tela-ic" aria-hidden="true"></span><div><h2>Transmitir</h2><small id="tela-fonte"></small></div></div>
+      <div class="previa">
+        <video id="previa" autoplay muted playsinline></video>
+        <span id="previa-info" class="previa-info"></span>
+        <button type="button" id="btn-trocar-fonte" class="previa-trocar"><span id="trocar-ic"></span>Trocar tela</button>
+      </div>
+      <div class="opcoes">
+        <div class="opcao">
+          <div class="rotulo">Qualidade</div>
+          <div id="grp-qualidade" class="segmentos"></div>
+        </div>
+        <div class="opcao">
+          <div class="rotulo">Quadros por segundo</div>
+          <div id="grp-fps" class="segmentos"></div>
+        </div>
+      </div>
+      <label class="check som-linha"><span class="gota som-ic" id="som-orbe" aria-hidden="true"></span><span class="som-txt"><span id="som-rotulo">Som da tela</span>
+        <span id="som-indisponivel" class="sub oculto">(só ao transmitir a tela inteira)</span></span><input type="checkbox" id="chk-som"></label>
+      <p id="aviso-som" class="alerta oculto">O Windows captura <b>todo</b> o som do PC, incluindo a voz da chamada (eco). Use fone.</p>
+      <button value="ok" class="btn primario compartilhar">Compartilhar tela</button>
+      <p id="estimativa" class="estimativa"></p>
+    </form>
+  </dialog>
+
+  <!-- Nosso seletor de tela/janela -->
+  <dialog id="dlg-fontes" class="dlg-fontes">
+    <form method="dialog" class="dlg">
+      <button value="cancelar" class="fechar" title="Fechar" aria-label="Fechar"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
+      <h2>Transmitir</h2>
+      <div class="abas">
+        <button type="button" class="aba sel" data-aba="tela">Telas</button>
+        <button type="button" class="aba" data-aba="janela">Janelas</button>
+      </div>
+      <div class="fontes-corpo">
+        <div class="segmentos modos-fonte" role="radiogroup" aria-label="Transmitir">
+          <button type="button" class="segmento modo-fonte sel" data-modo="tela" data-ic="tela" role="radio" aria-label="Tela" data-dica="Tela"></button>
+          <button type="button" class="segmento modo-fonte" data-modo="audio" data-ic="musica" role="radio" aria-label="Áudio" data-dica="Áudio"></button>
+        </div>
+        <div id="grade-fontes" class="grade-fontes"></div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Configurações do servidor -->
+  <dialog id="dlg-servidor" class="dlg-config dlg-servidor">
+    <div class="config">
+      <nav class="config-nav" aria-label="Seções">
+        <span class="rotulo-secao">Servidor</span>
+        <span id="srv-marcador" class="config-marcador"></span>
+        <div class="srv-cab" id="srv-cab"></div>
+        <button class="config-aba sel" data-srv="geral"><span class="orbe-cfg" data-srvic="info" style="--c1:#6ab8f5;--c2:#1b6fc8"></span><span class="txt-aba"><b>Visão geral</b><small>Nome, foto e membros</small></span></button>
+        <button class="config-aba" data-srv="canais"><span class="orbe-cfg" data-srvic="altoFalante" style="--c1:#9be07a;--c2:#2d8a14"></span><span class="txt-aba"><b>Canais</b><small>Criar, renomear e excluir</small></span></button>
+        <button class="config-aba" data-srv="cargos"><span class="orbe-cfg" data-srvic="escudo" style="--c1:#ffd27a;--c2:#e08a10"></span><span class="txt-aba"><b>Cargos</b><small>Permissões e membros</small></span></button>
+        <button class="config-aba" data-srv="auditoria"><span class="orbe-cfg" data-srvic="lista" style="--c1:#a8b6c8;--c2:#5a6a80"></span><span class="txt-aba"><b>Registro de auditoria</b><small>Quem mudou o quê</small></span></button>
+      </nav>
+      <div class="config-corpo">
+        <button id="btn-srv-fechar" class="fechar grande" title="Fechar (Esc)" aria-label="Fechar"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
+        <section class="config-sec" data-srv="geral"><h2>Visão geral</h2><div id="srv-geral"></div></section>
+        <section class="config-sec oculto" data-srv="canais"><h2>Canais</h2><div id="srv-canais"></div></section>
+        <section class="config-sec oculto" data-srv="cargos"><h2>Cargos</h2><div id="srv-cargos"></div></section>
+        <section class="config-sec oculto" data-srv="auditoria"><h2>Registro de auditoria</h2><div id="srv-auditoria"></div></section>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Configurações -->
+  <dialog id="dlg-config" class="dlg-config">
+    <div class="config">
+      <nav class="config-nav" aria-label="Seções">
+        <span class="rotulo-secao">Configurações</span>
+        <span id="config-marcador" class="config-marcador"></span>
+        <button type="button" class="cfg-eu" id="cfg-eu" data-sec="perfil" aria-label="Meu perfil"></button>
+        <button class="config-aba sel" data-sec="perfil"><span class="orbe-cfg" data-ic="perfil" style="--c1:#6ab8f5;--c2:#1b6fc8"></span><span class="txt-aba"><b>Meu perfil</b><small>Foto, banner, nome e moldura</small></span></button>
+        <button class="config-aba" data-sec="voz"><span class="orbe-cfg" data-ic="voz" style="--c1:#9be07a;--c2:#2d8a14"></span><span class="txt-aba"><b>Voz e câmera</b><small>Microfone, saída e câmera</small></span></button>
+        <button class="config-aba" data-sec="aparencia"><span class="orbe-cfg" data-ic="aparencia" style="--c1:#ff9ac8;--c2:#b04bd0"></span><span class="txt-aba"><b>Aparência</b><small>Tema, fundo e telas</small></span></button>
+        <button class="config-aba" data-sec="sons"><span class="orbe-cfg" data-ic="sons" style="--c1:#ffd27a;--c2:#e08a10"></span><span class="txt-aba"><b>Sons</b><small>Pacotes e avisos</small></span></button>
+        <button class="config-aba" data-sec="aplicativo"><span class="orbe-cfg" data-ic="aplicativo" style="--c1:#a8b6c8;--c2:#5a6a80"></span><span class="txt-aba"><b>Aplicativo</b><small>Atualizações e privacidade</small></span></button>
+        <button class="config-aba" data-sec="rede"><span class="orbe-cfg" data-ic="rede" style="--c1:#7fe8de;--c2:#12a4a4"></span><span class="txt-aba"><b>Rede</b><small>VPN e conexão</small></span></button>
+        <button class="config-aba" data-sec="sobre"><span class="orbe-cfg" data-ic="sobre" style="--c1:#e8eef6;--c2:#9aa8ba"></span><span class="txt-aba"><b>Sobre</b><small>Versão e novidades</small></span></button>
+      </nav>
+      <div class="config-corpo">
+        <button id="btn-config-fechar" class="fechar grande" title="Fechar (Esc)" aria-label="Fechar"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
+
+        <section class="config-sec" data-sec="perfil">
+          <h2>Meu perfil</h2>
+          <div class="perfil-editor">
+            <div class="perfil-form">
+              <label for="inp-tag">Nome de usuário</label>
+              <div id="tag-editar" class="campo-com-botao tag-campo"><span class="tag-arroba">@</span><input id="inp-tag" maxlength="12" autocomplete="off" spellcheck="false"><button id="btn-tag" class="btn" type="button" data-dica="Inalterável">Definir</button></div>
+              <span id="tag-fixa" class="tag-fixa oculto" data-dica="Único e inalterável"></span>
+              <span id="tag-erro" class="tag-erro"></span>
+              <label for="inp-nome">Apelido</label>
+              <input id="inp-nome" maxlength="32" autocomplete="off" placeholder="Nome exibido">
+              <label for="inp-bio">Bio <span id="bio-cont" class="contador">0/80</span></label>
+              <div class="campo-com-botao"><input id="inp-bio" maxlength="80" autocomplete="off"><button id="btn-bio-emoji" class="gota sem-borda" type="button" title="Emojis" aria-label="Emojis"></button></div>
+              <span class="rotulo">Foto</span>
+              <div class="linha-botoes">
+                <button type="button" id="btn-foto" class="btn">Escolher foto</button>
+                <button type="button" id="btn-foto-tirar" class="btn">Remover foto</button>
+                <input type="file" id="inp-foto" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+              </div>
+              <span class="rotulo">Cor do perfil</span>
+              <div id="cores" class="cores"></div>
+              <span class="rotulo">Banner</span>
+              <div class="linha-botoes">
+                <button type="button" id="btn-banner" class="btn">Escolher banner</button>
+                <button type="button" id="btn-banner-tirar" class="btn">Remover</button>
+                <input type="file" id="inp-banner" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+              </div>
+              <div class="opcao-linha" id="linha-placa"><span data-dica="Seu banner atrás do nome na lista de online">Banner na lista</span><button type="button" class="sw" id="sw-placa" role="switch" aria-label="Banner na lista"></button></div>
+              <span class="rotulo">Moldura da foto</span>
+              <div class="grade-molduras" id="cfg-moldura"></div>
+              <div class="cores-rastro cores-moldura oculto" id="cfg-moldura-cor" role="group" aria-label="Cor do neon"></div>
+              <span class="rotulo">Fonte do nome</span>
+              <select id="sel-fonte-nome" aria-label="Fonte do nome"></select>
+              <span class="rotulo">Gradiente do nome</span>
+              <div class="grads" id="grad-nome"></div>
+              <span class="rotulo">Gradiente do perfil</span>
+              <div class="grads" id="grad-perfil"></div>
+              <span class="rotulo">Formato da foto</span>
+              <div class="segmentos" id="cfg-formato"><button type="button" class="segmento" data-formato="">Arredondado</button><button type="button" class="segmento" data-formato="redondo">Redondo</button></div>
+            </div>
+            <div class="perfil-previa">
+              <span class="rotulo">Como os amigos te veem</span>
+              <div id="perfil-previa"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="config-sec oculto" data-sec="voz">
+          <h2>Voz e câmera</h2>
+          <span class="rotulo">Dispositivos</span>
+          <div class="cartao-cfg">
+          <div class="campo-duplo">
+            <div class="campo"><label for="sel-mic">Microfone</label><select id="sel-mic"></select></div>
+            <div class="campo"><label for="sel-saida">Saída de áudio</label><select id="sel-saida"></select></div>
+          </div>
+          <div class="campo"><label for="sel-cam">Câmera</label><select id="sel-cam"></select></div>
+          <div class="campo">
+            <label for="rng-mic-vol">Volume do microfone <span id="mic-vol-val" class="valor"></span></label>
+            <input type="range" id="rng-mic-vol" min="0" max="200" step="5">
+          </div>
+          </div>
+          <span class="rotulo">Microfone</span>
+          <div class="cartao-cfg">
+          <div class="opcao-linha">
+            <span class="rotulo">Falar</span>
+            <div class="segmentos" id="seg-fala">
+              <button type="button" class="segmento" data-fala="voz">Detecção automática</button>
+              <button type="button" class="segmento" data-fala="tecla">Apertar para falar</button>
+            </div>
+          </div>
+          <div class="opcao-linha" id="linha-tecla"><span>Tecla</span>
+            <span class="linha-botoes" style="align-items:center"><span id="tecla-ptt" class="tecla">V</span><button type="button" id="btn-tecla-ptt" class="btn pequeno">Trocar</button></span></div>
+          <div class="opcao-linha"><span data-dica="Funciona com o jogo em foco">Atalho para alternar</span>
+            <span class="linha-botoes" style="align-items:center"><span id="tecla-alternar" class="tecla">Nenhum</span><button type="button" id="btn-alternar" class="btn pequeno">Trocar</button><button type="button" id="btn-alternar-limpar" class="btn pequeno oculto">Tirar</button></span></div>
+          <div class="campo" id="campo-sens">
+            <label for="rng-sens"><span data-dica="Volume mínimo para abrir o microfone">Sensibilidade</span> <span id="sens-val" class="valor"></span></label>
+            <div class="medidor"><div id="medidor-nivel" class="medidor-nivel"></div><div id="medidor-linha" class="medidor-linha"></div></div>
+            <input type="range" id="rng-sens" min="-90" max="-10" step="1" aria-label="Sensibilidade">
+          </div>
+          <div class="linha-botoes">
+            <button type="button" id="btn-ouvir-mic" class="btn">Ouvir minha voz</button>
+          </div>
+          <p id="mic-diagnostico" class="alerta oculto"></p>
+          <label class="check"><input type="checkbox" id="chk-ruido"> Redução de ruído</label>
+          <label class="check"><input type="checkbox" id="chk-eco"> Cancelamento de eco</label>
+          </div>
+        </section>
+
+        <section class="config-sec oculto" data-sec="sons">
+          <h2>Sons</h2>
+          <div class="campo">
+            <label class="check"><input type="checkbox" id="chk-sons"> <span>Sons do app <span id="sons-val" class="valor"></span></span></label>
+            <input type="range" id="rng-sons" min="0" max="100" step="5" aria-label="Volume dos sons do app">
+          </div>
+          <span class="rotulo">Pacote</span>
+          <div class="segmentos" id="seg-pacote"></div>
+          <span class="rotulo">Som de digitar</span>
+          <div class="segmentos" id="seg-tecla">
+            <button type="button" class="segmento" data-tecla="padrao">Padrão</button><button type="button" class="segmento" data-tecla="pesado">Pesado</button><button type="button" class="segmento" data-tecla="bolha">Bolha</button><button type="button" class="segmento" data-tecla="vidro">Vidro</button><button type="button" class="segmento" data-tecla="gota">Gota</button>
+          </div>
+          <span class="rotulo">Tocar som em</span>
+          <div id="lista-sons" class="lista-sons"></div>
+        </section>
+
+        <section class="config-sec oculto" data-sec="aparencia">
+          <h2>Aparência</h2>
+          <span class="rotulo">Tema</span>
+          <div id="grp-tema" class="temas"></div>
+          <div id="grp-tema-cor" class="cartao-cfg lista-cfg oculto">
+            <div class="opcao-linha"><span>Cor</span><div class="grads" id="tema-cor-cores"></div></div>
+          </div>
+          <div id="grp-pers" class="cartao-cfg lista-cfg oculto">
+            <div class="opcao-linha"><span>Destaque</span><input type="color" id="pers-acento" aria-label="Destaque"></div>
+            <div class="opcao-linha"><span>Painéis</span><input type="color" id="pers-painel" aria-label="Painéis"></div>
+            <div class="opcao-linha"><span>Texto</span><input type="color" id="pers-texto" aria-label="Texto"></div>
+            <div class="opcao-linha"><span>Transparência</span><input type="range" id="pers-transp" min="0" max="90" aria-label="Transparência"></div>
+            <div class="opcao-linha"><span data-dica="Desfoque do fundo nos painéis">Vidro fosco</span><button type="button" class="sw" id="pers-sw-fosco" role="switch" aria-label="Vidro fosco"></button></div>
+            <div class="opcao-linha"><span>Borda com brilho</span><button type="button" class="sw" id="pers-sw-brilho" role="switch" aria-label="Borda com brilho"></button></div>
+            <div class="opcao-linha"><span>Salvos</span><div class="pers-salvos" id="pers-salvos"></div></div>
+          </div>
+          <span class="rotulo">Ícone do app</span>
+          <div id="grp-icone" class="icones-app"></div>
+          <span class="rotulo">Fundo</span>
+          <div class="cartao-cfg lista-cfg">
+            <div class="opcao-linha"><span>Estilo</span>
+              <div class="segmentos" id="seg-ceu"><button type="button" class="segmento" data-ceu="0">Padrão</button><button type="button" class="segmento" data-ceu="1" data-dica="Acompanha a hora e o clima">Céu</button><button type="button" class="segmento" data-ceu="3">Pasto</button><button type="button" class="segmento" data-ceu="4">Onda</button><button type="button" class="segmento" data-ceu="5">Cor</button></div></div>
+            <div class="opcao-linha oculto" id="linha-fundo-cor"><span>Cor</span><div class="grads" id="fundo-cor-cores"></div></div>
+            <div class="sub-cfg" id="sub-padrao">
+            <div class="opcao-linha" id="linha-bolhas"><span>Bolhas</span><button type="button" class="sw" id="cfg-sw-bolhas" role="switch" aria-label="Bolhas"></button></div>
+            <div class="opcao-linha" id="linha-grad"><span>Gradiente</span><button type="button" class="sw" id="cfg-sw-grad" role="switch" aria-label="Gradiente"></button></div>
+            <div class="opcao-linha oculto" id="linha-fundo-grad"><span>Cores</span><div class="grads" id="fundo-grad-cores"></div></div>
+            </div>
+            <div class="opcao-linha oculto" id="linha-hora"><span data-dica="Desligada: sempre de dia">Hora do dia</span><button type="button" class="sw" id="cfg-sw-hora" role="switch" aria-label="Hora do dia"></button></div>
+            <div class="opcao-linha" id="linha-bolhas-mexe"><span id="rot-mexe" data-dica="Acompanham o mouse">Bolhas mexendo</span><button type="button" class="sw" id="cfg-sw-mexe" role="switch" aria-label="Fundo mexendo"></button></div>
+          </div>
+          <span class="rotulo">Mouse</span>
+          <div class="cartao-cfg lista-cfg">
+            <canvas class="previa-rastro" id="cv-rastro" aria-hidden="true"></canvas>
+            <div class="opcao-linha"><span>Rastro</span><div class="segmentos" id="seg-rastro"></div></div>
+            <div class="opcao-linha"><span>Cor</span><div class="cores-rastro" id="cores-rastro"></div></div>
+          </div>
+          <span class="rotulo">Mensagens</span>
+          <div class="cartao-cfg lista-cfg">
+            <div class="opcao-linha"><span>Estilo</span><div class="segmentos" id="seg-msgs"><button type="button" class="segmento" data-msgs="linhas">Linhas</button><button type="button" class="segmento" data-msgs="bolhas">Caixas</button><button type="button" class="segmento" data-msgs="msn">Clássico</button></div></div>
+            <div class="previa-chat" id="previa-chat" aria-hidden="true"></div>
+            <div class="caixas-cfg" id="caixas-cfg">
+              <span class="sub-rotulo">Sua caixa de texto</span>
+              <div class="grade-bolhas" id="grade-bolhas"></div>
+            </div>
+          </div>
+          <div class="cartao-cfg lista-cfg oculto" id="bolha-pers-editor">
+            <div class="opcao-linha"><span>Fundo</span><span class="grad-livre"><input type="color" id="bp-c1" aria-label="Cor de cima"><input type="color" id="bp-c2" aria-label="Cor de baixo"></span></div>
+            <div class="opcao-linha"><span>Texto</span><input type="color" id="bp-texto" aria-label="Cor do texto"></div>
+            <div class="opcao-linha"><span>Borda</span><input type="color" id="bp-borda" aria-label="Cor da borda"></div>
+            <div class="opcao-linha"><span>Forma</span><div class="segmentos" id="bp-forma"></div></div>
+            <div class="opcao-linha"><span>Brilho</span><button type="button" class="sw" id="bp-brilho" role="switch" aria-label="Brilho"></button></div>
+          </div>
+          <span class="rotulo">Botões e movimento</span>
+          <div class="cartao-cfg lista-cfg">
+            <div class="opcao-linha"><span>Botões</span>
+              <div class="segmentos" id="seg-botoes"><button type="button" class="segmento" data-botoes="padrao">Padrão</button><button type="button" class="segmento" data-botoes="gel">Gel</button></div></div>
+            <label class="check"><input type="checkbox" id="chk-calmo"> <span data-dica="Sem animações">Modo calmo</span></label>
+          </div>
+          <span class="rotulo">Sobreposição</span>
+          <div class="cartao-cfg lista-cfg">
+            <div class="opcao-linha"><span data-dica="Em tela cheia, jogando pela live">Quem está na chamada</span><button type="button" class="sw" id="cfg-sw-sobrepor" role="switch" aria-label="Sobreposição"></button></div>
+            <div class="opcao-linha"><span>Canto</span><div class="segmentos" id="seg-sobrepor"><button type="button" class="segmento" data-pos="se" aria-label="Em cima, à esquerda">↖</button><button type="button" class="segmento" data-pos="sd" aria-label="Em cima, à direita">↗</button><button type="button" class="segmento" data-pos="ie" aria-label="Embaixo, à esquerda">↙</button><button type="button" class="segmento" data-pos="id" aria-label="Embaixo, à direita">↘</button></div></div>
+          </div>
+          <span class="rotulo">Aba do meio</span>
+          <div class="cartao-cfg lista-cfg" id="cfg-meio"></div>
+          <div class="cartao-cfg lista-cfg">
+            <div class="opcao-linha"><span>Relógio</span><button type="button" class="sw" id="cfg-sw-relogio" role="switch" aria-label="Relógio"></button></div>
+            <div class="opcao-linha"><span>Clima</span><button type="button" class="sw" id="cfg-sw-clima" role="switch" aria-label="Clima"></button></div>
+            <div class="campo-cidade" id="cfg-linha-cidade"><input id="cfg-inp-cidade" maxlength="80" autocomplete="off" placeholder="Cidade" aria-label="Cidade"><button type="button" class="btn" id="cfg-btn-cidade">Procurar</button><span id="cfg-cidade-achada" class="achou"></span></div>
+          </div>
+        </section>
+
+        <section class="config-sec oculto" data-sec="rede">
+          <h2>Rede</h2>
+          <div class="segmentos" id="seg-rede-virtual" role="group" aria-label="Rede"><button type="button" class="segmento" data-rede="radmin">Radmin VPN</button><button type="button" class="segmento" data-rede="tailscale">Tailscale</button></div>
+          <div class="info-linha"><span id="rede-nome">Radmin VPN</span><b id="rede-status"></b></div>
+          <div class="info-linha"><span id="rede-ip-rot">Seu IP Radmin</span><b id="rede-ip" class="mono"></b></div>
+          <div class="campo">
+            <label for="inp-amigos"><span data-dica="Para quem não aparece na lista">IPs dos amigos</span></label>
+            <textarea id="inp-amigos" rows="4" placeholder="26.1.2.3&#10;26.4.5.6"></textarea>
+          </div>
+          <span class="rotulo">Conexão</span>
+          <div class="cartao-cfg">
+            <div class="opcao-linha"><span class="com-ajuda">Caminho <span class="ajuda" tabindex="0" data-dica="Só IPv6 / IP público|Conexão direta pela internet, sem VPN. Os dois trocam o código. IP público precisa de IP fixo ou público (com CGNAT não funciona).">?</span></span><select id="sel-conexao" class="sel-curto" aria-label="Caminho"><option value="auto">Automática</option><option value="radmin">Só VPN</option><option value="ipv6">Só IPv6</option><option value="meuip">IP público</option></select></div>
+            <div class="opcao-linha"><span class="com-ajuda">Seu código <span class="ajuda" tabindex="0" data-dica="Seu código|Envie para quem vai conectar sem VPN.">?</span></span><span class="codigo-ipv6"><b id="meu-codigo" class="mono"></b><button type="button" class="btn pequeno" id="btn-copiar-codigo">Copiar</button></span></div>
+            <div class="campo"><label for="inp-codigos">Códigos dos amigos</label><textarea id="inp-codigos" rows="3" placeholder="RVC-..."></textarea></div>
+          </div>
+          <span class="rotulo com-ajuda">Código do grupo <span class="ajuda" tabindex="0" data-dica="Código do grupo|Só quem tem o mesmo código aparece e conecta. Todos do grupo precisam usar o mesmo.">?</span></span>
+          <div class="cartao-cfg">
+            <div class="opcao-linha"><input type="text" id="inp-grupo" class="campo-chave mono" autocomplete="off" spellcheck="false" maxlength="64" placeholder="Sem código" aria-label="Código do grupo"><button type="button" class="btn pequeno" id="btn-gerar-grupo">Gerar</button><button type="button" class="btn pequeno" id="btn-copiar-grupo">Copiar</button></div>
+          </div>
+        </section>
+
+        <section class="config-sec oculto" data-sec="aplicativo">
+          <h2>Aplicativo</h2>
+          <span class="rotulo">Janela</span>
+          <div class="cartao-cfg">
+            <div class="opcao-linha"><span>Idioma</span><div class="idioma-bandeiras" id="sel-idioma" role="radiogroup" aria-label="Idioma"></div></div>
+            <div class="opcao-linha"><span>Minimizar na bandeja ao fechar</span><button type="button" class="sw" id="sw-bandeja" role="switch" aria-label="Minimizar na bandeja ao fechar"></button></div>
+            <div class="opcao-linha"><span class="com-ajuda">Atalhos Ctrl+1, 2 e 3 <span class="ajuda" tabindex="0" data-dica="Ctrl+1 Início · Ctrl+2 Servidor · Ctrl+3 Mensagens">?</span></span><button type="button" class="sw" id="sw-atalhos-num" role="switch" aria-label="Atalhos Ctrl+1, 2 e 3"></button></div>
+            <div class="opcao-linha"><span data-dica="Desligado: só abre ao clicar em Assistir">Abrir lives sozinho</span><button type="button" class="sw" id="sw-live-auto" role="switch" aria-label="Abrir lives sozinho"></button></div>
+            <div class="opcao-linha"><span data-dica="Desligada: ninguém vê sua leitura e você não vê a dos outros">Confirmação de leitura</span><button type="button" class="sw" id="sw-leitura" role="switch" aria-label="Confirmação de leitura"></button></div>
+            <div class="opcao-linha"><span data-dica="Título e imagem dos links. O site recebe seu IP">Prévia de links</span><button type="button" class="sw" id="sw-previas" role="switch" aria-label="Prévia de links"></button></div>
+            <div class="opcao-linha"><span data-dica="Jogo aberto e música do Spotify">Mostrar atividade</span><button type="button" class="sw" id="sw-atv" role="switch" aria-label="Mostrar atividade"></button></div>
+            <div class="opcao-linha"><span>Avisar mensagens novas</span><button type="button" class="sw" id="sw-avisos" role="switch" aria-label="Avisar mensagens novas"></button></div>
+            <div class="opcao-linha"><span>Chave do GIPHY</span><input type="password" id="inp-giphy" class="campo-chave" autocomplete="off" spellcheck="false" maxlength="64" placeholder="Colar chave" aria-label="Chave do GIPHY"></div>
+            <div class="opcao-linha" id="linha-autostart"><span>Abrir com o Windows</span><button type="button" class="sw" id="sw-autostart" role="switch" aria-label="Abrir com o Windows"></button></div>
+          </div>
+          <span class="rotulo">Armazenamento</span>
+          <div class="cartao-cfg">
+            <div id="armaz" class="armaz"></div>
+            <div class="opcao-linha"><span class="com-ajuda">Limite de perfis guardados <span class="ajuda" tabindex="0" data-dica="Perfis guardados|Foto, banner e nome de quem já esteve online, para aparecerem na lista de offline e nas conversas. Passou do limite, sai quem foi visto há mais tempo.">?</span></span><span><input type="number" id="inp-max-fotos" class="num" min="10" max="500" step="10"> <span class="sub">pessoas</span></span></div>
+          </div>
+          <span class="rotulo">Atualizações</span>
+          <div class="cartao-cfg">
+            <div class="opcao-linha"><button type="button" class="expandir" id="btn-expandir-atual" aria-expanded="false">Procurar atualizações <span class="seta">▸</span></button><button type="button" class="sw" id="sw-auto" role="switch" aria-label="Procurar atualizações"></button></div>
+            <div class="opcao-linha sub-opcao oculto" id="linha-intervalo"><span>A cada</span><span><input type="number" id="inp-horas" class="num" min="1" max="72"> <span class="sub">horas</span></span></div>
+            <div class="opcao-linha"><span data-dica="Chegam antes e podem ter falhas.">Versões experimentais</span><button type="button" class="sw" id="sw-exp" role="switch" aria-label="Versões experimentais"></button></div>
+            <div class="opcao-linha"><span id="atual-estado" class="sub"></span><button type="button" class="btn pequeno" id="btn-verificar">Procurar agora</button></div>
+          </div>
+          <span class="rotulo">Versões</span>
+          <div class="cartao-cfg">
+            <div class="opcao-linha"><span>Notas de versão</span><button type="button" class="btn pequeno" id="btn-notas">Ver</button></div>
+            <div class="opcao-linha"><span>Voltar para outra versão</span><button type="button" class="btn pequeno" id="btn-versoes">Escolher…</button></div>
+          </div>
+          <span class="rotulo">Problemas</span>
+          <div class="cartao-cfg">
+            <div class="opcao-linha"><span>Relatório</span><button type="button" class="btn pequeno" id="btn-copiar-rel">Copiar</button></div>
+            <div class="opcao-linha"><span>Registros</span><button type="button" class="btn pequeno" id="btn-logs">Abrir pasta</button></div>
+            <div class="opcao-linha"><span>Relatar um problema</span><button type="button" class="btn pequeno" id="btn-relatar">Abrir</button></div>
+          </div>
+          <span class="rotulo">Reparar e remover</span>
+          <div class="cartao-cfg">
+            <div class="opcao-linha"><span>Reparar</span><button type="button" class="btn pequeno" id="btn-reparar">Reparar</button></div>
+            <div class="opcao-linha"><span>Apagar meus dados</span><button type="button" class="btn pequeno" id="btn-apagar">Apagar…</button></div>
+            <div class="opcao-linha"><span>Desinstalar</span><button type="button" class="btn pequeno" id="btn-desinstalar">Desinstalar…</button></div>
+          </div>
+        </section>
+
+        <section class="config-sec oculto" data-sec="sobre">
+          <h2>Sobre</h2>
+          <div class="sobre-cab"><img id="sobre-icone" alt=""><div><b>RVC!</b><span class="sub">Versão <span id="sobre-versao"></span></span></div></div>
+          <p class="sub">Projeto independente, sem ligação com a Radmin.</p>
+          <div class="linha-botoes">
+            <button type="button" class="btn" id="btn-github">GitHub</button>
+            <button type="button" class="btn" id="btn-relatar2">Relatar um problema</button>
+            <button type="button" class="btn" id="btn-licencas">Licenças</button>
+          </div>
+          <span class="rotulo">Versões no grupo</span>
+          <div class="cartao-cfg">
+            <div id="versoes-grupo" class="versoes-grupo"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Nome do grupo -->
+  <dialog id="dlg-grupo">
+    <form method="dialog" class="dlg">
+      <h2>Grupo</h2>
+      <div class="grupo-editor">
+        <div id="grupo-previa" class="grupo-foto grande"></div>
+        <div class="linha-botoes">
+          <button type="button" class="btn" id="btn-grupo-foto">Escolher foto</button>
+          <button type="button" class="btn fantasma" id="btn-grupo-tirar">Tirar foto</button>
+          <input type="file" id="inp-grupo-foto" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+        </div>
+      </div>
+      <label>Nome <input id="inp-grupo" maxlength="32" autocomplete="off" placeholder="Ex.: Servidor top"></label>
+      <div id="grupo-rede" class="grupo-rede oculto"><span>Rede</span><div class="segmentos" id="seg-rede" role="radiogroup"></div></div>
+      <div class="acoes">
+        <button value="cancelar" class="btn">Cancelar</button>
+        <button value="ok" class="btn primario" id="btn-grupo-ok">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Nova sala -->
+  <dialog id="dlg-renomear" class="dlg-pequeno">
+    <form method="dialog" class="dlg">
+      <h2>Renomear sala</h2>
+      <input id="inp-renomear" maxlength="32" autocomplete="off" aria-label="Nome da sala">
+      <div class="acoes">
+        <button value="cancelar" class="btn">Cancelar</button>
+        <button value="ok" class="btn primario">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-sala">
+    <form method="dialog" class="dlg">
+      <h2>Novo canal</h2>
+      <label>Nome do canal <input id="inp-sala" maxlength="32" autocomplete="off" placeholder="Ex.: Minecraft"></label>
+      <div class="acoes">
+        <button value="cancelar" class="btn">Cancelar</button>
+        <button value="ok" class="btn primario">Criar e entrar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Convite de chamada -->
+  <dialog id="dlg-convite" class="dlg-ligacao">
+    <form method="dialog" class="ligacao">
+      <div id="convite-foto" class="halo verde"></div>
+      <h2 id="convite-titulo"></h2>
+      <p class="sub">Chamada privada</p>
+      <div class="lig-botoes">
+        <label class="lig-par"><button id="convite-nao" value="nao" class="orbe recusar" aria-label="Recusar"></button>Recusar</label>
+        <label class="lig-par"><button id="convite-sim" value="sim" class="orbe atender" aria-label="Atender"></button>Atender</label>
+      </div>
+      <div class="lig-tempo"><b id="convite-barra"></b></div>
+    </form>
+  </dialog>
+
+  <!-- Novidades (abre sozinho depois de atualizar) -->
+  <dialog id="dlg-novidades" class="dlg-pequeno">
+    <form method="dialog" class="dlg">
+      <div class="novidades-cab"><img id="novidades-icone" alt="" width="56" height="56"><div><span class="rotulo-secao">Atualizado</span><h2 id="novidades-titulo"></h2></div></div>
+      <div id="novidades-lista" class="novidades-lista notas-v"></div>
+      <div class="acoes"><button value="ok" class="btn primario">Ok</button></div>
+    </form>
+  </dialog>
+
+  <!-- Nome de usuário (para quem já usava o app) -->
+  <dialog id="dlg-tag" class="dlg-pequeno">
+    <form method="dialog" class="dlg">
+      <span class="rotulo-secao">Novo</span>
+      <h2>Escolha seu nome de usuário</h2>
+      <p class="sub">Único para cada usuário e inalterável.</p>
+      <div class="campo-com-botao tag-campo"><span class="tag-arroba">@</span><input id="dlg-tag-inp" maxlength="12" autocomplete="off" spellcheck="false" aria-label="Nome de usuário"></div>
+      <span id="dlg-tag-erro" class="tag-erro" role="alert"></span>
+      <div class="acoes"><button id="dlg-tag-ok" value="ok" class="btn primario">Definir</button></div>
+    </form>
+  </dialog>
+
+  <!-- Notas de versão -->
+  <dialog id="dlg-notas">
+    <form method="dialog" class="dlg">
+      <button value="fechar" class="fechar" title="Fechar" aria-label="Fechar"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
+      <h2>Notas de versão</h2>
+      <div id="notas-lista" class="notas-v"></div>
+    </form>
+  </dialog>
+
+  <!-- Voltar para outra versão -->
+  <dialog id="dlg-versoes">
+    <form method="dialog" class="dlg">
+      <button value="fechar" class="fechar" title="Fechar" aria-label="Fechar"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
+      <h2>Voltar para outra versão</h2>
+      <div id="versoes-lista" class="versoes-lista"></div>
+    </form>
+  </dialog>
+
+  <!-- Confirmação -->
+  <dialog id="dlg-novo-grupo" class="dlg-pequeno">
+    <form method="dialog" class="dlg">
+      <h2 id="ng-titulo">Novo grupo</h2>
+      <input id="ng-nome" class="campo-texto" maxlength="32" placeholder="Nome do grupo" aria-label="Nome do grupo" autocomplete="off">
+      <div id="ng-pessoas" class="grupo-pessoas"></div>
+      <div class="acoes">
+        <button value="nao" class="btn" formnovalidate>Cancelar</button>
+        <button value="sim" class="btn primario" id="ng-ok">Criar</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="dlg-confirmar" class="dlg-pequeno">
+    <form method="dialog" class="dlg">
+      <h2 id="confirmar-titulo"></h2>
+      <p id="confirmar-txt" class="sub"></p>
+      <div class="acoes">
+        <button value="nao" class="btn">Cancelar</button>
+        <button value="sim" class="btn primario" id="confirmar-sim"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- O app fechou sozinho da última vez -->
+  <dialog id="dlg-travou" class="dlg-pequeno">
+    <form method="dialog" class="dlg">
+      <h2>O RVC! fechou sozinho</h2>
+      <p class="sub">Envie o relatório para correção.</p>
+      <div class="acoes">
+        <button value="fechar" class="btn fantasma">Fechar</button>
+        <button value="copiar" class="btn">Copiar relatório</button>
+        <button value="relatar" class="btn primario">Relatar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="avisos" class="avisos"></div>
+  <script src="idioma.js"></script>
+  <script src="ui.js"></script>
+  <script src="nucleo.js"></script>
+  <script src="visor-nucleo.js"></script>
+  <script src="rede.js"></script>
+  <script src="transmissao.js"></script>
+  <script src="interface.js"></script>
+  <script src="layout.js"></script>
+  <script src="fala.js"></script>
+  <script src="emojis-nomes.js"></script>
+  <script src="emojis.js"></script>
+  <script src="conversa.js"></script>
+  <script src="busca.js"></script>
+  <script src="amizade.js"></script>
+  <script src="atividade.js"></script>
+  <script src="editor.js"></script>
+  <script src="extras.js"></script>
+  <script src="assinatura.js"></script>
+  <script src="tag.js"></script>
+  <script src="palco.js"></script>
+  <script src="tocador.js"></script>
+  <script src="controle.js"></script>
+  <script src="desenho.js"></script>
+  <script src="relogio.js"></script>
+  <script src="ceu.js"></script>
+  <script src="cenarios.js"></script>
+  <script src="temas.js"></script>
+  <script src="inicio.js"></script>
+  <script src="config.js"></script>
+  <script src="servidor.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
