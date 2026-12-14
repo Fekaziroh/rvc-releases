@@ -1470,8 +1470,10 @@ function abrirGrupo(criar = false) {
   d._fotoId = d._foto ? g.fotoId : null;
   $('inp-grupo').value = g.nome;
   const previa = () => { preencherFotoGrupo($('grupo-previa'), $('inp-grupo').value.trim() || (d._criar ? ' ' : GRUPO_PADRAO), d._foto); $('btn-grupo-tirar').classList.toggle('oculto', !d._foto); };
-  const okNome = () => { $('btn-grupo-ok').disabled = !$('inp-grupo').value.trim(); }; // sem nome, Criar fechava sem fazer nada
-  $('inp-grupo').oninput = () => { previa(); okNome(); };
+  $('inp-grupo').oninput = previa;
+  $('btn-grupo-ok').disabled = false;
+  // sem nome, Criar/Salvar não fecha a janela: aponta o campo
+  $('btn-grupo-ok').onclick = (e) => { if (!$('inp-grupo').value.trim()) { e.preventDefault(); $('inp-grupo').focus(); UI.animar?.($('inp-grupo'), [{ transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'none' }], { duration: 200 }); } };
   $('btn-grupo-foto').onclick = () => $('inp-grupo-foto').click();
   $('inp-grupo-foto').onchange = async () => {
     const r = await processarImagem($('inp-grupo-foto').files[0], '#1b8be0', '');
@@ -1479,7 +1481,7 @@ function abrirGrupo(criar = false) {
     if (r) { d._foto = r.foto; d._fotoId = r.fotoId; previa(); }
   };
   $('btn-grupo-tirar').onclick = () => { d._foto = null; d._fotoId = null; previa(); };
-  previa(); okNome();
+  previa();
   d.showModal();
   setTimeout(() => $('inp-grupo').select(), 50);
 }
