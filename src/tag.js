@@ -125,9 +125,11 @@ function testarTags() {
 /** Quem já usava o app (ou perdeu a tag) escolhe o nome de usuário numa janelinha. Obrigatório desde a 1.3 (sem "Depois"). */
 function pedirTag() {
   if (minhaTag() || !eu.nome) return;
-  // espera as outras janelas (novidades, primeiro uso, configurações) fecharem
-  if (document.querySelector('dialog[open]') || !$('boas-vindas').classList.contains('oculto')) { setTimeout(pedirTag, 3000); return; }
-  const d = $('dlg-tag'), inp = $('dlg-tag-inp'), erro = $('dlg-tag-erro');
+  // espera só o primeiro uso (que já pede o nome de usuário); por cima de qualquer outra janela, abre na hora
+  if (!$('boas-vindas').classList.contains('oculto')) { setTimeout(pedirTag, 3000); return; }
+  const d = $('dlg-tag');
+  if (d.open) return;
+  const inp = $('dlg-tag-inp'), erro = $('dlg-tag-erro');
   inp.value = tagPerdida() ? '' : normalizarTag(eu.nome);
   erro.textContent = tagPerdida() ? `@${eu.tag.t} já pertence a outro usuário` : inp.value ? problemaTag(inp.value) : '';
   d.returnValue = '';
@@ -144,5 +146,8 @@ function ligarPedirTag() {
     d.close('ok');
     render();
   });
-  d.addEventListener('cancel', (e) => e.preventDefault()); // Esc não fecha: só sai escolhendo
+  // obrigatório: Esc não fecha, e se fechar por qualquer caminho (o navegador fecha no segundo Esc), abre de novo
+  d.addEventListener('cancel', (e) => e.preventDefault());
+  d.addEventListener('keydown', (e) => { if (e.key === 'Escape') e.preventDefault(); });
+  d.addEventListener('close', () => { if (!minhaTag()) requestAnimationFrame(() => { if (!d.open) { d.showModal(); inp.focus(); } }); });
 }

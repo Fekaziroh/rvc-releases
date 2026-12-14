@@ -178,12 +178,12 @@ async function iniciar() {
   invoke('vivo').catch(() => {});
   setInterval(verAusente, 15000);
   performance.mark('pronto'); // marcas da abertura (medir: performance.getEntriesByType('mark'))
-  if (!eu.nome && !eu.inicioFeito) abrirBoasVindas();
-  else if (!eu.nome) abrirConfig('perfil');
+  // sem nome (perfil novo ou mexido à mão): o primeiro uso, que só sai com nome e nome de usuário
+  if (!eu.nome) abrirBoasVindas();
   else {
     verRelatorioPendente();
     if (eu.ultimaVersao !== st.versao) mostrarNovidades();
-    setTimeout(pedirTag, 4000);
+    setTimeout(pedirTag, 1200); // nome de usuário obrigatório: abre por cima das novidades
   }
 }
 

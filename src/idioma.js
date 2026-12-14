@@ -12,7 +12,7 @@ const EN = {
   'Escolha uma conversa': 'Pick a chat', 'Chamar': 'Call', 'Online ·': 'Online ·', 'Offline ·': 'Offline ·', 'Voltar': 'Back', 'Pular': 'Skip',
   'Continuar': 'Continue', 'Fechar': 'Close', 'Fechar (Esc)': 'Close (Esc)', 'Salvar': 'Save', 'Copiar': 'Copy', 'Colar': 'Paste', 'Recortar': 'Cut',
   'Selecionar tudo': 'Select all', 'Abrir': 'Open', 'Abrir pasta': 'Open folder', 'Ver': 'View', 'Editar': 'Edit', 'Pronto': 'Done', 'Remover': 'Remove',
-  'Apagar': 'Delete', 'Apagar…': 'Delete…', 'Excluir': 'Delete', 'Criar': 'Create', 'Depois': 'Later', 'Novo': 'New', 'Ok': 'OK', 'Usar': 'Use',
+  'Apagar': 'Delete', 'Apagar…': 'Delete…', 'Excluir': 'Delete', 'Criar': 'Create', 'Depois': 'Later', 'Novo': 'New', 'Obrigatório': 'Required', 'Ok': 'OK', 'Usar': 'Use',
   'Escolher': 'Choose', 'Escolher…': 'Choose…', 'Trocar': 'Change', 'Definir': 'Set', 'Tirar': 'Clear', 'Nenhum': 'None', 'Padrão': 'Default',
   'Automático': 'Automatic', 'Automática': 'Automatic', 'Auto': 'Auto', 'Personalizado': 'Custom', 'Opcional': 'Optional', 'Mais': 'More',
   'Carregando…': 'Loading…', 'Procurando…': 'Searching…', 'Medindo…': 'Measuring…', 'Enviando…': 'Sending…', 'Chamando…': 'Calling…',
