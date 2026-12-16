@@ -584,6 +584,7 @@ function criarTileNativo({ par, ip, porta, chave, diretos = [] }) {
   const rot = el('div', 'tela-rotulo', par ? par.nome : 'Você');
   box.append(rot);
   box._rotulo = rot; box._par = par; box._visor = visor;
+  visor.aoMudarTamanho = (w, h) => proporcaoTela(box, w, h);
   marcarSoAudio(box);
   const ctrl = el('div', 'tela-ctrl');
   if (par) {
@@ -850,6 +851,7 @@ function criarTile({ s, par }) {
   const rot = el('div', 'tela-rotulo', par ? par.nome : 'Você (prévia)');
   box.append(rot);
   box._rotulo = rot; box._par = par; box._video = v;
+  v.addEventListener('resize', () => proporcaoTela(box, v.videoWidth, v.videoHeight));
   const ctrl = el('div', 'tela-ctrl');
   if (par && s.getAudioTracks().length) {
     const vol = el('input');

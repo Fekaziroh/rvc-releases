@@ -240,6 +240,9 @@ button { cursor: pointer; }
 .telas:empty { display: none; }
 .tela { position: relative; background: #000; border-radius: 12px; overflow: hidden; min-height: 200px; border: 1px solid var(--borda-vidro); box-shadow: 0 10px 30px var(--sombra); animation: entra var(--medio) ease-out both; }
 .tela video, .tela canvas { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
+/* live com o formato da imagem: a tela encolhe até o tamanho do vídeo (sem as faixas pretas dos lados ou em cima);
+   o tamanho vem de --ar (largura/altura), que o visor põe quando sabe o tamanho do vídeo */
+.telas:not(.modo-foco) > .tela.com-ar:not(.so-audio):not(:fullscreen) { aspect-ratio: var(--ar); width: auto; height: auto; max-width: 100%; max-height: 100%; min-height: 0; justify-self: center; align-self: center; }
 .tela-rotulo {
   position: absolute; left: 10px; top: 10px; display: flex; gap: 8px; align-items: center; padding: 5px 10px; border-radius: 10px; color: #fff; font-size: 12.5px;
   background: rgba(8,24,44,.5); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.2);
@@ -3324,7 +3327,7 @@ dialog:not([open])::backdrop { opacity: 0; }
 /* lápis na live (desenho.js): ao lado do controle, ou no lugar dele quando o controle não aparece */
 .tela > .btn-desenhar { left: 52px; }
 .tela:not(:has(> .btn-jogar:not(.oculto), > .jog-canto)) > .btn-desenhar { left: 10px; }
-.tela > canvas.risco { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
+.tela > canvas.risco { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; background: none; } /* o fundo preto de .tela canvas cobria a live inteira */
 .tela.desenhando > canvas.risco { pointer-events: auto; cursor: crosshair; touch-action: none; }
 :root:not(.calmo) .tela > .btn-desenhar { animation: barra-pop .4s cubic-bezier(.3,1.4,.5,1) both; }
 
@@ -3748,15 +3751,19 @@ dialog:not(.dlg-config):not(.dlg-ligacao) { transition: --bolha-x 2.6s cubic-bez
 .perfil-av button.ponto-status { cursor: pointer; transition: transform var(--rapido) var(--suave); }
 .perfil-av button.ponto-status:hover { transform: scale(1.2); }
 .ponto-status.s-off { background: var(--texto2); }
-.perfil-balao { position: relative; margin-top: 36px; min-width: 0; max-width: 100%; padding: 7px 11px; border-radius: 16px;
+.perfil-balao { --balao: color-mix(in srgb, var(--vidro-forte) 94%, transparent);
+  position: relative; margin: 36px 0 0 6px; min-width: 0; max-width: 100%; padding: 7px 12px; border-radius: 16px;
   font-size: 12.5px; line-height: 1.3; color: var(--texto); overflow-wrap: anywhere; user-select: text;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--vidro-forte) 96%, #fff 4%), color-mix(in srgb, var(--vidro-forte) 86%, transparent));
-  box-shadow: inset 0 1px 0 var(--vl-aro, rgba(255,255,255,.6)), 0 0 0 1px var(--borda-vidro), 0 4px 12px -4px var(--sombra); }
+  /* fundo liso (o degradê com o fio branco no topo brilhava demais) */
+  background: var(--balao);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 0 0 1px var(--borda-vidro), 0 4px 12px -4px var(--sombra); }
 .perfil-balao > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-/* bolinhas de pensamento até a foto */
-.perfil-balao::before, .perfil-balao::after { content: ""; position: absolute; border-radius: 50%; background: inherit; box-shadow: 0 0 0 1px var(--borda-vidro); }
-.perfil-balao::before { width: 9px; height: 9px; left: -7px; top: 8px; }
-.perfil-balao::after { width: 5px; height: 5px; left: -13px; top: 3px; }
+/* bolinhas de pensamento subindo até a foto: separadas do balão e uma da outra, diminuindo (antes a maior ficava
+   metida dentro do balão e as duas pareciam soltas) */
+.perfil-balao::before, .perfil-balao::after { content: ""; position: absolute; border-radius: 50%; background: var(--balao);
+  box-shadow: 0 0 0 1px var(--borda-vidro), 0 2px 5px -2px var(--sombra); }
+.perfil-balao::before { width: 8px; height: 8px; left: -12px; top: 3px; }
+.perfil-balao::after { width: 4px; height: 4px; left: -18px; top: -4px; }
 .perfil-editar { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 5px 12px 5px 10px; border-radius: 999px;
   font: 600 12.5px/1 var(--f-ui, inherit); color: var(--texto2); cursor: pointer; border: 0;
   background: color-mix(in srgb, var(--vidro-forte) 55%, transparent); box-shadow: inset 0 0 0 1px var(--borda-vidro);

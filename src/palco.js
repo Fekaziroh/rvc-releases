@@ -128,6 +128,13 @@ function botaoTela(nome, titulo, acao) {
   return b;
 }
 
+/** A tela da live fica com o formato do vídeo (style.css: .tela.com-ar), sem faixas pretas fora da tela cheia. */
+function proporcaoTela(box, w, h) {
+  if (!w || !h) return;
+  box.style.setProperty('--ar', (w / h).toFixed(4));
+  box.classList.add('com-ar');
+}
+
 /** Põe os botões de foco, flutuante, destacar, ocultar e tela cheia numa tela recém-criada. */
 function enfeitarTela(box, k) {
   box._chave = k;

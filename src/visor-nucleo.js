@@ -119,6 +119,7 @@ function criarVisor(ip, porta, comSom = false, chave = '', udp = false, diretos 
     output: (f) => {
       if (canvas.width !== f.displayWidth || canvas.height !== f.displayHeight) {
         canvas.width = f.displayWidth; canvas.height = f.displayHeight;
+        v.aoMudarTamanho?.(f.displayWidth, f.displayHeight);
       }
       g.drawImage(f, 0, 0);
       const agora = performance.now();

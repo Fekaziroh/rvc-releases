@@ -328,18 +328,30 @@ function renderAvisoGrupo() {
   box.onclick = () => abrirConfig('rede');
   ul.closest('.cheia').querySelector('.coluna-topo').before(box);
 }
-/** Servidor aberto numa rede diferente da minha: aviso acima do Online, clique troca. */
+/** Servidor aberto numa rede diferente da minha: aviso acima do Online, clique troca.
+ *  No Geral (que não tem rede fixa): em Só IPv6 / IP público e ninguém aparecendo, os outros devem estar na VPN
+ *  (antes não avisava nada e todo mundo só aparecia offline). */
+let avisoRedeEspera = 0;
 function renderAvisoRede() {
   const e = st.srv !== 'geral' && eu.servidores.find((x) => x.id === st.srv);
-  const r = e && (e.rec?.rede || e.rede);
+  let r = e && (e.rec?.rede || e.rede), geral = false;
+  const minha = minhaRede(), semVpn = minha === 'ipv6' || minha === 'meuip';
+  if (!e && semVpn && conectado() && !pessoasVisiveis().some((p) => doServidor(p))) {
+    const falta = GRUPO_ESPERA - (performance.now() - (st.redeDesde || 0));
+    if (falta <= 0) { r = eu.redeVirtual === 'tailscale' ? 'tailscale' : 'radmin'; geral = true; }
+    else if (!avisoRedeEspera) avisoRedeEspera = setTimeout(() => { avisoRedeEspera = 0; render(); }, falta + 300);
+  }
   let box = $('aviso-rede');
-  if (!r || r === minhaRede()) { box?.remove(); return; }
-  if (box?.dataset.rede === r + minhaRede()) return;
+  if (!r || r === minha) { box?.remove(); return; }
+  if (box?.dataset.rede === r + minha + geral) return;
   box?.remove();
-  box = el('div', 'aviso-grupo'); box.id = 'aviso-rede'; box.dataset.rede = r + minhaRede();
-  const t = el('div', 'txt'); t.append(el('b', '', `Este servidor usa ${REDES[r]}`), el('small', '', `Você está em ${REDES[minhaRede()]}`));
+  box = el('div', 'aviso-grupo'); box.id = 'aviso-rede'; box.dataset.rede = r + minha + geral;
+  const t = el('div', 'txt');
+  if (geral) t.append(el('b', '', `Ninguém por ${REDES[minha]}`), el('small', '', `Os outros devem estar no ${REDES[r]}`));
+  else t.append(el('b', '', `Este servidor usa ${REDES[r]}`), el('small', '', `Você está em ${REDES[minha]}`));
   const b = el('button', 'btn pequeno primario', 'Usar'); b.type = 'button';
   box.append(icone('alerta'), t, b);
+  box.dataset.dica = `Trocar para ${REDES[r]}`;
   box.onclick = () => usarRede(r);
   $('lista-pessoas').closest('.cheia').querySelector('.coluna-topo').before(box);
 }

@@ -1749,6 +1749,7 @@ function usarRede(r) {
 /** Caminho mudou: refaz a lista e a voz pelo caminho novo. */
 function aplicarConexao() {
   registrar('info', `rede: ${minhaRede()}`);
+  st.redeDesde = performance.now(); // o aviso de "ninguém por esta rede" espera os anúncios chegarem
   salvarEmBreve();
   // quem estava na lista pelo outro caminho some, e volta pelo caminho novo no próximo anúncio
   st.presenca.clear(); reconciliar(); render(); anunciar();

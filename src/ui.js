@@ -187,10 +187,18 @@ const UI = (() => {
     if (!ctx) {
       ctx = new AudioContext({ latencyHint: 'playback' });
       if (saida) ctx.setSinkId?.(saida).catch(() => {});
-      // tudo passa por um limitador: dois sons ao mesmo tempo não estouram (era o "crocante")
-      mestre = ctx.createDynamicsCompressor();
-      mestre.threshold.value = -10; mestre.knee.value = 6; mestre.ratio.value = 12; mestre.attack.value = 0.002; mestre.release.value = 0.12;
-      mestre.connect(ctx.destination);
+      // Saída: um ganho e um "teto macio" (curva que só arredonda o que passa de 0,6). Antes era um compressor, e ele
+      // estragava o Cristal: compressor do navegador sobe o volume sozinho (ganho de compensação, ~+5 dB) e, com ataque
+      // rápido, fica abrindo e fechando em cima das notas longas e agudas: era daí o "crocante". A curva não mexe no
+      // som normal e não tem tempo de ataque (não "bombeia").
+      const curva = new Float32Array(2049);
+      for (let i = 0; i < curva.length; i++) {
+        const x = (i / 1024) - 1, a = Math.abs(x);
+        curva[i] = Math.sign(x) * (a <= 0.6 ? a : 0.6 + 0.4 * Math.tanh((a - 0.6) / 0.4));
+      }
+      const teto = ctx.createWaveShaper(); teto.curve = curva; teto.oversample = '4x';
+      mestre = ctx.createGain(); mestre.gain.value = 0.9;
+      mestre.connect(teto).connect(ctx.destination);
     }
     if (ctx.state !== 'running') ctx.resume().catch(() => {});
     return ctx;
@@ -358,7 +366,9 @@ const UI = (() => {
     aero: { onda: null, f: 1, d: 1 },               // o de sempre
     msn: { onda: 'triangle', f: 0.9, d: 1.25 },     // mais redondo e saltitante
     xmb: { onda: 'sine', f: 1.6, d: 0.45, v: 0.8 }, // cliques curtos e macios
-    cristal: { onda: 'sine', f: 2, d: 2.2, eco: true, v: 0.7 }, // sinos agudos com eco
+    // sinos: uma oitava acima (antes eram duas: 2 a 3 kHz puros cansavam e chiavam em fone e caixinha), com um brilho
+    // baixinho na oitava de cima e um eco curto e fraco (antes o eco e as notas longas se amontoavam)
+    cristal: { onda: 'sine', f: 1.5, d: 1.6, eco: true, brilho: true, v: 0.5 },
     bolhas: { plop: true },                         // tudo vira "plop"
   };
   let pacote = 'aero', porEvento = {};
@@ -385,7 +395,8 @@ const UI = (() => {
       tocando.set(chave, vozes);
       for (const [f, ini, dur] of notas) {
         vozes.push(nota(c, f * pk.f, ini, dur * pk.d, 0.18 * volume * (pk.v || 1) * (nome === 'abrir' || nome === 'fechar' ? 0.35 : nome === 'pttOn' || nome === 'pttOff' ? 0.4 : 1), onda));
-        if (pk.eco) vozes.push(nota(c, f * pk.f, ini + 0.16, dur * pk.d, 0.06 * volume, onda));
+        if (pk.brilho) vozes.push(nota(c, f * pk.f * 2, ini, dur * pk.d * 0.5, 0.18 * volume * pk.v * 0.12, 'sine'));
+        if (pk.eco) vozes.push(nota(c, f * pk.f, ini + 0.14, dur * pk.d * 0.8, 0.18 * volume * (pk.v || 1) * 0.25, onda));
       }
     } catch {}
   }

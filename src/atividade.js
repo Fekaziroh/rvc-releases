@@ -183,7 +183,9 @@ function blocoAtividade(p) {
 /** Insígnias ao lado da @tag. */
 function insigniasDe(p) {
   const id = p.eu ? eu.id : p.id, a = atividadeDe(p), l = [];
-  if (eu.servidores.some((e) => e.dono === id)) l.push(['coroa', 'Dono de servidor', 'dono']);
+  // coroa só para o dono DESTE servidor (antes aparecia para quem tinha criado qualquer servidor)
+  const srvAqui = st.srv !== 'geral' && eu.servidores.find((e) => e.id === st.srv);
+  if (srvAqui && (srvAqui.rec?.dono || srvAqui.dono) === id) l.push(['coroa', 'Dono do servidor', 'dono']);
   if (a.tst) l.push(['frasco', 'Testa versões experimentais', 'tester']);
   if ((a.col?.length || 0) >= 5) l.push(['controle', 'Colecionador: 5 jogos ou mais', 'jogador']);
   if (!l.length) return null;

@@ -197,13 +197,24 @@ function cfgInicio() {
 }
 const dimIni = (c) => ({ w: c.w ?? CARTOES_INI[c.id].w, h: c.h ?? CARTOES_INI[c.id].h });
 const cruzaIni = (a, b) => { const A = dimIni(a), B = dimIni(b); return a.x < b.x + B.w && b.x < a.x + A.w && a.y < b.y + B.h && b.y < a.y + A.h; };
-/** Quem ficou embaixo do cartão solto desce até caber. */
-function acomodarIni(fixo) {
-  const cards = cfgInicio().cards;
-  for (let volta = 0; volta < 40; volta++) {
-    let mexeu = false;
-    for (const c of cards) for (const o of cards) if (c !== o && o !== fixo && cruzaIni(c, o) && (c === fixo || c.y <= o.y)) { o.y = c.y + dimIni(c).h; mexeu = true; }
-    if (!mexeu) break;
+/** O cartão que acabou de ser solto (ou mudou de tamanho): na próxima arrumação ele fica onde caiu e os outros saem da frente. */
+let iniFixo = null;
+function acomodarIni(fixo) { iniFixo = fixo; }
+/** Arruma a grade com o tamanho que cada cartão tem NA TELA (Online, Salas e Conversas crescem com o conteúdo;
+ *  antes a conta usava o tamanho padrão e um cartão posto embaixo de outro empurrava o de cima para baixo).
+ *  1) o solto entra primeiro; os outros, de cima para baixo, no primeiro lugar livre a partir de onde estavam;
+ *  2) todos sobem enquanto houver espaço vazio em cima (sem buracos: nada vai descendo até sair da tela). */
+function arrumarIni(itens, fixo) {
+  const cruza = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  for (const it of itens) { it.w = Math.min(INI_COLS, it.w); it.x = Math.max(0, Math.min(INI_COLS - it.w, it.x)); it.y = Math.max(0, Math.min(40, it.y)); }
+  const ordem = [...itens].sort((a, b) => (b.c === fixo) - (a.c === fixo) || a.y - b.y || a.x - b.x);
+  const postos = [];
+  for (const it of ordem) {
+    if (it.c !== fixo) while (postos.some((o) => cruza(it, o))) it.y++;
+    postos.push(it);
+  }
+  for (const it of [...postos].sort((a, b) => a.y - b.y || a.x - b.x)) {
+    while (it.y > 0 && !postos.some((o) => o !== it && cruza({ ...it, y: it.y - 1 }, o))) it.y--;
   }
 }
 function lugarLivreIni(id) {
@@ -249,7 +260,7 @@ function conteudoIni(id, d) {
   } else if (id === 'salas') {
     if (!d.salas.length) box.append(el('div', 'ini-vazio', 'Nenhuma sala com gente'));
     for (const s of d.salas.slice(0, 6)) {
-      const pilha = el('span', 'ini-pilha'); for (const m of s.membros.slice(0, 3)) pilha.append(avatar(st.presenca.get(m) || { id: m, nome: '?' }, 'p'));
+      const pilha = el('span', 'ini-pilha'); for (const m of s.membros.slice(0, 3)) pilha.append(avatar(m.eu ? m : st.presenca.get(m.id) || m, 'p')); // membros já são as pessoas (antes: procurava pela pessoa inteira e saía "?")
       const b = linhaIni(pilha, s.nome, `${s.membros.length} na sala`, () => entrarNoServidor(() => entrarSala(s.id, s.nome)));
       box.append(b);
     }
@@ -295,13 +306,16 @@ function gradeIni(d, grade = el('div', 'ini-grade')) {
     const hAuto = on.h == null ? Math.max(1, Math.ceil((linhasGente * 80 + 30 + INI_GAP) / (INI_ALT + INI_GAP))) : p.h;
     lugar.set(on, { ...p, w, h: hAuto });
   }
-  // Salas e Conversas sem altura escolhida: do tamanho da lista (uma linha ~49 px, título e margens ~50 px), sem invadir o cartão de baixo
+  // Salas e Conversas sem altura escolhida: do tamanho da lista (uma linha ~49 px, título e margens ~50 px); quem está embaixo desce
   for (const c of vis.filter((x) => (x.id === 'salas' || x.id === 'conversas') && x.h == null)) {
-    const p = lugar.get(c), w = dimIni(p).w;
+    const p = lugar.get(c);
     const n = c.id === 'salas' ? Math.min(6, d.salas.length) : Math.min(5, dmsRecentes().length);
-    const teto = Math.min(9, ...[...lugar.values()].filter((o) => o !== p && o.y > p.y && o.x < p.x + w && p.x < o.x + dimIni(o).w).map((o) => o.y - p.y));
-    lugar.set(c, { ...p, h: Math.max(1, Math.min(teto, Math.ceil((50 + n * 49 + INI_GAP) / (INI_ALT + INI_GAP)))) });
+    lugar.set(c, { ...p, h: Math.max(1, Math.min(4, Math.ceil((50 + n * 49 + INI_GAP) / (INI_ALT + INI_GAP)))) });
   }
+  // sem sobreposição nem buracos, já com o tamanho de verdade; o lugar arrumado fica salvo
+  const itens = vis.map((c) => { const p = lugar.get(c); return { c, x: p.x, y: p.y, ...dimIni(p) }; });
+  arrumarIni(itens, iniFixo); iniFixo = null;
+  for (const it of itens) { it.c.x = it.x; it.c.y = it.y; lugar.set(it.c, { ...lugar.get(it.c), x: it.x, y: it.y }); }
   for (const c of vis) {
     const k = CARTOES_INI[c.id], e = el('section', 'cart cart-' + c.id); e.dataset.id = c.id;
     if (c.id === 'oi') { e.append(saudacaoIni()); e.addEventListener('contextmenu', (ev) => { ev.preventDefault(); ev.stopPropagation(); menuSaudacao({ x: ev.clientX, y: ev.clientY }, grade); }); }
@@ -429,7 +443,7 @@ function renderInicioTela() {
   if (!noInicio || !tela || iniMexendo) return;
   const d = dadosInicio();
   const chave = JSON.stringify([st.sala, st.salaSrv, eu.nome, eu.cor, eu.fotoId, eu.semBorda, eu.status, eu.tag?.t, eu.grupo, st.srv, servidoresDaBarra(), eu.servidores.map((e) => [e.nome, e.fotoTem]), eu.inicio, st.grupoFotoTem, d.pessoas.map((p) => [p.id, p.nome, p.sala, p.transmitindo, p.status, p.fotoId, p.prv, st.previas?.get(p.id)?.id]),
-    d.salas.map((s) => [s.id, s.membros]), d.conversas, d.naoLidas, new Date().getHours(), climaAgora?.temp, st.fotos.size]);
+    d.salas.map((s) => [s.id, s.membros.map((m) => [m.id, m.fotoId, m.nome])]), d.conversas, d.naoLidas, new Date().getHours(), climaAgora?.temp, st.fotos.size]);
   renderDocaServidor();
   if (tela._chave === chave) return;
   tela._chave = chave;
