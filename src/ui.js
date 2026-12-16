@@ -207,12 +207,13 @@ const UI = (() => {
     const o = c.createOscillator(), g = c.createGain();
     o.type = tipo; o.frequency.value = freq;
     const t = c.currentTime + 0.03 + ini; // uma folguinha: se o app estiver ocupado nesse instante, o começo da nota não se perde
+    g.gain.value = 0; // o ganho nasce em 1: cortada antes de começar, a nota tocava no volume cheio (o "tom diferente" ao repetir rápido)
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(vol, t + Math.min(ataque, dur * 0.4)); // nota curta: o ataque nunca passa do fim (senão a nota parava no meio do volume)
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g).connect(mestre);
     o.start(t); o.stop(t + dur + 0.02);
-    return { o, g };
+    return { o, g, t };
   }
   // tecla de máquina de escrever: "tec" de ruído curtinho e filtrado. Para não soar repetido ao digitar rápido,
   // são 6 estalos diferentes (cada um com seu corpo e duração) e, a cada tecla, tom, timbre e volume mudam um pouco.
@@ -396,6 +397,8 @@ const UI = (() => {
       for (const v of tocando.get(chave) || []) {
         try {
           const a = c.currentTime + 0.005, gg = v.g.gain;
+          // ainda não começou (eco, brilho, notas de depois): não toca, nem um pedaço
+          if (v.t >= a) { gg.cancelScheduledValues(0); gg.setValueAtTime(0, 0); v.o.stop(v.t); continue; }
           if (gg.cancelAndHoldAtTime) gg.cancelAndHoldAtTime(a); else { gg.cancelScheduledValues(a); gg.setValueAtTime(gg.value, a); }
           gg.linearRampToValueAtTime(0, a + 0.025); v.o.stop(a + 0.03);
         } catch {}

@@ -382,7 +382,7 @@ function renderPessoas() {
     li.classList.toggle('voce', !!p.eu);
     li._onde.textContent = linhaPessoa(p);
     // placa de nome: o banner da pessoa atrás da linha (se ela ligou "Banner na lista")
-    const pl = (p.eu ? eu.placa : p.pl) ? bannerDe(p) : null;
+    const pl = placaDe(p);
     if (li._pl !== pl) { li._pl = pl; li.classList.toggle('placa', !!pl); if (pl) li.style.setProperty('--placa', 'url("' + pl + '")'); else li.style.removeProperty('--placa'); }
     li._onde.classList.toggle('vivo', !!(p.transmitindo && p.sala && !p.privada));
     if ((anterior ? anterior.nextSibling : ul.firstChild) !== li) ul.insertBefore(li, anterior ? anterior.nextSibling : ul.firstChild);
@@ -410,6 +410,8 @@ function pessoasVisiveis() {
 function lugar(p) {
   if (!p.sala) return '';
   if (p.privada) return p.eu ? 'em chamada' : p.sala === st.sala ? 'em chamada com você' : '';
+  // canal de outro servidor: o nome dele só aparece para quem está vendo aquele servidor
+  if (((p.eu ? st.salaSrv : p.salaSrv) || 'geral') !== st.srv) return '';
   return (p.transmitindo ? 'ao vivo no ' : 'no ') + (p.salaNome || p.sala);
 }
 /** Linha embaixo do nome na lista: onde a pessoa está, ou a bio. O status fica na bolinha. */
@@ -923,6 +925,8 @@ function irParaChamada() {
   st.privadaServidor = false;
   if (st.modoMsgs) st.modoMsgs = false;
   st.dm = null; st.verSala = null;
+  // chamada de outro servidor: volta para o servidor dela
+  if (chamadaEmOutroServidor()) { trocarServidor(servidorDaChamada()); renderDocaServidor(); return; }
   if (noInicio) entrarNoServidor();
   render(); renderDocaServidor();
 }

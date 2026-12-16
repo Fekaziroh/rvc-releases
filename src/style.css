@@ -843,6 +843,7 @@ label.check.grande { font-size: 15px; padding: 4px 0; }
 .gota.sem-borda:hover { color: var(--texto); background: color-mix(in srgb, var(--vidro-campo) 80%, transparent); }
 .gravando { display: flex; align-items: center; gap: 8px; padding: 8px; border-top: 1px solid var(--linha); }
 .gravando .espaco { flex: 1; }
+.gravando .onda-gravando { flex: 1; min-width: 0; height: 26px; color: var(--acento); }
 .gravando .tempo { font: 600 13px var(--f-mono); font-variant-numeric: tabular-nums; }
 .ponto-gravando { width: 10px; height: 10px; border-radius: 50%; background: var(--vivo); box-shadow: 0 0 0 3px color-mix(in srgb, var(--vivo) 25%, transparent); }
 .anexo-img { max-width: min(260px, 100%); max-height: 220px; border-radius: 10px; border: 1px solid var(--linha); cursor: zoom-in; display: block; object-fit: cover; }
@@ -1213,6 +1214,8 @@ body { padding-top: var(--barra); }
 .dlg-config { overflow: hidden; }
 .config { grid-template-rows: minmax(0, 1fr); min-height: 0; }
 .config-nav { overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
+/* a coluna das abas sobe até o alto da janela, por baixo da barra de título (antes parava nela e parecia cortada) */
+.dlg-config .config-nav { margin-top: calc(-1 * var(--barra)); padding-top: calc(48px + var(--barra)); }
 
 /* ---------- 1.1.3: Gel em todos os botões (não só nos principais): brilho de gel em cima, luz por dentro embaixo ---------- */
 :root.botoes-gel .btn, :root.botoes-gel .segmento.sel { position: relative; border-radius: 999px; }
@@ -1761,6 +1764,7 @@ button:hover > .icone-svg[data-ic="figurinha"] { animation: ic-descola .45s var(
 .grad-am.nenhum::after { content: ""; position: absolute; left: 4px; right: 4px; top: 50%; height: 1.5px; background: var(--texto2); transform: rotate(-30deg); }
 .grad-livre { display: inline-flex; gap: 4px; align-items: center; }
 .grad-livre input[type="color"] { width: 30px; height: 24px; padding: 1px; border: 1px solid var(--borda-vidro); border-radius: 7px; background: var(--vidro-campo); cursor: pointer; }
+.grad-livre.sel input[type="color"] { outline: 2px solid var(--acento); outline-offset: 2px; }
 .grad-livre input[type="range"] { width: 90px; accent-color: var(--acento); }
 
 /* pacote de som por grupo */
@@ -1948,6 +1952,9 @@ button:hover > .icone-svg[data-ic="figurinha"] { animation: ic-descola .45s var(
 /* botão de novo grupo: só com o mouse em cima de Conversas */
 #btn-novo-grupo { opacity: 0; transition: opacity var(--medio) var(--suave); }
 #topo-conversas:hover #btn-novo-grupo, #btn-novo-grupo:focus-visible { opacity: 1; }
+/* criar sala: igual ao novo grupo, só aparece com o mouse em cima das salas */
+#btn-nova-sala { opacity: 0; transition: opacity var(--medio) var(--suave); }
+#topo-salas:hover #btn-nova-sala, #topo-salas:has(+ #lista-salas:hover) #btn-nova-sala, #btn-nova-sala:focus-visible { opacity: 1; }
 /* doca em uma coluna: saudação, status e um cartão só (Agora + Conversas) */
 .ini-doca { grid-template-columns: minmax(0, 540px) minmax(0, 1fr); }
 /* início em doca compacto: saudação menor, data e status numa linha, cartão estreito com itens de uma linha */
@@ -2482,6 +2489,11 @@ body.sem-rede #lista-pessoas .pessoa, body.sem-rede .t-pessoa:not(.off) { opacit
 body.sem-rede #lista-pessoas .ponto-status, body.sem-rede .t-pessoa .ponto-status { background: var(--texto2); }
 /* Quem caiu sem fechar o app: "sem sinal" em âmbar nos primeiros minutos */
 .pessoa.off.sem-sinal .onde { color: var(--ambar); }
+.pilula-sinal { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px 1px 5px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 16px;
+  color: var(--ambar); background: color-mix(in srgb, var(--ambar) 14%, transparent); border: 1px solid color-mix(in srgb, var(--ambar) 30%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 25%, transparent); }
+.pilula-sinal svg { width: 12px; height: 12px; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; fill: none; }
+.pessoa.off.sem-sinal .av-wrap { filter: saturate(.6); }
 .membro .det[data-dica] { cursor: default; }
 body.sem-rede .doca-item .online-n::before { background: var(--ambar); }
 body.sem-rede .doca-item .online-n { opacity: .7; }
@@ -2995,6 +3007,11 @@ dialog:not([open])::backdrop { opacity: 0; }
 .pessoa.placa { position: relative; isolation: isolate; overflow: hidden; }
 .pessoa.placa::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: center / cover no-repeat var(--placa);
   -webkit-mask-image: linear-gradient(90deg, transparent 8%, #000 70%); mask-image: linear-gradient(90deg, transparent 8%, #000 70%); opacity: .8; }
+/* realce sutil do texto em cima da imagem: um halo da cor do painel, sem caixa */
+.pessoa.placa { text-shadow: 0 0 2px rgba(255,255,255,.9), 0 0 8px rgba(255,255,255,.65); }
+.pessoa.placa .icone-svg, .pessoa.placa .status-ponto { filter: drop-shadow(0 0 3px rgba(255,255,255,.8)); }
+:root[data-tema="escuro"] .pessoa.placa { text-shadow: 0 0 2px rgba(0,0,0,.85), 0 0 8px rgba(0,0,0,.55); }
+:root[data-tema="escuro"] .pessoa.placa .icone-svg, :root[data-tema="escuro"] .pessoa.placa .status-ponto { filter: drop-shadow(0 0 3px rgba(0,0,0,.7)); }
 /* amizade */
 .btn.amigo-sim { display: inline-flex; align-items: center; gap: 5px; color: var(--verde-escuro); }
 .btn.amigo-sim .icone-svg, .perfil-acoes .btn .icone-svg { width: 15px; height: 15px; }
@@ -3053,7 +3070,9 @@ dialog:not([open])::backdrop { opacity: 0; }
 .aviso-grupo { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; padding: 9px 11px; border-radius: 12px; cursor: pointer;
   background: color-mix(in srgb, var(--ambar) 12%, var(--vidro-forte)); border: 1px solid color-mix(in srgb, var(--ambar) 35%, var(--borda-vidro)); animation: entra var(--medio) ease-out both; }
 .aviso-grupo .icone-svg { color: var(--ambar); flex: none; }
-.aviso-grupo .txt { display: flex; flex-direction: column; min-width: 0; }
+.aviso-grupo .txt { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+/* o "Usar" não encolhe nem sai pela borda (o texto é que quebra a linha) */
+.aviso-grupo > .btn { flex: none; align-self: center; white-space: nowrap; padding: 5px 13px; margin-right: -2px; }
 .aviso-grupo b { font-size: 13px; }
 .aviso-grupo small { font-size: 11.5px; color: var(--texto2); }
 /* atividades no cartão: jogando, ouvindo, coleção; insígnias ao lado da @tag */
@@ -3074,8 +3093,7 @@ dialog:not([open])::backdrop { opacity: 0; }
 .atv-linha .txt b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .atv-linha .txt small { font-size: 11px; color: var(--texto2); }
 .atv-colecao .rotulo-secao { display: block; margin: 2px 2px 6px; }
-.atv-jogo.jogando { border-color: color-mix(in srgb, var(--verde) 50%, var(--borda-vidro)); }
-.perfil-cartao.com-tema .atv-linha, .perfil-cartao.com-tema .atv-jogo, .perfil-cartao.com-tema .insignias { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.2); }
+.perfil-cartao.com-tema .atv-linha, .perfil-cartao.com-tema .atv-jogo-ic:not(.com-capa), .perfil-cartao.com-tema .insignias { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.2); }
 .perfil-corpo .atv-linha .txt b { font: 600 13px var(--f-texto); }
 .atv-capa { overflow: hidden; }
 .atv-capa img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -3084,20 +3102,47 @@ dialog:not([open])::backdrop { opacity: 0; }
 .atv-tempo small { font-size: 10.5px; font-variant-numeric: tabular-nums; color: var(--texto2); }
 .atv-tempo i { flex: 1; height: 4px; border-radius: 4px; background: color-mix(in srgb, var(--texto) 15%, transparent); overflow: hidden; }
 .atv-tempo i b { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--texto); opacity: .75; }
-/* coleção: grade de blocos com o ícone do jogo */
-.atv-jogos { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.atv-jogo { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 8px; border-radius: 10px; background: var(--vidro-campo); border: 1px solid var(--borda-vidro); }
-.atv-jogo-ic { width: 32px; height: 32px; flex: none; border-radius: 8px; display: grid; place-items: center; color: var(--texto2); background: color-mix(in srgb, var(--texto) 8%, transparent); }
-.atv-jogo-ic .icone-svg { width: 18px; height: 18px; }
-.atv-ic.com-img, .atv-jogo-ic.com-img { background: none; box-shadow: none; }
-.atv-ic img, .atv-jogo-ic img { width: 100%; height: 100%; object-fit: contain; display: block; }
-.atv-jogo .txt { display: flex; flex-direction: column; min-width: 0; }
-.perfil-corpo .atv-jogo .txt b { font: 600 12px var(--f-texto); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.atv-jogo .txt small { font-size: 11px; color: var(--texto2); white-space: nowrap; }
+/* coleção: estante com até 4 jogos lado a lado; capa da Steam em pé, ícone num bloco de vidro */
+.atv-col-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.atv-col-cab .rotulo-secao { margin-bottom: 6px; }
+.atv-col-total { font-size: 11px; color: var(--texto2); }
+.atv-jogos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+.atv-jogo { position: relative; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.atv-jogo-ic { width: 100%; aspect-ratio: 2 / 3; height: auto; border-radius: 9px; display: grid; place-items: center; color: var(--texto2); overflow: hidden;
+  background: linear-gradient(170deg, color-mix(in srgb, var(--acento) 16%, var(--vidro-campo)), var(--vidro-campo)); border: 1px solid var(--borda-vidro);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 2px 6px rgba(0,0,0,.14); transition: transform .18s ease, box-shadow .18s ease; }
+.atv-jogo-ic .icone-svg { width: 22px; height: 22px; }
+.atv-jogo-ic.com-img:not(.com-capa) img { width: 56%; height: auto; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0,0,0,.25)); }
+.atv-jogo-ic.com-capa { border-color: transparent; background: #0006; }
+.atv-jogo-ic img.capa-jogo { width: 100%; height: 100%; object-fit: cover; }
+.atv-ic.com-img { background: none; box-shadow: none; }
+.atv-ic img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.atv-jogo:hover .atv-jogo-ic { transform: translateY(-2px); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 6px 14px rgba(0,0,0,.22); }
+.atv-jogo.jogando .atv-jogo-ic { box-shadow: 0 0 0 2px var(--verde), 0 2px 8px color-mix(in srgb, var(--verde) 40%, transparent); }
+.atv-jogo.fixo::after { content: ''; position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--acento); box-shadow: 0 0 0 2px rgba(255,255,255,.7); }
+.atv-jogo .txt { display: flex; flex-direction: column; min-width: 0; padding: 0 1px; }
+.perfil-corpo .atv-jogo .txt b, .atv-jogo .txt b { font: 600 11.5px var(--f-texto); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.atv-jogo .txt small { font-size: 10.5px; color: var(--texto2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .atv-jogo.jogando .txt small { color: var(--verde); }
+.calmo .atv-jogo-ic { transition: none; }
+/* Configurações > Perfil: a coleção inteira, com fixar e tirar */
+.cfg-jogos { display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow-y: auto; padding-right: 2px; }
+.cfg-jogo { display: flex; align-items: center; gap: 9px; padding: 5px 6px; border-radius: 10px; background: var(--vidro-campo); border: 1px solid var(--borda-vidro); }
+.cfg-jogo .atv-jogo-ic { width: 26px; height: 26px; aspect-ratio: auto; border-radius: 7px; box-shadow: none; flex: none; }
+.cfg-jogo .atv-jogo-ic.com-capa { width: 22px; height: 33px; }
+.cfg-jogo .atv-jogo-ic .icone-svg { width: 15px; height: 15px; }
+.cfg-jogo .atv-jogo-ic.com-img:not(.com-capa) img { width: 100%; }
+.cfg-jogo .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cfg-jogo .txt b { font: 600 12.5px var(--f-texto); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cfg-jogo .txt small { font-size: 11px; color: var(--texto2); }
+.cfg-jogo.fora { opacity: .55; }
+.cfg-jogo .gota { width: 28px; height: 28px; flex: none; }
+.cfg-jogo .gota .icone-svg { width: 15px; height: 15px; }
+.cfg-jogo .pin.sel { color: var(--acento); }
+.cfg-jogo .pin:not(.sel) { opacity: .6; }
+.cfg-jogo:hover .pin:not(.sel):not(:disabled) { opacity: 1; }
 .atv-ic.com-capa { width: 44px; height: 66px; border-radius: 6px; overflow: hidden; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
-.atv-jogo-ic.com-capa { width: 30px; height: 45px; border-radius: 5px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
-.atv-ic img.capa-jogo, .atv-jogo-ic img.capa-jogo { object-fit: cover; }
+.atv-ic img.capa-jogo { object-fit: cover; }
 
 /* tocador da sala (YouTube / SoundCloud) */
 .tela.tocador { background: #000; }
@@ -3172,10 +3217,21 @@ dialog:not([open])::backdrop { opacity: 0; }
 .ini-pilula > #btn-config:hover { background: color-mix(in srgb, var(--vidro-forte) 85%, transparent); }
 .ini-pilula > #btn-config .icone-svg { width: 19px; height: 19px; }
 /* sulco entre canais e conversas, mais leve que o de baixo do nome do servidor */
-#topo-conversas { position: relative; margin-top: 14px; }
-#topo-conversas::before { content: ''; position: absolute; left: 22px; right: 22px; top: 0; height: 1px; opacity: .3;
+#topo-conversas { position: relative; }
+/* Salas em cima, conversas a partir da metade: o sulco entre os dois arrasta (e a coluna lembra onde ficou).
+   Antes as conversas vinham logo abaixo das salas, e trocar para um servidor com menos canais fazia a lista subir. */
+.div-conv { position: relative; flex: none; height: 14px; cursor: row-resize; touch-action: none; }
+.div-conv::before { content: ''; position: absolute; left: 22px; right: 22px; top: 6px; height: 1px; opacity: .3; transition: opacity var(--rapido), left var(--medio) var(--suave), right var(--medio) var(--suave);
   background: linear-gradient(90deg, transparent, var(--linha) 25%, var(--linha) 75%, transparent); box-shadow: 0 1px 0 color-mix(in srgb, var(--brilho) 60%, transparent); }
-:root.modo-msgs #topo-conversas::before { display: none; }
+.div-conv:hover::before, .div-conv.arrastando::before { opacity: .9; left: 12px; right: 12px; background: linear-gradient(90deg, transparent, var(--acento) 25%, var(--acento) 75%, transparent); }
+:root:not(.modo-msgs) .coluna-salas .cheia > #lista-salas { flex: var(--f-salas, .5) 1 0; min-height: 40px; }
+:root:not(.modo-msgs) .coluna-salas .cheia > #lista-conversas { flex: calc(1 - var(--f-salas, .5)) 1 0; min-height: 40px; }
+:root:not(.modo-msgs) .coluna-salas .cheia > .espaco-col { flex: 0 0 4px; }
+/* sem conversas: as salas ficam com tudo, e o sulco some */
+:root:not(.modo-msgs) .coluna-salas .cheia:has(#topo-conversas.oculto) > #lista-salas { flex-grow: 1; }
+.coluna-salas .cheia:has(#topo-conversas.oculto) > .div-conv { display: none; }
+:root.modo-msgs .div-conv { display: none; }
+body.arrastando-div, body.arrastando-div * { cursor: row-resize !important; user-select: none; }
 /* o + só aparece com o mouse nos servidores */
 .ini-pilula .ic.mais { width: 0; margin: 0 -2px; opacity: 0; overflow: hidden; transition: width .25s var(--suave), opacity .15s, margin .25s var(--suave); }
 /* só com o mouse parado nos servidores (ou no próprio +); abre com atraso e fecha devagar, para a pílula não crescer debaixo do clique */
@@ -3413,9 +3469,11 @@ textarea, input[type="text"], input[type="search"] { transition: border-color .2
 /* entra e sai animada: some com transição (antes sumia de uma vez com display: none) */
 .ir-ao-fim { width: auto; min-width: 36px; height: 36px; padding: 0 9px; border-radius: 999px; grid-auto-flow: column; gap: 6px;
   transition: transform .2s var(--mola), background .2s, color .2s, box-shadow .2s, opacity .2s, visibility 0s; }
-.ir-ao-fim.oculto { opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(8px) scale(.85);
-  transition: transform .2s ease-in, opacity .18s ease-in, visibility 0s .2s; }
-:root.calmo .ir-ao-fim, :root.calmo .ir-ao-fim.oculto { transition: opacity .15s, visibility 0s; }
+.ir-ao-fim { transition: transform .28s var(--mola), background .2s, color .2s, box-shadow .2s, opacity .22s, visibility 0s; }
+/* "sumida" e não "oculto": o .oculto global é display: none !important e cortava a animação */
+.ir-ao-fim.sumida { opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(10px) scale(.8);
+  transition: transform .32s cubic-bezier(.4,0,.2,1), opacity .28s ease-in, visibility 0s .32s; }
+:root.calmo .ir-ao-fim, :root.calmo .ir-ao-fim.sumida { transition: opacity .15s, visibility 0s; }
 .ir-ao-fim:hover { transform: translateY(-2px); }
 .ir-ao-fim:active { transform: scale(.94); }
 .ir-ao-fim .novas { font-size: 12.5px; font-weight: 600; line-height: 1; white-space: nowrap; }
@@ -3860,7 +3918,7 @@ dialog.ver-imagem::before, dialog.ver-imagem::after { display: none !important; 
 .chave-gif-msg .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .chave-gif-msg .txt b { font-size: 13px; }
 .chave-gif-msg .txt small { color: var(--texto2); font: 11.5px var(--f-mono, monospace); }
-.gif-sem-chave { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+.gif-sem-chave { display: flex; flex-direction: column; gap: 10px; align-items: center; }
 .gif-chave-linha { display: flex; gap: 6px; }
 .gif-chave-linha input { flex: 1; min-width: 0; }
 .painel-gif .extra-rodape { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -3898,3 +3956,12 @@ dialog.ver-imagem::before, dialog.ver-imagem::after { display: none !important; 
 :root[data-tema="escuro"].botoes-gel .dlg-config .fechar.grande { border-color: rgba(255,255,255,.16); background: radial-gradient(120% 120% at 50% 0%, rgba(255,255,255,.14), rgba(255,255,255,.04) 60%); }
 :root[data-tema="escuro"].botoes-gel .dlg-config .fechar.grande::before { background: linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,0)); }
 :root.botoes-gel .dlg-config .fechar.grande:hover { border-color: #c9353a; background: linear-gradient(180deg, #f6a1a4, #e5484d 50%, #c9353a 52%, #e0575b); }
+/* tocador: barra de tempo, selo de ao vivo e o player pausado (live) */
+.toc-tempo { display: flex; align-items: center; gap: 8px; padding: 0 4px; }
+.toc-tempo small { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--texto2); min-width: 34px; }
+.toc-tempo small:last-child { text-align: right; }
+.toc-tempo input[type=range] { flex: 1; min-width: 0; accent-color: var(--acento); }
+.toc-tempo.sem-dur input[type=range] { opacity: .4; pointer-events: none; }
+.toc-site { display: inline-flex; align-items: center; gap: 6px; }
+.toc-aovivo { display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: .02em; color: #fff; background: linear-gradient(180deg, #ff7a8c, #e8344d); box-shadow: inset 0 1px 0 rgba(255,255,255,.4); }
+.toc-pausado { position: absolute; inset: 0; display: grid; place-items: center; color: rgba(255,255,255,.75); font-size: 14px; font-weight: 600; background: #000; }

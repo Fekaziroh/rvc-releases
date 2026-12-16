@@ -70,13 +70,17 @@ function colunasValidas(c) {
 }
 
 /** O meio tem conteúdo: uma sala, uma conversa privada ou o chat de uma sala. */
-const meioTemConteudo = () => !!(st.sala || st.dm || st.verSala);
+/** Servidor da chamada em que estou (canal do Geral ou chamada privada: o Geral). */
+const servidorDaChamada = () => st.salaSrv || 'geral';
+/** Estou vendo outro servidor que não o da chamada? Então o chat e a live dela não aparecem no meio. */
+const chamadaEmOutroServidor = () => !!(st.sala && !st.privada && servidorDaChamada() !== st.srv);
+const meioTemConteudo = () => !!((st.sala && !chamadaEmOutroServidor()) || st.dm || st.verSala);
 /** Meio recolhido? Fora de sala ele fica fechado (o canal já está na esquerda) e abre sozinho ao entrar num canal
  *  ou abrir uma conversa. Ao sair, fecha de novo, a não ser que você tenha aberto na mão. */
 function meioRecolhido() {
   const ctx = meioTemConteudo();
   if (ctx !== st._meioCtx) { if (!ctx) st.meioFechado = false; st._meioCtx = ctx; }
-  return ctx ? !!st.meioFechado : !st.meioAberto;
+  return ctx ? !!st.meioFechado : true; // sem sala nem conversa o meio não abre (pedido do dono: o meio é o chat e a live)
 }
 
 /** Aplica o que está recolhido. */
@@ -90,10 +94,11 @@ function aplicarColunas() {
   const meio = meioRecolhido();
   app.classList.toggle('mr', meio);
   $('palco').inert = meio;
+  aplicarDivisaoSalas();
 }
 
 function alternarColuna(k) {
-  if (k === 'meio') { if (meioTemConteudo()) st.meioFechado = !st.meioFechado; else st.meioAberto = !st.meioAberto; }
+  if (k === 'meio') { if (meioTemConteudo()) st.meioFechado = !st.meioFechado; }
   else if (k === 'online' && estreita.matches) st.onlineSolta = !st.onlineSolta; // não mexe no que fica salvo para a janela larga
   else { eu.colunas[k] = !eu.colunas[k]; salvarEmBreve(); }
   aplicarColunas();
@@ -253,9 +258,9 @@ function lembrarPessoa(p) {
   if (!p || p.status === 'inv') return;
   const c = eu.conhecidos[p.id];
   const dif = (k) => (c[k] || '') !== (p[k] || ''); // campo vazio e ausente contam igual (senão salvava a cada anúncio)
-  const novo = !c || ['nome', 'cor', 'fotoId', 'bio', 'formato', 'gn', 'gp', 'mo', 'fn', 'eb', 'bannerId'].some((k) => (k === 'gn' || k === 'gp' ? String(c[k] || '') !== String(p[k] || '') : dif(k))) || JSON.stringify(c.bp || null) !== JSON.stringify(p.bp || null) || (p.ver && c.ver !== p.ver);
+  const novo = !c || ['nome', 'cor', 'fotoId', 'bio', 'formato', 'gn', 'gp', 'mo', 'fn', 'eb', 'bannerId'].some((k) => (k === 'gn' || k === 'gp' ? String(c[k] || '') !== String(p[k] || '') : dif(k))) || JSON.stringify(c.bp || null) !== JSON.stringify(p.bp || null) || (p.ver && c.ver !== p.ver) || (c.srvs || []).join() !== (p.srvs || []).join();
   // foto (o id dela; a imagem fica guardada à parte) e bio continuam aparecendo quando a pessoa sai
-  eu.conhecidos[p.id] = { nome: p.nome, cor: p.cor, visto: Date.now(), fotoId: p.fotoId || null, bio: p.bio || '', formato: p.formato || '', ...(p.gn ? { gn: p.gn } : {}), ...(p.gp ? { gp: p.gp } : {}), ...(p.mo ? { mo: p.mo } : {}), ...(p.eb ? { eb: p.eb } : {}), ...(p.bp ? { bp: p.bp } : {}), ...(p.fn ? { fn: p.fn } : {}), ...(p.bannerId ? { bannerId: p.bannerId } : {}), ...(p.ver ? { ver: p.ver } : {}), ...(c?.pk ? { pk: c.pk, pkDesde: c.pkDesde } : {}) };
+  eu.conhecidos[p.id] = { nome: p.nome, cor: p.cor, visto: Date.now(), fotoId: p.fotoId || null, bio: p.bio || '', formato: p.formato || '', ...(p.gn ? { gn: p.gn } : {}), ...(p.gp ? { gp: p.gp } : {}), ...(p.mo ? { mo: p.mo } : {}), ...(p.eb ? { eb: p.eb } : {}), ...(p.bp ? { bp: p.bp } : {}), ...(p.fn ? { fn: p.fn } : {}), ...(p.bannerId ? { bannerId: p.bannerId } : {}), ...(p.ver ? { ver: p.ver } : {}), ...(p.srvs?.length ? { srvs: p.srvs.slice(0, 20) } : {}), ...(c?.pk ? { pk: c.pk, pkDesde: c.pkDesde } : {}) };
   if (typeof lembrarChave === 'function') lembrarChave(p.id, p.pk, eu.conhecidos[p.id]);
   // nome novo salva logo; o "visto" só de vez em quando
   if (novo || Date.now() - salvarConhecidos > 120000) { salvarConhecidos = Date.now(); podarConhecidos(); salvarEmBreve(); }
@@ -280,6 +285,7 @@ function conhecidosValidos(c) {
     if (molduraValida(v.mo)) o[id].mo = v.mo;
     if (fonteValida(v.fn)) o[id].fn = v.fn;
     if (/^\d+\.\d+\.\d+$/.test(v.ver || '')) o[id].ver = v.ver;
+    if (Array.isArray(v.srvs)) { const l = v.srvs.filter((x) => typeof x === 'string' && x.length <= 64).slice(0, 20); if (l.length) o[id].srvs = l; }
     if (bolhaValida(v.eb)) o[id].eb = v.eb;
     if (bolhaPersValida(v.bp)) o[id].bp = bolhaPersValida(v.bp);
     if (idFotoValido(v.bannerId)) o[id].bannerId = v.bannerId;
@@ -362,8 +368,13 @@ function renderOffline() {
     const li = el('li', 'pessoa off');
     li.dataset.id = p.id;
     const wrap = el('span', 'av-wrap'); wrap.append(avatar(p, 'p'));
-    const info = el('div', 'info'); info.append(el('div', 'nome', p.nome), el('div', 'onde', p.eu ? 'Invisível' : vistoOff(p)));
-    li.classList.toggle('sem-sinal', !p.eu && vistoOff(p) === 'sem sinal');
+    const semSinal = !p.eu && vistoOff(p) === 'sem sinal';
+    const onde = el('div', 'onde');
+    // caiu sem fechar o app: uma pílula âmbar com as barrinhas de sinal (antes era só o texto)
+    if (semSinal) { const pl = el('span', 'pilula-sinal'); pl.append(icone('semSinal'), el('span', '', 'Sem sinal')); onde.append(pl); }
+    else onde.textContent = p.eu ? 'Invisível' : vistoOff(p);
+    const info = el('div', 'info'); info.append(el('div', 'nome', p.nome), onde);
+    li.classList.toggle('sem-sinal', semSinal);
     li.append(wrap, info);
     li.dataset.dica = `Visto por último em ${dataCompleta(p.visto)}`;
     li.onclick = (e) => { e.stopPropagation(); if (p.eu) abrirMeuPerfil(li); else abrirCartaoPerfil(p, li); };
@@ -383,3 +394,36 @@ function marcarRolagem(box) {
   atualizar();
 }
 for (const id of ['lista-salas', 'lista-conversas']) if ($(id)) marcarRolagem($(id));
+
+// ------------------------------------------------------------ salas e conversas: o sulco entre elas arrasta
+/** Fração da coluna para as salas (o resto é das conversas). Começa na metade e fica salva. */
+const fracaoSalas = (x) => (Number.isFinite(+x) && +x >= 0.1 && +x <= 0.9 ? +x : 0.5);
+function aplicarDivisaoSalas() { $('coluna-salas').style.setProperty('--f-salas', String(fracaoSalas(eu.divSalas))); }
+(function ligarDivisaoSalas() {
+  const d = $('div-conv'), salas = $('lista-salas'), convs = $('lista-conversas');
+  if (!d) return;
+  aplicarDivisaoSalas();
+  d.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const y0 = e.clientY, h0 = salas.getBoundingClientRect().height, total = h0 + convs.getBoundingClientRect().height;
+    if (total < 120) return;
+    d.setPointerCapture(e.pointerId);
+    d.classList.add('arrastando');
+    document.body.classList.add('arrastando-div');
+    const mover = (ev) => {
+      const h = Math.min(total - 40, Math.max(40, h0 + ev.clientY - y0));
+      eu.divSalas = Math.round((h / total) * 1000) / 1000;
+      aplicarDivisaoSalas();
+    };
+    const soltar = () => {
+      d.removeEventListener('pointermove', mover); d.removeEventListener('pointerup', soltar); d.removeEventListener('pointercancel', soltar);
+      d.classList.remove('arrastando'); document.body.classList.remove('arrastando-div');
+      eu.divSalas = fracaoSalas(eu.divSalas);
+      salvarEmBreve();
+    };
+    d.addEventListener('pointermove', mover); d.addEventListener('pointerup', soltar); d.addEventListener('pointercancel', soltar);
+  });
+  // dois cliques: volta para a metade
+  d.addEventListener('dblclick', () => { eu.divSalas = 0.5; aplicarDivisaoSalas(); salvarEmBreve(); });
+})();

@@ -28,6 +28,7 @@ const GRUPO_PADRAO = 'Geral';
 
 // Ícones (traço simples, estilo Lucide). Conteúdo fixo, nunca vem de outra pessoa.
 const ICONES = {
+  semSinal: '<path d="M5 19.5v-3"/><path opacity=".35" d="M10 19.5v-7M15 19.5v-11M20 19.5v-15"/>',
   mic: '<rect class="d" x="8.5" y="2.5" width="7" height="12" rx="3.5"/><rect x="8.5" y="2.5" width="7" height="12" rx="3.5"/><path d="M18.5 11a6.5 6.5 0 0 1-13 0M12 17.5V21M9 21h6"/>',
   micOff: '<rect class="d" x="8.5" y="2.5" width="7" height="12" rx="3.5"/><rect x="8.5" y="2.5" width="7" height="12" rx="3.5"/><path d="M18.5 11a6.5 6.5 0 0 1-13 0M12 17.5V21M9 21h6"/><path d="M3 3l18 18"/>',
   fone: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect class="d" x="3" y="13.5" width="5" height="7" rx="2.2"/><rect class="d" x="16" y="13.5" width="5" height="7" rx="2.2"/><rect x="3" y="13.5" width="5" height="7" rx="2.2"/><rect x="16" y="13.5" width="5" height="7" rx="2.2"/>',
@@ -113,7 +114,7 @@ const eu = {
   atualizar: { auto: true, horas: 6, experimentais: false }, ultimaVersao: '',
   // 1.1
   bio: '', tag: null, tags: {}, fala: 'voz', ptt: { vk: 0x56, nome: 'V' }, colunas: { salas: false, meio: false, online: false }, conhecidos: {},
-  dms: {}, conversaAberta: true, emojisRecentes: [], fundo: 'leve', ceu: false, agora: true, agoraVazio: 'relogio', figurinhas: [], assin: null, vistosPend: {}, gruposSaidos: [], temaPers: null, temasSalvos: null, meio: null, gradNome: null, gradPerfil: null, fundoGrad: false, bolhas: true, parados: [], paradosPadrao: false, gradFundo: null, pacoteSom: 'aero', sonsManual: {}, cenario: null, horaDia: true, fundo13: false, servidor: null, servidores: [], srvsFim: [], barraSrvs: [], inicio: null, srvAtual: 'geral', idioma: 'pt', auditoria: [], luzMouse: true, rastro: 'luz', liveAuto: false, atalhoFala: null, corRastro: 'auto', moldura: '', fonteNome: '', banner: null, bannerId: null, placa: false, amizade: null, codigoGrupo: null, jogos: {}, mostrarAtv: true, redeVirtual: 'radmin', estiloMsg: 'bolhas', caixasPadrao: false, estiloBolha: 'vidro', confirmaLeitura: true, bolhaPers: null, botoes: 'padrao', relogio: true, clima: { ligado: false, cidade: '', lat: null, lon: null }, formato: '', nomesSalas: { ts: 0, nomes: {} }, silenciadas: [], avisarMsgs: true, camera: '', layoutSala: { conversa: 300, telas: 68 },
+  dms: {}, conversaAberta: true, emojisRecentes: [], fundo: 'leve', ceu: false, agora: true, agoraVazio: 'relogio', figurinhas: [], assin: null, vistosPend: {}, gruposSaidos: [], temaPers: null, temasSalvos: null, meio: null, gradNome: null, gradPerfil: null, fundoGrad: false, bolhas: true, parados: [], paradosPadrao: false, gradFundo: null, pacoteSom: 'aero', sonsManual: {}, cenario: null, horaDia: true, fundo13: false, servidor: null, servidores: [], srvsFim: [], barraSrvs: [], inicio: null, srvAtual: 'geral', idioma: 'pt', auditoria: [], luzMouse: true, rastro: 'luz', liveAuto: false, atalhoFala: null, corRastro: 'auto', moldura: '', fonteNome: '', banner: null, bannerId: null, placa: false, placaImg: null, placaImgId: null, jogosFixos: [], jogosOcultos: [], amizade: null, codigoGrupo: null, jogos: {}, mostrarAtv: true, redeVirtual: 'radmin', estiloMsg: 'bolhas', caixasPadrao: false, estiloBolha: 'vidro', confirmaLeitura: true, bolhaPers: null, botoes: 'padrao', relogio: true, clima: { ligado: false, cidade: '', lat: null, lon: null }, formato: '', nomesSalas: { ts: 0, nomes: {} }, silenciadas: [], avisarMsgs: true, camera: '', layoutSala: { conversa: 300, telas: 68 },
   // 1.3.1: gravados, mas não voltavam ao abrir o app (só o que está aqui é lido do perfil): a chave do GIPHY sumia a cada atualização
   giphy: null, conexao: 'auto', codigos: [], vistos6: {}, previaLinks: true, atalhosNum: true, sobrepor: null, fundoCor: null, temaCor: null, molduraCor: null, tocVideo: true, tocVol: 60, atalhos: {},
 };
@@ -305,6 +306,14 @@ function extrasDe(p) {
   if (eu.calmo) return { mo: '', fn: '', bannerId: null, eb: 'vidro', bp: null };
   const o = st.presenca.get(p.id) || eu.conhecidos?.[p.id] || p;
   return { mo: molduraValida(o.mo), fn: fonteValida(o.fn), bannerId: o.bannerId || null, eb: bolhaValida(o.eb) || 'vidro', bp: bolhaPersValida(o.bp) };
+}
+/** A imagem atrás do nome na lista (a própria, se escolheu uma; se não, o banner). */
+function placaDe(p) {
+  if (!p) return null;
+  if (p.eu || p.id === eu.id) return !eu.placa ? null : bannerValido(eu.placaImg) ? eu.placaImg : bannerDe(p);
+  if (eu.calmo) return null;
+  const o = st.presenca.get(p.id) || p;
+  return o.plId ? st.banners?.get(o.plId) || null : o.pl ? bannerDe(p) : null;
 }
 function bannerDe(p) {
   if (!p) return null;

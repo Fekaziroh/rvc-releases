@@ -95,7 +95,7 @@ function gravarAtalhoAlternar() {
 /** Atalhos globais (funcionam com o jogo em foco): o Rust só observa as teclas, não tira do jogo. A ordem é a do Rust. */
 const ATALHOS_GLOBAIS = [
   ['mic', 'Mutar e desmutar', () => $('btn-mic').click()],
-  ['fone', 'Ensurdecer', () => $('btn-fone').click()],
+  ['fone', 'Silenciar áudio', () => $('btn-fone').click()],
 ];
 // sem Ctrl, Alt ou Shift só teclas que ninguém usa para digitar: F1 a F24, botões do mouse, Pause, Scroll Lock e o teclado numérico
 const teclaSozinhaOk = (vk) => (vk >= 0x70 && vk <= 0x87) || (vk >= 0x04 && vk <= 0x06) || vk === 0x13 || vk === 0x91 || (vk >= 0x60 && vk <= 0x6f);

@@ -18,7 +18,7 @@
           <small id="grupo-info"></small>
         </div>
       </div>
-      <div class="coluna-topo">
+      <div class="coluna-topo" id="topo-salas">
         <span class="rotulo-secao">Salas</span>
         <span class="topo-btns">
           <button id="btn-nova-sala" class="gota pequena oculto" title="Criar canal" aria-label="Criar canal"></button>
@@ -26,6 +26,7 @@
         </span>
       </div>
       <nav id="lista-salas" class="salas" aria-label="Salas"></nav>
+      <div id="div-conv" class="div-conv" role="separator" aria-orientation="horizontal" aria-label="Arrastar para mudar o tamanho" data-dica="Arraste para ajustar"></div>
       <div id="topo-conversas" class="coluna-topo oculto"><button id="btn-envelope" class="envelope" type="button"><span class="rotulo-secao">Conversas</span></button><button id="btn-novo-grupo" class="gota sem-borda pequeno" type="button" data-dica="Novo grupo" aria-label="Novo grupo"></button></div>
       <div id="lista-conversas" class="conversas"></div>
       <div class="espaco-col"></div>
@@ -338,7 +339,12 @@
                 <button type="button" id="btn-banner-tirar" class="btn">Remover</button>
                 <input type="file" id="inp-banner" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
               </div>
-              <div class="opcao-linha" id="linha-placa"><span data-dica="Seu banner atrás do nome na lista de online">Banner na lista</span><button type="button" class="sw" id="sw-placa" role="switch" aria-label="Banner na lista"></button></div>
+              <div class="opcao-linha" id="linha-placa"><span data-dica="Imagem atrás do seu nome na lista de online">Imagem na lista</span><button type="button" class="sw" id="sw-placa" role="switch" aria-label="Imagem na lista"></button></div>
+              <div class="linha-botoes oculto" id="linha-placa-img">
+                <button type="button" id="btn-placa-img" class="btn">Outra imagem</button>
+                <button type="button" id="btn-placa-tirar" class="btn">Usar o banner</button>
+                <input type="file" id="inp-placa" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+              </div>
               <span class="rotulo">Moldura da foto</span>
               <div class="grade-molduras" id="cfg-moldura"></div>
               <div class="cores-rastro cores-moldura oculto" id="cfg-moldura-cor" role="group" aria-label="Cor do neon"></div>
@@ -350,6 +356,7 @@
               <div class="grads" id="grad-perfil"></div>
               <span class="rotulo">Formato da foto</span>
               <div class="segmentos" id="cfg-formato"><button type="button" class="segmento" data-formato="">Arredondado</button><button type="button" class="segmento" data-formato="redondo">Redondo</button></div>
+              <div id="linha-cfg-jogos" class="oculto"><span class="rotulo" data-dica="Os 4 primeiros aparecem no perfil">Coleção de jogos</span><div class="cfg-jogos" id="cfg-jogos"></div></div>
             </div>
             <div class="perfil-previa">
               <span class="rotulo">Como os amigos te veem</span>
@@ -481,8 +488,7 @@
             <div class="opcao-linha"><span data-dica="Em tela cheia, jogando pela live">Quem está na chamada</span><button type="button" class="sw" id="cfg-sw-sobrepor" role="switch" aria-label="Sobreposição"></button></div>
             <div class="opcao-linha"><span>Canto</span><div class="segmentos" id="seg-sobrepor"><button type="button" class="segmento" data-pos="se" aria-label="Em cima, à esquerda">↖</button><button type="button" class="segmento" data-pos="sd" aria-label="Em cima, à direita">↗</button><button type="button" class="segmento" data-pos="ie" aria-label="Embaixo, à esquerda">↙</button><button type="button" class="segmento" data-pos="id" aria-label="Embaixo, à direita">↘</button></div></div>
           </div>
-          <span class="rotulo">Aba do meio</span>
-          <div class="cartao-cfg lista-cfg" id="cfg-meio"></div>
+          <span class="rotulo">Relógio e clima</span>
           <div class="cartao-cfg lista-cfg">
             <div class="opcao-linha"><span>Relógio</span><button type="button" class="sw" id="cfg-sw-relogio" role="switch" aria-label="Relógio"></button></div>
             <div class="opcao-linha"><span>Clima</span><button type="button" class="sw" id="cfg-sw-clima" role="switch" aria-label="Clima"></button></div>
@@ -501,7 +507,7 @@
           </div>
           <span class="rotulo">Conexão</span>
           <div class="cartao-cfg">
-            <div class="opcao-linha"><span class="com-ajuda">Caminho <span class="ajuda" tabindex="0" data-dica="Só IPv6 / IP público|Conexão direta pela internet, sem VPN. Os dois trocam o código. IP público precisa de IP fixo ou público (com CGNAT não funciona).">?</span></span><select id="sel-conexao" class="sel-curto" aria-label="Caminho"><option value="auto">Automática</option><option value="radmin">Só VPN</option><option value="ipv6">Só IPv6</option><option value="meuip">IP público</option></select></div>
+            <div class="opcao-linha"><span class="com-ajuda">Caminho <span class="ajuda" tabindex="0" data-dica="Só IPv6 / IP público|Conexão direta pela internet, sem VPN. Basta o código de uma pessoa do grupo. IP público precisa de IP fixo ou público (com CGNAT não funciona).">?</span></span><select id="sel-conexao" class="sel-curto" aria-label="Caminho"><option value="auto">Automática</option><option value="radmin">Só VPN</option><option value="ipv6">Só IPv6</option><option value="meuip">IP público</option></select></div>
             <div class="opcao-linha"><span class="com-ajuda">Seu código <span class="ajuda" tabindex="0" data-dica="Seu código|Envie para quem vai conectar sem VPN.">?</span></span><span class="codigo-ipv6"><b id="meu-codigo" class="mono"></b><button type="button" class="btn-icone btn-olho-codigo" id="btn-ver-codigo" aria-label="Mostrar código" data-dica="Mostrar"></button><button type="button" class="btn pequeno" id="btn-copiar-codigo">Copiar</button></span></div>
             <div class="campo"><label for="inp-codigos">Códigos dos amigos</label><textarea id="inp-codigos" rows="3" placeholder="RVC-..."></textarea></div>
           </div>
@@ -566,7 +572,7 @@
             <button type="button" class="btn" id="btn-relatar2">Relatar um problema</button>
             <button type="button" class="btn" id="btn-licencas">Licenças</button>
           </div>
-          <span class="rotulo">Versões no grupo</span>
+          <span class="rotulo" id="rotulo-versoes">Versões no grupo</span>
           <div class="cartao-cfg">
             <div id="versoes-grupo" class="versoes-grupo"></div>
           </div>

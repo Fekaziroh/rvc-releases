@@ -161,17 +161,13 @@ function abrirGifs(botao, conversa) {
     const rodape = el('div', 'extra-rodape', 'Powered by GIPHY');
     p.append(busca, grade, rodape);
     if (!chaveGiphy()) {
-      // sem chave: cola aqui mesmo (ou alguém do grupo manda no chat ou pelo menu da pessoa)
+      // sem chave: a chave fica nas configurações (ou alguém do grupo manda no chat ou pelo menu da pessoa)
       busca.disabled = true;
       const sem = el('div', 'extra-vazio gif-sem-chave');
-      const inp = el('input', 'campo-chave mono'); inp.placeholder = 'Chave do GIPHY'; inp.setAttribute('aria-label', 'Chave do GIPHY'); inp.spellcheck = false; inp.autocomplete = 'off';
-      const ok = el('button', 'btn pequeno', 'Salvar'); ok.type = 'button';
-      const salvar = () => { if (salvarChaveGif(inp.value.trim())) { fecharPainelExtra(); abrirGifs(botao, conversa); } };
-      ok.onclick = salvar; inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); salvar(); } };
-      const linha = el('div', 'gif-chave-linha'); linha.append(inp, ok);
-      sem.append(el('span', '', 'Sem chave do GIPHY.'), linha);
+      const ir = el('button', 'btn pequeno', 'Configurar'); ir.type = 'button';
+      ir.onclick = () => { fecharPainelExtra(); abrirConfig('aplicativo'); setTimeout(() => $('inp-giphy')?.focus(), 350); };
+      sem.append(el('span', '', 'Sem chave do GIPHY.'), ir);
       grade.append(sem);
-      setTimeout(() => inp.focus(), 50);
       return;
     }
     // com chave: dá para mandar para quem está na conversa

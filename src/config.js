@@ -352,6 +352,10 @@ function marcarAba(sec) {
 
 /** Seu código fica escondido até clicar no olho (alguém olhando a tela ou numa live não vê). Volta a esconder ao abrir de novo. */
 let codigoVisivel = false;
+/** O código volta a ficar escondido ao trocar de aba, fechar as configurações ou sair da janela. */
+function esconderCodigo() { if (codigoVisivel) { codigoVisivel = false; mostrarMeuCodigo(); } }
+$('dlg-config').addEventListener('close', esconderCodigo);
+addEventListener('blur', esconderCodigo);
 function mostrarMeuCodigo() {
   const c = meuCodigo(), b = $('btn-ver-codigo');
   $('meu-codigo').textContent = !c ? (eu.conexao === 'meuip' ? 'sem IP público' : 'sem IPv6') : codigoVisivel ? c : 'RVC-' + '•'.repeat(16);
@@ -393,8 +397,10 @@ function renderVersoesGrupo() {
   const porVer = new Map(), conta = (ver, id, nome, on) => { const k = ver || ''; if (!porVer.has(k)) porVer.set(k, []); porVer.get(k).push({ id, nome, on }); };
   conta(st.versao, eu.id, eu.nome, true);
   const vistos = new Set([eu.id]);
-  for (const p of st.presenca.values()) if (!p.teste || souCopiaTeste()) { conta(p.ver, p.id, p.nome, true); vistos.add(p.id); }
-  for (const [id, c] of Object.entries(eu.conhecidos)) if (!vistos.has(id) && Date.now() - c.visto < 30 * 86400000) conta(c.ver || '?', id, c.nome, false);
+  // só quem é do servidor aberto (cada servidor tem a sua lista; no Geral, toda a rede)
+  $('rotulo-versoes').textContent = `Versões no ${grupoAtual().nome}`;
+  for (const p of st.presenca.values()) if ((!p.teste || souCopiaTeste()) && doServidor(p)) { conta(p.ver, p.id, p.nome, true); vistos.add(p.id); }
+  for (const [id, c] of Object.entries(eu.conhecidos)) if (!vistos.has(id) && Date.now() - c.visto < 30 * 86400000 && (noGeral() || c.srvs?.includes(st.srv))) conta(c.ver || '?', id, c.nome, false);
   const num = (v) => (v === '?' ? -2 : v ? v.split('.').map(Number).reduce((a, x) => a * 1000 + x, 0) : -1);
   const linhas = [...porVer.entries()].sort((a, b) => num(b[0]) - num(a[0]));
   const total = linhas.reduce((s, [, l]) => s + l.length, 0), maior = linhas[0]?.[0];
@@ -418,6 +424,7 @@ function mostrarSecao(sec) {
   const ordem = [...document.querySelectorAll('#dlg-config .config-aba')].map((b) => b.dataset.sec);
   const dir = ordem.indexOf(sec) >= ordem.indexOf(secaoAtual) ? 1 : -1;
   if (sec !== secaoAtual && $('dlg-config').open) som('aba');
+  if (sec !== secaoAtual) esconderCodigo();
   secaoAtual = sec;
   renderCfgEu();
   if (sec === 'sobre') renderVersoesGrupo();
@@ -510,6 +517,7 @@ function renderCores() { montarCores($('cores')); }
 function renderPrevia() {
   renderGradientes();
   renderExtrasPerfil();
+  if (typeof renderColecaoCfg === 'function') renderColecaoCfg();
   renderTagPerfil();
   $('perfil-previa').replaceChildren(montarCartao({ id: eu.id, eu: true, nome: eu.nome || 'Seu nome', cor: eu.cor }, false));
   $('btn-foto-tirar').classList.toggle('oculto', !eu.foto);
@@ -724,8 +732,9 @@ function renderGradeBolhas() {
   edt.classList.toggle('oculto', !on);
   if (!on) return;
   const bp = eu.bolhaPers = bolhaPersValida(eu.bolhaPers) || { ...BOLHA_PERS_PADRAO };
-  const mudou = () => { salvarEmBreve(); anunciar(); pintarBolhaPers(amostra, bp); renderConversas(); };
-  for (const [id, campo] of [['bp-c1', 'c1'], ['bp-c2', 'c2'], ['bp-texto', 'texto'], ['bp-borda', 'borda']]) { $(id).value = bp[campo]; $(id).oninput = () => { bp[campo] = $(id).value; mudou(); }; }
+  // a prévia (as duas mensagens em cima) acompanha enquanto mexe; a conversa e os outros, ao soltar
+  const mudou = (fim = true) => { pintarBolhaPers(amostra, bp); renderPreviaChat(); if (fim) { salvarEmBreve(); anunciar(); renderConversas(); } };
+  for (const [id, campo] of [['bp-c1', 'c1'], ['bp-c2', 'c2'], ['bp-texto', 'texto'], ['bp-borda', 'borda']]) { if (!corAberta($(id).parentElement)) $(id).value = bp[campo]; ligarCor($(id), (v, fim) => { bp[campo] = v; mudou(fim); }); }
   const formas = $('bp-forma');
   if (!formas.childElementCount) for (const [f, nome] of FORMAS_BOLHA) { const s = el('button', 'segmento', nome); s.type = 'button'; s.dataset.forma = f; formas.append(s); }
   for (const s of formas.children) { s.classList.toggle('sel', s.dataset.forma === bp.forma); s.onclick = () => { bp.forma = s.dataset.forma; mudou(); renderGradeBolhas(); }; }
@@ -789,8 +798,12 @@ function renderExtrasPerfil() {
   if (!sel.options.length) for (const [k, nome, fam] of FONTES_NOME) { const o = new Option(nome, k); if (fam) o.style.fontFamily = fam; sel.append(o); }
   sel.value = fonteValida(eu.fonteNome);
   $('btn-banner-tirar').classList.toggle('oculto', !bannerValido(eu.banner));
-  $('linha-placa').classList.toggle('oculto', !bannerValido(eu.banner));
   chave($('sw-placa'), eu.placa);
+  const img = bannerValido(eu.placaImg);
+  $('linha-placa-img').classList.toggle('oculto', !eu.placa);
+  $('btn-placa-img').textContent = img ? 'Trocar imagem' : 'Outra imagem';
+  $('btn-placa-img').dataset.dica = img ? '' : 'Sem imagem, usa o banner';
+  $('btn-placa-tirar').classList.toggle('oculto', !img);
 }
 /** Banner: GIF pequeno vai inteiro (animado); imagem parada é cortada em 3:1 e vira WebP. */
 // ------------------------------------------------------------ GIF animado menor
@@ -872,24 +885,24 @@ function lzwGif(idx) {
   return out;
 }
 
-async function escolherBanner(arquivo) {
+async function escolherBanner(arquivo, campo = 'banner') {
   if (!arquivo) return;
   try {
     const gif = arquivo.type !== 'image/gif' ? null : arquivo.size <= 260000 ? await lerComoUrl(arquivo) : await gifMenor(arquivo, [[600, 200], [480, 160], [390, 130], [300, 100]], 355000);
     if (gif) {
-      eu.banner = gif;
+      eu[campo] = gif;
     } else {
-      if (arquivo.type === 'image/gif') aviso('GIF grande demais: o banner fica estático.');
+      if (arquivo.type === 'image/gif') aviso('GIF grande demais: a imagem fica estática.');
       const bmp = await createImageBitmap(arquivo);
       const W = 900, H = 300, c = el('canvas'); c.width = W; c.height = H;
       const k = Math.max(W / bmp.width, H / bmp.height), w = bmp.width * k, h = bmp.height * k;
       c.getContext('2d').drawImage(bmp, (W - w) / 2, (H - h) / 2, w, h); bmp.close();
       let q = .86, url = c.toDataURL('image/webp', q);
       while (url.length >= 360000 && q > .4) { q -= .12; url = c.toDataURL('image/webp', q); }
-      eu.banner = url;
+      eu[campo] = url;
     }
-    if (!bannerValido(eu.banner)) { eu.banner = null; aviso('Imagem inválida.', true); return; }
-    eu.bannerId = idAleatorio();
+    if (!bannerValido(eu[campo])) { eu[campo] = null; aviso('Imagem inválida.', true); return; }
+    eu[campo + 'Id'] = idAleatorio();
     mudouExtras();
   } catch { aviso('Não foi possível abrir a imagem.', true); }
 }
@@ -1250,7 +1263,10 @@ function ligarConfig() {
   $('inp-foto').onchange = () => { escolherFoto($('inp-foto').files[0]); $('inp-foto').value = ''; };
   $('btn-banner').onclick = () => $('inp-banner').click();
   $('btn-banner-tirar').onclick = () => { eu.banner = null; eu.bannerId = null; mudouExtras(); };
-  $('sw-placa').onclick = () => { eu.placa = !eu.placa; chave($('sw-placa'), eu.placa); mudouExtras(); };
+  $('sw-placa').onclick = () => { eu.placa = !eu.placa; chave($('sw-placa'), eu.placa); mudouExtras(); renderExtrasPerfil(); };
+  $('btn-placa-img').onclick = () => $('inp-placa').click();
+  $('btn-placa-tirar').onclick = () => { eu.placaImg = null; eu.placaImgId = null; mudouExtras(); renderExtrasPerfil(); };
+  $('inp-placa').onchange = async () => { await escolherBanner($('inp-placa').files[0], 'placaImg'); $('inp-placa').value = ''; renderExtrasPerfil(); };
   $('inp-banner').onchange = () => { escolherBanner($('inp-banner').files[0]); $('inp-banner').value = ''; };
   $('sel-fonte-nome').onchange = () => { eu.fonteNome = fonteValida($('sel-fonte-nome').value); mudouExtras(); };
   $('btn-foto-tirar').onclick = tirarFoto;
@@ -1295,7 +1311,7 @@ function ligarConfig() {
       $('cores-rastro').append(b);
     }
     const livre = el('input'); livre.type = 'color'; livre.className = 'cor-livre'; livre.setAttribute('aria-label', 'Outra cor'); livre.dataset.dica = 'Outra cor';
-    livre.oninput = () => { eu.corRastro = livre.value; aplicarAparencia(); salvarEmBreve(); };
+    ligarCor(livre, (c, fim) => { eu.corRastro = c; if (fim) { aplicarAparencia(); salvarEmBreve(); } else LuzMouse.cor(c); });
     $('cores-rastro').append(livre);
   }
   for (const b of $('seg-rastro').children) {
@@ -1686,7 +1702,7 @@ function aplicarFundoCor() {
 function renderFundoCor() {
   const box = $('fundo-cor-cores');
   $('linha-fundo-cor').classList.toggle('oculto', fundoAtual() !== '5');
-  if (fundoAtual() !== '5') return;
+  if (fundoAtual() !== '5' || corAberta(box)) return;
   box.replaceChildren();
   for (const [nome, c] of CORES_FUNDO) {
     const b = el('button', 'grad-am' + (corFundo() === c ? ' sel' : '')); b.type = 'button';
@@ -1695,7 +1711,7 @@ function renderFundoCor() {
     box.append(b);
   }
   const livre = el('span', 'grad-livre'), inp = el('input'); inp.type = 'color'; inp.value = corFundo(); inp.setAttribute('aria-label', 'Cor');
-  inp.oninput = () => { eu.fundoCor = inp.value; aplicarTema(); aplicarFundoCor(); salvarEmBreve(); for (const x of box.querySelectorAll('.grad-am')) x.classList.remove('sel'); };
+  ligarCor(inp, (c, fim) => { eu.fundoCor = c; aplicarTema(); aplicarFundoCor(); if (fim) salvarEmBreve(); for (const x of box.querySelectorAll('.grad-am')) x.classList.remove('sel'); });
   livre.append(inp); box.append(livre);
 }
 

@@ -247,7 +247,7 @@ function grupoDoVisto() {
 function convVisivel() {
   if (st.dm) return convDm(st.dm);
   if (st.verSala) return convSala(st.verSala.id);
-  if (eu.conversaAberta) return convDaSala();
+  if (eu.conversaAberta || (st.sala && !st.privada)) return convDaSala();
   return null;
 }
 /** Conversa que aparece dentro da sala: a do canal, ou na chamada privada a conversa com a pessoa. */
@@ -983,20 +983,23 @@ function renderConversas() {
   }
   const nl = !sala ? 0 : sala.startsWith('p:') ? eu.dms[sala.slice(2)]?.nl || 0 : st.naoLidasSala?.get(sala) || 0;
   const b = $('btn-conversa');
-  const chaveB = `${eu.conversaAberta}${nl}`;
+  // canal do servidor: o meio é o chat e a live, sempre (as pílulas de quem está na sala saíram: a coluna da esquerda
+  // já mostra). O botão de abrir e fechar o chat fica só na chamada privada.
+  const aberta = !!eu.conversaAberta || !st.privada;
+  const chaveB = `${aberta}${nl}`;
   if (b._chave !== chaveB) {
     b._chave = chaveB;
     b.replaceChildren(icone('balao'));
-    if (nl && !eu.conversaAberta) b.append(el('span', 'naolidas', String(nl)));
-    b.classList.toggle('ligada', !!eu.conversaAberta);
+    if (nl && !aberta) b.append(el('span', 'naolidas', String(nl)));
+    b.classList.toggle('ligada', aberta);
   }
-  // com o chat aberto, a sala é só o chat (quem está na sala já aparece na lista da esquerda); live ou câmera aparecem
-  // em cima dele (o CSS mostra a parte de cima quando #telas tem algo). Chamada privada e chat fechado: as pessoas.
-  const pessoas = !eu.conversaAberta || !!st.privada;
+  // com o chat aberto, a sala é só o chat; live ou câmera aparecem em cima dele (o CSS mostra a parte de cima quando
+  // #telas tem algo). Chamada privada com o chat fechado: as pessoas.
+  const pessoas = !aberta;
   $('sala-corpo').classList.toggle('sem-pessoas', !pessoas);
   $('sala-corpo').classList.add('chat-baixo'); // chat sempre embaixo da live (a opção de virar saiu junto com Pessoas)
-  $('sala-corpo').classList.toggle('sem-conversa', !eu.conversaAberta || !sala);
-  b.classList.toggle('oculto', !sala); // chamada privada: a conversa com a pessoa (antes de ela atender, nada)
+  $('sala-corpo').classList.toggle('sem-conversa', !aberta || !sala);
+  b.classList.toggle('oculto', !sala || !st.privada); // chamada privada: a conversa com a pessoa (antes de ela atender, nada)
   if (eu.colunas.salas) renderTrilhoSalas();
 }
 function renderCabSala() {
@@ -1090,7 +1093,7 @@ function montarPainel(box) {
   const pendBarra = el('div', 'anexos-pend oculto');
   const fixadas = el('button', 'fixadas-barra oculto'); fixadas.type = 'button';
   // longe do fim: botão para voltar à mensagem mais recente
-  const descer = el('button', 'ir-ao-fim oculto'); descer.type = 'button'; descer.title = 'Mensagens recentes'; descer.setAttribute('aria-label', descer.title);
+  const descer = el('button', 'ir-ao-fim sumida'); descer.type = 'button'; descer.title = 'Mensagens recentes'; descer.setAttribute('aria-label', descer.title);
   descer.append(icone('setaBaixo'), el('span', 'novas'));
   box._descer = descer;
   descer.onclick = () => msgs.scrollTo({ top: msgs.scrollHeight, behavior: 'smooth' });
@@ -1104,7 +1107,7 @@ function montarPainel(box) {
     // de volta ao fim depois de ler as antigas: a lista volta a ter só o fim (antes crescia de 200 em 200 e não diminuía)
     clearTimeout(box._tEncolher);
     if (box._colar && box._limite > LIMITE_INICIAL) box._tEncolher = setTimeout(() => { if (box._colar && box._limite > LIMITE_INICIAL) { box._limite = LIMITE_INICIAL; desenharPainel(box, box._conv); } }, 1500);
-    descer.classList.toggle('oculto', !box._novas && msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 400);
+    descer.classList.toggle('sumida', !box._novas && msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 400);
     const c = convs.get(box._conv);
     if (msgs.scrollTop > 40 || !c) return;
     if (c.msgs.length <= box._limite) { if (c.arq > c.arqLidos && !c.lendoArq) carregarHistorico(c).then((ok) => { if (ok) { const alt = msgs.scrollHeight; box._limite += 200; desenharPainel(box, box._conv); msgs.scrollTop += msgs.scrollHeight - alt; } }); return; }
@@ -1522,7 +1525,7 @@ function contarNovas(box, n) {
   box._novas = n;
   box._descer.classList.toggle('tem-novas', n > 0);
   box._descer.lastChild.textContent = n ? (n > 99 ? '99+' : String(n)) + (n === 1 ? ' nova' : ' novas') : '';
-  if (n) box._descer.classList.remove('oculto');
+  if (n) box._descer.classList.remove('sumida');
 }
 
 /** Tudo o que muda o desenho de uma mensagem: se nada disso mudou, o elemento antigo serve. */
@@ -2181,6 +2184,37 @@ async function mandarArquivo(id, f, mime, op = {}) {
 }
 
 // ------------------------------------------------------------ áudio
+/** Barrinhas do volume do microfone, da direita para a esquerda, só enquanto grava (~30 qps; para junto com a gravação). */
+function desenharOndaAoVivo(cv, stream) {
+  let ctx, an, raf = 0, ultimo = 0;
+  try { ctx = new AudioContext(); an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(stream).connect(an); } catch { return () => {}; }
+  const dados = new Float32Array(an.fftSize), barras = [];
+  const g = cv.getContext('2d');
+  const cor = getComputedStyle(cv).color || '#888';
+  const passo = (t) => {
+    raf = requestAnimationFrame(passo);
+    if (t - ultimo < 33) return;
+    ultimo = t;
+    const dpr = devicePixelRatio || 1, w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr);
+    if (!w || !h) return;
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    an.getFloatTimeDomainData(dados);
+    let soma = 0; for (const x of dados) soma += x * x;
+    barras.push(Math.min(1, Math.sqrt(soma / dados.length) * 5));
+    const larg = 3 * dpr, vao = 2 * dpr, cabem = Math.floor(w / (larg + vao));
+    if (barras.length > cabem) barras.splice(0, barras.length - cabem);
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = cor;
+    barras.forEach((v, i) => {
+      const bh = Math.max(2 * dpr, v * (h - 2 * dpr));
+      const x = w - (barras.length - i) * (larg + vao);
+      g.globalAlpha = 0.35 + 0.65 * (i / barras.length);
+      g.beginPath(); g.roundRect(x, (h - bh) / 2, larg, bh, larg / 2); g.fill();
+    });
+  };
+  raf = requestAnimationFrame(passo);
+  return () => { cancelAnimationFrame(raf); ctx.close().catch(() => {}); };
+}
 async function gravarAudio(box) {
   if (box._gravador) return;
   let stream;
@@ -2196,11 +2230,15 @@ async function gravarAudio(box) {
   const tempo = el('span', 'tempo', '0:00');
   const ponto = el('span', 'ponto-gravando');
   const parar = botaoIcone('enviar', 'Enviar áudio');
-  g.replaceChildren(cancelar, ponto, tempo, el('span', 'espaco'), parar);
+  // a onda do que está sendo gravado, ao vivo, no espaço entre o tempo e o enviar (antes era um vão vazio)
+  const onda = el('canvas', 'onda-gravando');
+  g.replaceChildren(cancelar, ponto, tempo, onda, parar);
   g.classList.remove('oculto'); box._esc.classList.add('oculto');
   const relogio = setInterval(() => { const s = Math.floor((Date.now() - inicio) / 1000); tempo.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (s >= 300) parar.click(); }, 250);
+  const pararOnda = desenharOndaAoVivo(onda, stream);
   const fim = (mandar) => {
     clearInterval(relogio);
+    pararOnda();
     rec.onstop = () => {
       stream.getTracks().forEach((t) => t.stop());
       box._gravador = null;

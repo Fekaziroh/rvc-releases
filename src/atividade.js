@@ -1,7 +1,7 @@
 // Atividades: "Jogando" (com o tempo), "Ouvindo" (capa e tempo), coleção de jogos e insígnias.
 // O Rust olha as janelas abertas e os controles de mídia do Windows (atividade.rs). A cada 5 s.
 
-const ATV_MS = 5000, COL_MAX = 60, COL_ANUNCIO = 8;
+const ATV_MS = 5000, COL_MAX = 60, COL_ANUNCIO = 8, COL_MOSTRA = 4;
 st.atv = { jogo: null, desde: 0, musica: null };
 
 function jogosValidos(o) {
@@ -43,7 +43,57 @@ async function lerAtividade() {
 }
 function podarColecao() {
   const l = Object.entries(eu.jogos);
-  if (l.length > COL_MAX) eu.jogos = Object.fromEntries(l.sort((a, b) => b[1].u - a[1].u).slice(0, COL_MAX));
+  // os fixos ficam mesmo sem jogar faz tempo
+  if (l.length > COL_MAX) eu.jogos = Object.fromEntries(l.sort((a, b) => (eu.jogosFixos.includes(b[0]) - eu.jogosFixos.includes(a[0])) || b[1].u - a[1].u).slice(0, COL_MAX));
+}
+/** A minha coleção como aparece no cartão: os fixos primeiro, depois os mais recentes; os tirados não aparecem. */
+function minhaColecao(n = COL_MOSTRA) {
+  const oc = new Set(eu.jogosOcultos || []), fixos = (eu.jogosFixos || []).filter((x) => eu.jogos[x] && !oc.has(x));
+  const resto = Object.entries(eu.jogos).filter(([k]) => !oc.has(k) && !fixos.includes(k)).sort((a, b) => b[1].u - a[1].u).map(([k]) => k);
+  return [...fixos, ...resto].slice(0, n).map((k) => [k, Math.round(eu.jogos[k].s / 360) / 10]);
+}
+const totalJogos = () => Object.keys(eu.jogos).filter((k) => !(eu.jogosOcultos || []).includes(k)).length;
+function fixarJogo(nome) {
+  const f = eu.jogosFixos ||= [];
+  if (f.includes(nome)) f.splice(f.indexOf(nome), 1);
+  else { if (f.length >= COL_MOSTRA) f.shift(); f.push(nome); }
+  mudouColecao();
+}
+function tirarJogo(nome, tirar = true) {
+  const o = eu.jogosOcultos ||= [];
+  if (tirar) { if (!o.includes(nome)) o.push(nome); eu.jogosFixos = (eu.jogosFixos || []).filter((x) => x !== nome); } else o.splice(o.indexOf(nome), 1);
+  mudouColecao();
+}
+function mudouColecao() {
+  salvarEmBreve(); anunciar(); render();
+  if (typeof renderColecaoCfg === 'function') renderColecaoCfg();
+  const cp = $('cartao-perfil');
+  if (cp?.isConnected && (cp._pessoa?.eu || cp._pessoa?.id === eu.id)) abrirCartaoPerfil(cp._pessoa, cp._ancora, true);
+}
+/** Configurações > Perfil: todos os jogos que já apareceram, com fixar e tirar. */
+function renderColecaoCfg() {
+  const box = $('cfg-jogos');
+  if (!box) return;
+  const nomes = Object.entries(eu.jogos).sort((a, b) => (eu.jogosFixos.includes(b[0]) - eu.jogosFixos.includes(a[0])) || b[1].u - a[1].u);
+  $('linha-cfg-jogos').classList.toggle('oculto', !nomes.length);
+  const chave = nomes.map(([n, v]) => n + (eu.jogosFixos.includes(n) ? '*' : '') + (eu.jogosOcultos.includes(n) ? '-' : '') + Math.round(v.s / 360) + (v.ic || v.cp ? 'i' : '')).join('|');
+  if (box._chave === chave) return; // a prévia do perfil chama a cada tecla
+  box._chave = chave;
+  box.replaceChildren();
+  const a = { icones: new Map(Object.entries(eu.jogos).map(([n, v]) => [n, { ic: v.ic, cp: v.cp }])) };
+  for (const [n, v] of nomes) {
+    const fixo = eu.jogosFixos.includes(n), fora = eu.jogosOcultos.includes(n);
+    const l = el('div', 'cfg-jogo' + (fora ? ' fora' : '') + (fixo ? ' fixo' : '')), ic = el('span', 'atv-jogo-ic' + classeJogo(a, n, true));
+    ic.append(iconeJogo(a, n, true));
+    const t = el('div', 'txt'); t.append(semTraduzir('b', '', n), el('small', '', horas(Math.round(v.s / 360) / 10)));
+    const pin = el('button', 'gota sem-borda pin' + (fixo ? ' sel' : '')); pin.type = 'button'; pin.append(icone('fixar'));
+    pin.dataset.dica = fixo ? 'Desafixar' : 'Fixar'; pin.setAttribute('aria-label', pin.dataset.dica); pin.disabled = fora;
+    pin.onclick = () => fixarJogo(n);
+    const x = el('button', 'gota sem-borda'); x.type = 'button'; x.append(icone(fora ? 'mais' : 'lixo'));
+    x.dataset.dica = fora ? 'Mostrar de novo' : 'Tirar da coleção'; x.setAttribute('aria-label', x.dataset.dica);
+    x.onclick = () => tirarJogo(n, !fora);
+    l.append(ic, t, pin, x); box.append(l);
+  }
 }
 function iniciarAtividade() {
   eu.jogos = jogosValidos(eu.jogos);
@@ -54,13 +104,13 @@ function iniciarAtividade() {
 /** Campos do anúncio. */
 function atividadeParaAnunciar() {
   if (eu.mostrarAtv === false) return {};
-  const col = Object.entries(eu.jogos).sort((a, b) => b[1].u - a[1].u).slice(0, COL_ANUNCIO).map(([n, v]) => [n, Math.round(v.s / 360) / 10]);
+  const col = minhaColecao(), nj = totalJogos();
   return {
     jg: st.atv.jogo || undefined, jgs: st.atv.jogo ? Math.round((Date.now() - st.atv.desde) / 1000) : undefined,
     ms: st.atv.musica || undefined, ...(st.atv.mus && {
       ma: st.atv.mus.artista || undefined, mp: st.atv.mus.app,
       mt: [Math.round((Date.now() - st.atv.mus.ini) / 1000), Math.round(st.atv.mus.dur)], mc: st.atv.mus.capa?.id }),
-    col: col.length ? col : undefined,
+    col: col.length ? col : undefined, nj: nj > col.length ? nj : undefined,
     tst: eu.atualizar?.experimentais ? 1 : undefined,
   };
 }
@@ -70,7 +120,7 @@ function atividadeDaPresenca(d, antes) {
   const col = Array.isArray(d.col) ? d.col.slice(0, COL_ANUNCIO).filter((x) => Array.isArray(x) && texto(x[0], 48).trim()).map((x) => [texto(x[0], 48).trim(), Math.max(0, Math.min(1e5, Number(x[1]) || 0))]) : [];
   return {
     jogo, jogoDesde: !jogo ? 0 : antes?.jogo === jogo && antes.jogoDesde ? antes.jogoDesde : Date.now() - (Number.isFinite(seg) && seg >= 0 && seg < 30 * 86400 ? seg * 1000 : 0),
-    ...musicaDaPresenca(d), col, tst: d.tst === 1,
+    ...musicaDaPresenca(d), col, nj: Math.max(col.length, Math.min(COL_MAX, Number(d.nj) | 0)), tst: d.tst === 1,
   };
 }
 function musicaDaPresenca(d) {
@@ -86,7 +136,7 @@ function atividadeDe(p) {
     if (eu.mostrarAtv === false) return { col: [] };
     const m = st.atv.mus;
     return { icones: new Map(Object.entries(eu.jogos).filter(([, v]) => v.ic || v.cp).map(([n, v]) => [n, { ic: v.ic, cp: v.cp }])), jogo: st.atv.jogo, jogoDesde: st.atv.desde, musica: st.atv.musica, musArt: m?.artista, musApp: m?.app, musIni: m?.ini, musDur: m?.dur, capaImg: m?.capa?.img, tst: !!eu.atualizar?.experimentais,
-      col: Object.entries(eu.jogos).sort((a, b) => b[1].u - a[1].u).slice(0, COL_ANUNCIO).map(([n, v]) => [n, Math.round(v.s / 360) / 10]) };
+      col: minhaColecao(), nj: totalJogos(), fixos: eu.jogosFixos };
   }
   if (p.offline) return { col: [] };
   const x = st.presenca.get(p.id) || p;
@@ -102,7 +152,9 @@ function iconesDe(p) {
 }
 function enviarIcones(ip, porta) {
   if (eu.mostrarAtv === false) return;
-  const l = Object.entries(eu.jogos).filter(([, v]) => v.ic || v.cp).sort((a, b) => b[1].u - a[1].u).slice(0, COL_ANUNCIO + 1).map(([n, v]) => [n, v.ic || '', v.cp || '']);
+  // os da coleção que aparece + o que está jogando agora
+  const quero = new Set([...minhaColecao().map((x) => x[0]), st.atv.jogo].filter(Boolean));
+  const l = Object.entries(eu.jogos).filter(([n, v]) => quero.has(n) && (v.ic || v.cp)).map(([n, v]) => [n, v.ic || '', v.cp || '']);
   if (l.length) enviarDireto(ip, porta, { tipo: 'icones', l });
 }
 function receberIcones(m) {
@@ -167,13 +219,26 @@ function blocoAtividade(p) {
     }
   }
   if (a.col?.length) {
-    const c = el('div', 'atv-colecao');
-    c.append(el('span', 'rotulo-secao', 'Coleção de jogos'));
+    // estante: até 4 capas lado a lado (os fixos primeiro); nas minhas, o botão direito fixa ou tira
+    const c = el('div', 'atv-colecao'), minha = p.eu || p.id === eu.id;
+    const cab = el('div', 'atv-col-cab'); cab.append(el('span', 'rotulo-secao', 'Coleção de jogos'));
+    if (a.nj > a.col.length) cab.append(el('small', 'atv-col-total', a.nj + ' jogos'));
+    c.append(cab);
     const g = el('div', 'atv-jogos');
-    for (const [n, h] of a.col) {
-      const j = el('div', 'atv-jogo' + (n === a.jogo ? ' jogando' : '')), ic = el('span', 'atv-jogo-ic' + classeJogo(a, n)), t = el('div', 'txt');
+    for (const [n, h] of a.col.slice(0, COL_MOSTRA)) {
+      const capa = imagemJogo(a, n)?.[0] === 'cp';
+      const j = el('div', 'atv-jogo' + (n === a.jogo ? ' jogando' : '') + (capa ? ' com-capa' : '') + (minha && a.fixos?.includes(n) ? ' fixo' : '')), ic = el('span', 'atv-jogo-ic' + classeJogo(a, n)), t = el('div', 'txt');
       ic.append(iconeJogo(a, n)); t.append(semTraduzir('b', '', n), el('small', '', n === a.jogo ? 'Jogando agora' : horas(h)));
-      j.title = n; j.append(ic, t); g.append(j);
+      j.dataset.dica = n; j.append(ic, t); g.append(j);
+      if (minha) j.oncontextmenu = (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const fixo = eu.jogosFixos.includes(n);
+        UI.abrirMenu({ x: e.clientX, y: e.clientY }, [
+          { texto: fixo ? 'Desafixar' : 'Fixar', icone: icone('fixar'), acao: () => fixarJogo(n) },
+          { texto: 'Tirar da coleção', icone: icone('lixo'), perigo: true, acao: () => tirarJogo(n) },
+          { texto: 'Organizar coleção', icone: icone('engrenagem'), acao: () => { UI.fecharMenu?.(); abrirConfig('perfil'); setTimeout(() => $('cfg-jogos')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 120); } },
+        ]);
+      };
     }
     c.append(g); box.append(c);
   }
@@ -187,7 +252,7 @@ function insigniasDe(p) {
   const srvAqui = st.srv !== 'geral' && eu.servidores.find((e) => e.id === st.srv);
   if (srvAqui && (srvAqui.rec?.dono || srvAqui.dono) === id) l.push(['coroa', 'Dono do servidor', 'dono']);
   if (a.tst) l.push(['frasco', 'Testa versões experimentais', 'tester']);
-  if ((a.col?.length || 0) >= 5) l.push(['controle', 'Colecionador: 5 jogos ou mais', 'jogador']);
+  if (Math.max(a.nj || 0, a.col?.length || 0) >= 5) l.push(['controle', 'Colecionador: 5 jogos ou mais', 'jogador']);
   if (!l.length) return null;
   const box = el('span', 'insignias');
   for (const [ic, dica, cls] of l) { const s = el('span', 'insignia ' + cls); s.append(icone(ic)); s.dataset.dica = dica; s.setAttribute('aria-label', dica); box.append(s); }

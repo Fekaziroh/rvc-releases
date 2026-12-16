@@ -16,6 +16,14 @@ const SALVOS_PADRAO = [
 
 const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const corHex = (c, padrao) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c.toLowerCase() : padrao);
+/** Cor à mão: aplica enquanto arrasta (um quadro por vez, sem gravar) e grava ao soltar. */
+function ligarCor(inp, aoMudar) {
+  let q = 0;
+  inp.oninput = () => { if (!q) q = requestAnimationFrame(() => { q = 0; aoMudar(inp.value, false); }); };
+  inp.onchange = () => { cancelAnimationFrame(q); q = 0; aoMudar(inp.value, true); };
+}
+/** Com o seletor de cor aberto, a caixa não pode ser refeita: o seletor fecha e a cor fica presa no primeiro clique. */
+const corAberta = (box) => { const a = document.activeElement; return !!a && a.type === 'color' && !!box?.contains(a); };
 const rgbStr = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${+a.toFixed(3)})`;
 const mist = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 const luzDe = (c) => (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255;
@@ -29,13 +37,13 @@ function paletaDaHora() {
 }
 
 /** As variáveis do tema a partir de 4 cores: painel (com transparência), texto, destaque e se é escuro. */
-function coresVivas({ painel, alfa, texto, acento, escuro, brilho = true }) {
+function coresVivas({ painel, alfa, texto, acento, escuro, brilho = true, borda, luz }) {
   return {
     '--vidro': rgbStr(painel, alfa),
     '--vidro-forte': rgbStr(escuro ? mist(painel, BRANCO, .06) : painel, Math.min(.95, alfa + .28)),
     '--vidro-campo': rgbStr(escuro ? mist(painel, PRETO, .35) : painel, Math.min(.92, alfa + .18)),
-    '--borda-vidro': brilho ? (escuro ? 'rgba(255,255,255,.14)' : 'rgba(255,255,255,.78)') : rgbStr(texto, .1),
-    '--brilho': brilho ? (escuro ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.7)') : 'transparent',
+    '--borda-vidro': borda || (brilho ? (escuro ? 'rgba(255,255,255,.14)' : 'rgba(255,255,255,.78)') : rgbStr(texto, .1)),
+    '--brilho': luz || (brilho ? (escuro ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.7)') : 'transparent'),
     '--sombra': escuro ? 'rgba(0,0,0,.45)' : rgbStr(mist(texto, acento, .3), .16),
     '--texto': rgbStr(texto), '--texto2': rgbStr(texto, .66), '--linha': rgbStr(texto, .12),
     '--acento': rgbStr(acento),
@@ -76,8 +84,12 @@ function coresCor() {
   const p = hexRgb(corDoTema()), escuro = luzDe(p) < .5, [h, s] = hslDe(p);
   // destaque: a mesma cor, mais viva e com a claridade certa para aparecer no painel
   const acento = rgbDe(h, Math.max(s, .55), escuro ? .66 : .42);
-  return { painel: escuro ? mist(p, BRANCO, .1) : mist(p, BRANCO, .62), alfa: escuro ? .55 : .5,
-    texto: escuro ? [238, 242, 250] : mist(p, PRETO, .86), acento, escuro, brilho: true };
+  const painel = escuro ? mist(p, BRANCO, .1) : mist(p, BRANCO, .62);
+  // borda e brilho tirados da própria cor (o branco puro do Aero virava um contorno aceso em volta dos painéis)
+  return { painel, alfa: escuro ? .55 : .5,
+    texto: escuro ? [238, 242, 250] : mist(p, PRETO, .86), acento, escuro, brilho: true,
+    borda: escuro ? rgbStr(mist(painel, BRANCO, .3), .22) : rgbStr(mist(painel, BRANCO, .45), .55),
+    luz: escuro ? 'rgba(255,255,255,.07)' : rgbStr(mist(painel, BRANCO, .6), .45) };
 }
 function coresPers(t) {
   t ||= PERS_PADRAO;
@@ -117,7 +129,8 @@ function renderTemaCor() {
   if (!box) return;
   $('grp-tema-cor').classList.toggle('oculto', eu.tema !== 'cor');
   if (eu.tema !== 'cor') return;
-  const atual = corDoTema(), mudar = (c) => { eu.temaCor = c; aplicarAparencia(); salvarEmBreve(); };
+  if (corAberta(box)) return;
+  const atual = corDoTema(), mudar = (c, fim = true) => { eu.temaCor = c; if (fim) { aplicarAparencia(); salvarPerfil().catch(() => {}); } else aplicarTema(); };
   box.replaceChildren();
   for (const [nome, c] of CORES_FUNDO) {
     const b = el('button', 'grad-am' + (atual === c ? ' sel' : '')); b.type = 'button';
@@ -126,7 +139,8 @@ function renderTemaCor() {
     box.append(b);
   }
   const livre = el('span', 'grad-livre'), inp = el('input'); inp.type = 'color'; inp.value = atual; inp.setAttribute('aria-label', 'Cor');
-  inp.oninput = () => { mudar(inp.value); for (const x of box.querySelectorAll('.grad-am')) x.classList.remove('sel'); };
+  ligarCor(inp, (c, fim) => { mudar(c, fim); for (const x of box.querySelectorAll('.grad-am')) x.classList.remove('sel'); });
+  livre.classList.toggle('sel', !CORES_FUNDO.some(([, c]) => c === atual));
   livre.append(inp); box.append(livre);
 }
 function renderPers() {
@@ -222,6 +236,7 @@ function aplicarFundoGrad() {
 }
 /** Os escolhedores: amostras prontas + "Nenhum" + cores à mão. */
 function escolhedorGrad(box, atual, aoEscolher, comNenhum = true) {
+  if (corAberta(box)) return;
   box.replaceChildren();
   const marcar = (alvo) => { for (const x of box.querySelectorAll('.grad-am')) x.classList.toggle('sel', x === alvo); };
   if (comNenhum) {
@@ -235,16 +250,16 @@ function escolhedorGrad(box, atual, aoEscolher, comNenhum = true) {
   }
   const livre = el('span', 'grad-livre');
   const c1 = el('input'), c2 = el('input');
-  for (const [c, v] of [[c1, atual?.[0] || '#1b8be0'], [c2, atual?.at(-1) || '#46b52a']]) { c.type = 'color'; c.value = v; c.setAttribute('aria-label', 'Cor'); c.oninput = () => { marcar(null); aoEscolher([c1.value, c2.value]); }; livre.append(c); }
+  for (const [c, v] of [[c1, atual?.[0] || '#1b8be0'], [c2, atual?.at(-1) || '#46b52a']]) { c.type = 'color'; c.value = v; c.setAttribute('aria-label', 'Cor'); ligarCor(c, (_, fim) => { marcar(null); aoEscolher([c1.value, c2.value], fim); }); livre.append(c); }
   box.append(livre);
 }
 function renderGradientes() {
   if (!$('grad-nome')) return;
-  escolhedorGrad($('grad-nome'), gradValido(eu.gradNome), (g) => { eu.gradNome = g; mudouGrad(); });
-  escolhedorGrad($('grad-perfil'), gradValido(eu.gradPerfil), (g) => { eu.gradPerfil = g; mudouGrad(); });
+  escolhedorGrad($('grad-nome'), gradValido(eu.gradNome), (g, fim) => { eu.gradNome = g; mudouGrad(fim); });
+  escolhedorGrad($('grad-perfil'), gradValido(eu.gradPerfil), (g, fim) => { eu.gradPerfil = g; mudouGrad(fim); });
 }
-function mudouGrad() {
-  salvarEmBreve(); anunciar();
+function mudouGrad(fim = true) {
+  if (fim !== false) { salvarEmBreve(); anunciar(); }
   if (typeof renderPrevia === 'function') renderPrevia();
   render();
 }
@@ -263,7 +278,7 @@ function renderFundoGrad() {
     box.append(b);
   }
   const livre = el('span', 'grad-livre');
-  g.cores.forEach((v, i) => { const c = el('input'); c.type = 'color'; c.value = v; c.setAttribute('aria-label', 'Cor ' + (i + 1)); c.oninput = () => { g.cores[i] = c.value; aplicarFundoGrad(); salvarEmBreve(); }; livre.append(c); });
+  g.cores.forEach((v, i) => { const c = el('input'); c.type = 'color'; c.value = v; c.setAttribute('aria-label', 'Cor ' + (i + 1)); ligarCor(c, (v, fim) => { g.cores[i] = v; aplicarFundoGrad(); if (fim) salvarEmBreve(); }); livre.append(c); });
   const ang = el('input'); ang.type = 'range'; ang.min = 0; ang.max = 360; ang.value = g.ang; ang.setAttribute('aria-label', 'Ângulo'); ang.oninput = () => { g.ang = Number(ang.value); aplicarFundoGrad(); salvarEmBreve(); };
   livre.append(ang);
   box.append(livre);

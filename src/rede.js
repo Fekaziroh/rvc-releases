@@ -96,6 +96,8 @@ async function iniciar() {
   // quem nunca escolheu um ícone fica no automático (a 0.4.0 experimental gravava "azul" como padrão)
   if (!eu.iconeEscolhido || !ICONES_APP.some(([k]) => k === eu.icone)) eu.icone = 'auto';
   if (!fotoValida(eu.foto)) { eu.foto = null; eu.fotoId = null; }
+  if (!bannerValido(eu.placaImg) || !idFotoValido(eu.placaImgId)) { eu.placaImg = null; eu.placaImgId = null; }
+  for (const k of ['jogosFixos', 'jogosOcultos']) eu[k] = Array.isArray(eu[k]) ? [...new Set(eu[k].filter((x) => typeof x === 'string' && x.trim() && x.length <= 48))].slice(0, k === 'jogosFixos' ? 4 : 60) : [];
   if (!chaveGiphyValida(eu.giphy)) eu.giphy = null;
   if (!['auto', 'radmin', 'ipv6', 'meuip'].includes(eu.conexao)) eu.conexao = 'auto';
   eu.codigos = Array.isArray(eu.codigos) ? [...new Set(eu.codigos.filter((x) => typeof x === 'string' && lerCodigo(x)))].slice(0, 32) : [];
@@ -129,6 +131,7 @@ async function iniciar() {
   if (eu.fala !== 'tecla') eu.fala = 'voz';
   eu.ptt = pttValido(eu.ptt);
   eu.colunas = colunasValidas(eu.colunas);
+  eu.divSalas = fracaoSalas(eu.divSalas);
   eu.conhecidos = conhecidosValidos(eu.conhecidos);
   eu.amizade = amizadeValida(eu.amizade);
   eu.codigoGrupo = codigoGrupoValido(eu.codigoGrupo);
@@ -257,6 +260,7 @@ function anunciar() {
       grupo: eu.grupo, status: statusAtual(), bio: eu.bio, formato: eu.formato || undefined, semCor: eu.corModo === 'nenhuma' || undefined, semBorda: eu.semBorda || undefined, salas: eu.nomesSalas.ts ? eu.nomesSalas : undefined, srv: eu.servidor || undefined,
       srvs: eu.servidores.length ? eu.servidores.map((e) => e.id) : undefined, srvd: eu.servidores.length ? Object.fromEntries(eu.servidores.map((e) => [e.id, e.entrou || 0])) : undefined, srvx: registroDaVez(), salaSrv: st.sala && !st.privada ? st.salaSrv : undefined,
       chSeg: st.sala && st.chInicio ? Math.round((Date.now() - st.chInicio) / 1000) : undefined, // há quanto tempo a chamada da sala existe
+      viz: vizinhosParaAnunciar(), // por IPv6 / IP público: quem eu já alcanço (basta um código para achar o grupo todo)
       ver: st.versao || undefined, prv: st.minhaPrevia && transmitindo() && !st.privada ? st.minhaPrevia.id : undefined, // quem tem versão antiga (sem conversa, por exemplo) aparece assim para os outros
       teste: souCopiaTeste() || undefined, // cópias de teste não ficam nas listas dos outros
       pk: eu.assin?.pub || undefined, // chave pública das mensagens assinadas
@@ -264,7 +268,7 @@ function anunciar() {
       ...tagsParaAnunciar(), // nome de usuário (o meu e alguns dos outros, assinados)
       ...atividadeParaAnunciar(), // jogando, ouvindo, coleção de jogos
       gn: gradValido(eu.gradNome) || undefined, gp: gradValido(eu.gradPerfil) || undefined, // gradientes do nome e do perfil
-      mo: minhaMoldura() || undefined, fn: fonteValida(eu.fonteNome) || undefined, eb: bolhaValida(eu.estiloBolha) || undefined, bp: eu.estiloBolha === 'pers' ? bolhaPersValida(eu.bolhaPers) || BOLHA_PERS_PADRAO : undefined, bannerId: bannerValido(eu.banner) ? eu.bannerId : undefined, pl: eu.placa && bannerValido(eu.banner) ? 1 : undefined,
+      mo: minhaMoldura() || undefined, fn: fonteValida(eu.fonteNome) || undefined, eb: bolhaValida(eu.estiloBolha) || undefined, bp: eu.estiloBolha === 'pers' ? bolhaPersValida(eu.bolhaPers) || BOLHA_PERS_PADRAO : undefined, bannerId: bannerValido(eu.banner) ? eu.bannerId : undefined, pl: eu.placa && (bannerValido(eu.banner) || bannerValido(eu.placaImg)) ? 1 : undefined, plId: eu.placa && bannerValido(eu.placaImg) ? eu.placaImgId : undefined,
   }).then((dados) => { if (dados && vez === grupoCifra.vez) return invoke('anunciar', { dados }); }).catch(() => {});
 }
 
@@ -448,18 +452,19 @@ function pedirFoto(p) {
   setTimeout(() => st.fotosPedidas.delete(p.fotoId), 15000); // tenta de novo depois, se não chegou
 }
 // banner do perfil: pedido só quando a gente ainda não tem (igual à foto)
-function pedirBanner(p) {
+function pedirBanner(p, placa = false) {
   st.banners ||= new Map(); st.bannersPedidos ||= new Set();
-  if (!p.bannerId || st.banners.has(p.bannerId) || st.bannersPedidos.has(p.bannerId) || !p.porta) return;
-  st.bannersPedidos.add(p.bannerId);
-  enviarDireto(p.ip, p.porta, { tipo: 'pedir-banner' });
-  setTimeout(() => st.bannersPedidos.delete(p.bannerId), 15000);
+  const id = placa ? p.plId : p.bannerId; // a imagem da lista vem pelo mesmo caminho, com outro id
+  if (!id || st.banners.has(id) || st.bannersPedidos.has(id) || !p.porta) return;
+  st.bannersPedidos.add(id);
+  enviarDireto(p.ip, p.porta, { tipo: 'pedir-banner', ...(placa && { placa: 1 }) });
+  setTimeout(() => st.bannersPedidos.delete(id), 15000);
 }
 function receberBanner(m) {
   const id = texto(m.bannerId, 16), banner = texto(m.banner, 360000);
   if (!idFotoValido(id) || !bannerValido(banner)) return;
   (st.banners ||= new Map()).set(id, banner);
-  if (typeof m.de === 'string' && m.de !== eu.id && !st.presenca.get(m.de)?.teste) invoke('foto_guardar', { dono: m.de + '-b', id, foto: banner, max: eu.maxFotos }).catch(() => {});
+  if (m.placa !== 1 && typeof m.de === 'string' && m.de !== eu.id && !st.presenca.get(m.de)?.teste) invoke('foto_guardar', { dono: m.de + '-b', id, foto: banner, max: eu.maxFotos }).catch(() => {});
   render();
 }
 function receberFoto(m) {
@@ -499,6 +504,7 @@ function aoReceberPresenca({ ip, dados: d }) {
   // cada um escolhe o caminho em Rede > Conexão: o outro caminho nem aparece
   if ((eu.conexao === 'ipv6' && tipo !== 'v6') || (eu.conexao === 'radmin' && tipo !== 'vpn') || (eu.conexao === 'meuip' && tipo !== 'v4')) return;
   if (tipo !== 'vpn') aprenderEndereco(d.id, ip, Number(d.porta) | 0, !!d.teste);
+  if (tipo !== 'vpn' && Array.isArray(d.viz)) aprenderVizinhos(d.viz);
   const antes = st.presenca.get(d.id);
   if (!antes) responderNovato();
   // alguém anunciando o id de outra pessoa (que está online, de outro IP): ignora até a pessoa sumir da lista
@@ -510,7 +516,7 @@ function aoReceberPresenca({ ip, dados: d }) {
     nome: texto(d.nome, 32) || 'Sem nome', cor: corValida(d.cor),
     sala: texto(d.sala, 64) || null, salaNome: texto(d.salaNome, 40), privada: !!d.privada,
     mudo: !!d.mudo, surdo: !!d.surdo, transmitindo: !!d.transmitindo, visto: Date.now(),
-    fotoId: idFotoValido(d.fotoId), status: STATUS[d.status] ? d.status : 'disp', bio: texto(d.bio, 80).trim(), teste: !!d.teste, formato: formatoValido(d.formato), semCor: d.semCor === true, semBorda: d.semBorda === true, gn: gradValido(d.gn), gp: gradValido(d.gp), mo: molduraValida(d.mo), fn: fonteValida(d.fn), eb: bolhaValida(d.eb), bp: bolhaPersValida(d.bp), bannerId: idFotoValido(d.bannerId), pl: d.pl === 1, ...atividadeDaPresenca(d, antes), ver: /^\d+\.\d+\.\d+$/.test(d.ver || '') ? d.ver : 'bio' in d ? '1.1.0' : '', // 1.1.0 a 1.1.2 não mandavam a versão, mas já mandavam a bio
+    fotoId: idFotoValido(d.fotoId), status: STATUS[d.status] ? d.status : 'disp', bio: texto(d.bio, 80).trim(), teste: !!d.teste, formato: formatoValido(d.formato), semCor: d.semCor === true, semBorda: d.semBorda === true, gn: gradValido(d.gn), gp: gradValido(d.gp), mo: molduraValida(d.mo), fn: fonteValida(d.fn), eb: bolhaValida(d.eb), bp: bolhaPersValida(d.bp), bannerId: idFotoValido(d.bannerId), pl: d.pl === 1, plId: d.pl === 1 ? idFotoValido(d.plId) : null, ...atividadeDaPresenca(d, antes), ver: /^\d+\.\d+\.\d+$/.test(d.ver || '') ? d.ver : 'bio' in d ? '1.1.0' : '', // 1.1.0 a 1.1.2 não mandavam a versão, mas já mandavam a bio
   };
   // início da chamada da sala (a partir de "há N segundos"); pequenas diferenças não mexem no valor
   const seg = Number(d.chSeg);
@@ -541,10 +547,10 @@ function aoReceberPresenca({ ip, dados: d }) {
   if (d.teste) esquecerTeste(d.id); else lembrarPessoa(p);
   receberTags(d);
   pedirFoto(p);
-  pedirBanner(p);
+  pedirBanner(p); pedirBanner(p, true);
   adotarGrupo(d.grupo, p);
   if (d.salas) adotarNomesSalas(d.salas);
-  const mudou = !antes || ['sala', 'nome', 'cor', 'mudo', 'surdo', 'transmitindo', 'porta', 'fotoId', 'status', 'bio', 'formato', 'semCor', 'semBorda', 'salaSrv', 'prv', 'pl', 'bannerId', 'jogo', 'musica', 'musCapa'].some((k) => antes[k] !== p[k]) || antes.srvs.join() !== p.srvs.join();
+  const mudou = !antes || ['sala', 'nome', 'cor', 'mudo', 'surdo', 'transmitindo', 'porta', 'fotoId', 'status', 'bio', 'formato', 'semCor', 'semBorda', 'salaSrv', 'prv', 'pl', 'plId', 'bannerId', 'jogo', 'musica', 'musCapa'].some((k) => antes[k] !== p[k]) || antes.srvs.join() !== p.srvs.join();
   if (mudou) { reconciliar(); render(); }
 }
 
@@ -1091,7 +1097,7 @@ async function receberSinal(ev) {
 
 // Limite por pessoa e por tipo (quantas vezes, em quantos segundos): um app modificado não consegue inundar este
 // com ligações, reações, edições, pedidos de histórico ou de foto. O que passar disso é ignorado (e registrado uma vez).
-const LIMITES = { convite: [2, 10], 'pedir-foto': [3, 30], 'pedir-banner': [3, 30], 'pedir-foto-grupo': [3, 30], 'pedir-previa': [4, 30], 'pedir-capa': [6, 30], 'pedir-icones': [4, 60], amizade: [6, 30], 'amigos-comum': [6, 30], 'amigos-comum-r': [6, 30], 'hist-pedir': [4, 10], 'msg-reagir': [30, 10],
+const LIMITES = { convite: [2, 10], 'pedir-foto': [3, 30], 'pedir-banner': [6, 30], 'pedir-foto-grupo': [3, 30], 'pedir-previa': [4, 30], 'pedir-capa': [6, 30], 'pedir-icones': [4, 60], amizade: [6, 30], 'amigos-comum': [6, 30], 'amigos-comum-r': [6, 30], 'hist-pedir': [4, 10], 'msg-reagir': [30, 10],
   'msg-mudar': [20, 10], 'msg-fixar': [10, 10], 'chave-gif': [2, 60], msg: [40, 10], digitando: [12, 5], mover: [6, 10], tirar: [6, 10] };
 const contagens = new Map();
 function passouDoLimite(de, tipo) {
@@ -1123,7 +1129,8 @@ function aoReceberSinal({ ip, msg }) {
   }
   if (m.tipo === 'foto') return receberFoto(m);
   if (m.tipo === 'pedir-banner') {
-    if (bannerValido(eu.banner)) enviarDireto(ip, Number(m.porta) | 0, { tipo: 'banner', bannerId: eu.bannerId, banner: eu.banner });
+    if (m.placa === 1) { if (eu.placa && bannerValido(eu.placaImg)) enviarDireto(ip, Number(m.porta) | 0, { tipo: 'banner', bannerId: eu.placaImgId, banner: eu.placaImg, placa: 1 }); }
+    else if (bannerValido(eu.banner)) enviarDireto(ip, Number(m.porta) | 0, { tipo: 'banner', bannerId: eu.bannerId, banner: eu.banner });
     return;
   }
   if (m.tipo === 'banner') return receberBanner(m);
@@ -1242,8 +1249,38 @@ function aprenderEndereco(id, ip, porta, teste) {
   else { eu.vistos6 = Object.fromEntries([...Object.entries(eu.vistos6 || {}).filter(([k]) => k !== id).slice(-31), [id, end]]); salvarEmBreve(); }
   definirAmigos();
 }
+/** Sem VPN, cada um precisava do código de todos. Agora cada anúncio leva o endereço de quem ele já alcança, e quem
+ *  recebe passa a chamar essas pessoas também: com o código de uma só, o resto do grupo aparece sozinho. */
+function vizinhosParaAnunciar() {
+  if (eu.conexao === 'radmin' || souCopiaTeste()) return undefined;
+  const l = Object.entries(eu.vistos6 || {}).filter(([id]) => { const p = st.presenca.get(id); return p && !p.teste && Date.now() - p.visto < 15000; }).map(([, e]) => e).slice(0, 12);
+  return l.length ? l : undefined;
+}
+st.indicados = new Map(); // "[ip]:porta" -> quando foi indicado
+const enderecoValido = (e) => {
+  if (typeof e !== 'string' || e.length > 60) return null;
+  const m = /^\[([0-9a-f:]+)\]:(\d{1,5})$/i.exec(e);
+  if (m) return ipv6Valido(m[1]) && +m[2] > 0 && +m[2] < 65536 ? e : null;
+  const v = ipv4Valido(e);
+  return v ? `${v.ip}:${v.porta}` : null;
+};
+function aprenderVizinhos(l) {
+  let novo = false;
+  const meus = new Set([meuEndereco6(), meuEndereco4()]);
+  for (const x of l.slice(0, 12)) {
+    const e = enderecoValido(x);
+    if (!e || meus.has(e)) continue;
+    if (!st.indicados.has(e)) novo = true;
+    st.indicados.set(e, Date.now());
+  }
+  for (const [e, t] of st.indicados) if (Date.now() - t > 10 * 60000) { st.indicados.delete(e); novo = true; }
+  while (st.indicados.size > 32) st.indicados.delete(st.indicados.keys().next().value);
+  if (novo) definirAmigos();
+}
+const meuEndereco6 = () => (st.rede.ip6 && st.rede.porta6 ? `[${st.rede.ip6}]:${st.rede.porta6}` : '');
+const meuEndereco4 = () => (st.rede.ip4 && st.rede.porta4 ? `${st.rede.ip4}:${st.rede.porta4}` : '');
 function definirAmigos() {
-  const ips = [...eu.amigos, ...(eu.codigos || []).map(lerCodigo).filter(Boolean), ...Object.values(eu.vistos6 || {}), ...Object.values(st.vistos6)];
+  const ips = [...eu.amigos, ...(eu.codigos || []).map(lerCodigo).filter(Boolean), ...Object.values(eu.vistos6 || {}), ...Object.values(st.vistos6), ...st.indicados.keys()];
   return invoke('definir_amigos', { ips: [...new Set(ips)] }).catch(() => {});
 }
 
