@@ -92,7 +92,82 @@ function gravarAtalhoAlternar() {
   setTimeout(() => addEventListener('keydown', tecla, true), 0);
 }
 
+/** Atalhos globais (funcionam com o jogo em foco): o Rust só observa as teclas, não tira do jogo. A ordem é a do Rust. */
+const ATALHOS_GLOBAIS = [
+  ['mic', 'Mutar e desmutar', () => $('btn-mic').click()],
+  ['fone', 'Ensurdecer', () => $('btn-fone').click()],
+];
+// sem Ctrl, Alt ou Shift só teclas que ninguém usa para digitar: F1 a F24, botões do mouse, Pause, Scroll Lock e o teclado numérico
+const teclaSozinhaOk = (vk) => (vk >= 0x70 && vk <= 0x87) || (vk >= 0x04 && vk <= 0x06) || vk === 0x13 || vk === 0x91 || (vk >= 0x60 && vk <= 0x6f);
+function atalhoGlobalValido(a) {
+  const vk = Number(a?.vk) | 0, mods = Number(a?.mods) & 7;
+  return vk > 0 && vk < 0xff && (mods || teclaSozinhaOk(vk)) ? { vk, mods, nome: texto(a.nome, 40) || '?' } : null;
+}
+function aplicarAtalhosGlobais(pausar = false) {
+  const lista = ATALHOS_GLOBAIS.map(([k]) => { const a = !pausar && atalhoGlobalValido(eu.atalhos?.[k]); return a ? a.vk | (a.mods << 8) : 0; });
+  invoke('definir_atalhos', { lista }).catch(() => {});
+}
+function renderAtalhos() {
+  const box = $('lista-atalhos');
+  if (!box) return;
+  box.replaceChildren(...ATALHOS_GLOBAIS.map(([k, rotulo]) => {
+    const a = atalhoGlobalValido(eu.atalhos?.[k]);
+    const linha = el('div', 'opcao-linha'), botoes = el('span', 'linha-botoes'); botoes.style.alignItems = 'center';
+    const t = el('span', 'tecla', a ? a.nome : 'Nenhum');
+    const trocar = el('button', 'btn pequeno', 'Trocar'); trocar.type = 'button';
+    trocar.onclick = () => gravarAtalhoGlobal(k, trocar, t);
+    botoes.append(t, trocar);
+    if (a) { const tirar = el('button', 'btn pequeno', 'Tirar'); tirar.type = 'button'; tirar.onclick = () => { delete eu.atalhos[k]; salvarEmBreve(); aplicarAtalhosGlobais(); renderAtalhos(); }; botoes.append(tirar); }
+    linha.append(el('span', '', rotulo), botoes);
+    return linha;
+  }));
+}
+/** Espera o atalho: Ctrl/Alt/Shift + tecla, uma tecla F, um botão do mouse (meio, 4, 5)... Esc cancela. */
+function gravarAtalhoGlobal(k, b, t) {
+  if (b._gravando) return;
+  b._gravando = true;
+  aplicarAtalhosGlobais(true); // enquanto grava, os atalhos não disparam
+  t.textContent = 'Aperte o atalho'; b.textContent = '…';
+  const fim = (a) => {
+    removeEventListener('keydown', tecla, true); removeEventListener('mousedown', mouse, true);
+    b._gravando = false;
+    if (a) {
+      if (!eu.atalhos || typeof eu.atalhos !== 'object') eu.atalhos = {};
+      // o mesmo atalho em duas ações: fica só na nova
+      for (const [x, v] of Object.entries(eu.atalhos)) if (x !== k && v?.vk === a.vk && (v.mods & 7) === a.mods) delete eu.atalhos[x];
+      eu.atalhos[k] = a; salvarEmBreve();
+    }
+    aplicarAtalhosGlobais(); renderAtalhos();
+  };
+  const tecla = (e) => {
+    e.preventDefault(); e.stopPropagation();
+    if (e.key === 'Escape') return fim(null);
+    if (/^(Control|Alt|Shift|Meta)/.test(e.code)) return; // espera a tecla junto com eles
+    const vk = vkDe(e), mods = (e.ctrlKey ? 1 : 0) | (e.altKey ? 2 : 0) | (e.shiftKey ? 4 : 0);
+    if (!vk) return;
+    if (!mods && !teclaSozinhaOk(vk)) { t.textContent = 'Use Ctrl, Alt ou Shift junto'; return; }
+    fim({ vk, mods, nome: [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', nomeTecla(e)].filter(Boolean).join(' + ') });
+  };
+  const mouse = (e) => {
+    const m = BOTOES_MOUSE[e.button];
+    if (!m) return;
+    e.preventDefault(); e.stopPropagation();
+    const mods = (e.ctrlKey ? 1 : 0) | (e.altKey ? 2 : 0) | (e.shiftKey ? 4 : 0);
+    fim({ vk: m[0], mods, nome: [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', m[1]].filter(Boolean).join(' + ') });
+  };
+  setTimeout(() => { addEventListener('keydown', tecla, true); addEventListener('mousedown', mouse, true); }, 0);
+}
+/** O atalho global da ação já cobre o Ctrl+Shift+M/D de dentro do app? (Se cobrir, o de dentro não age: seria duas vezes.) */
+function atalhoGlobalDe(k) { return atalhoGlobalValido(eu.atalhos?.[k]); }
+
 function ligarFala() {
+  listen('atalho', (e) => {
+    const acao = ATALHOS_GLOBAIS[Number(e.payload)];
+    if (!acao || !st.sala) return; // fora da chamada não faz nada (não liga o microfone sozinho)
+    acao[2]();
+  });
+  aplicarAtalhosGlobais();
+  renderAtalhos();
   $('btn-alternar').onclick = gravarAtalhoAlternar;
   $('btn-alternar-limpar').onclick = () => { eu.atalhoFala = null; salvarEmBreve(); aplicarAtalhoAlternar(); };
   listen('ptt-alternar', () => {

@@ -19,6 +19,34 @@ function enviarChaveGif(p) {
   enviarDireto(p.ip, p.porta, { tipo: 'chave-gif', chave: chaveGiphy() });
   aviso(`Chave do GIF enviada para ${p.nome}.`, 'ok');
 }
+/** Chave mandada no chat (conversa.js): o texto leva a chave, a mensagem vira um cartão com "Usar". */
+const CHAVE_GIF_MSG = /^Chave do GIF: ([A-Za-z0-9]{16,64})$/;
+function enviarChaveGifNoChat(conversa) {
+  const c = chaveGiphy();
+  if (!c || !conversa) return;
+  enviarMsg(conversa, 'Chave do GIF: ' + c, null, { gk: true });
+}
+function salvarChaveGif(c, de) {
+  if (!chaveGiphyValida(c)) { aviso('Chave inválida.', true); return false; }
+  eu.giphy = c; salvarEmBreve();
+  aviso(de ? `Chave do GIF de ${de} em uso.` : 'Chave do GIPHY salva.', 'ok');
+  if ($('inp-giphy')) $('inp-giphy').value = c;
+  return true;
+}
+function desenharChaveGif(m, minha) {
+  const c = CHAVE_GIF_MSG.exec(m.txt)?.[1] || '';
+  const box = el('div', 'chave-gif-msg');
+  const ic = el('span', 'cg-ic'); ic.append(icone('figurinha'));
+  const txt = el('div', 'txt'); txt.append(el('b', '', 'Chave do GIPHY'), el('small', '', c.slice(0, 4) + '•••••' + c.slice(-3)));
+  box.append(ic, txt);
+  if (!minha) {
+    const usando = chaveGiphy() === c;
+    const b = el('button', 'btn pequeno', usando ? 'Em uso' : 'Usar'); b.type = 'button'; b.disabled = usando;
+    b.onclick = (e) => { e.stopPropagation(); if (salvarChaveGif(c, m.nome)) { b.textContent = 'Em uso'; b.disabled = true; } };
+    box.append(b);
+  }
+  return box;
+}
 const MAX_FIGURINHAS = 80;
 
 let painelExtra = null;
@@ -132,7 +160,24 @@ function abrirGifs(botao, conversa) {
     const grade = el('div', 'grade-gif');
     const rodape = el('div', 'extra-rodape', 'Powered by GIPHY');
     p.append(busca, grade, rodape);
-    if (!chaveGiphy()) { grade.append(el('div', 'extra-vazio', 'Sem chave do GIPHY.')); return; }
+    if (!chaveGiphy()) {
+      // sem chave: cola aqui mesmo (ou alguém do grupo manda no chat ou pelo menu da pessoa)
+      busca.disabled = true;
+      const sem = el('div', 'extra-vazio gif-sem-chave');
+      const inp = el('input', 'campo-chave mono'); inp.placeholder = 'Chave do GIPHY'; inp.setAttribute('aria-label', 'Chave do GIPHY'); inp.spellcheck = false; inp.autocomplete = 'off';
+      const ok = el('button', 'btn pequeno', 'Salvar'); ok.type = 'button';
+      const salvar = () => { if (salvarChaveGif(inp.value.trim())) { fecharPainelExtra(); abrirGifs(botao, conversa); } };
+      ok.onclick = salvar; inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); salvar(); } };
+      const linha = el('div', 'gif-chave-linha'); linha.append(inp, ok);
+      sem.append(el('span', '', 'Sem chave do GIPHY.'), linha);
+      grade.append(sem);
+      setTimeout(() => inp.focus(), 50);
+      return;
+    }
+    // com chave: dá para mandar para quem está na conversa
+    const env = el('button', 'link-gif', 'Enviar chave no chat'); env.type = 'button';
+    env.onclick = () => { fecharPainelExtra(); enviarChaveGifNoChat(conversa()); };
+    rodape.prepend(env);
     let vez = 0, t = null;
     const mostrar = async () => {
       const minha = ++vez;
@@ -158,7 +203,9 @@ function abrirGifs(botao, conversa) {
 async function enviarGif(conversa, g) {
   try {
     const bytes = await invoke('baixar_gif', { url: g.url });
-    const f = new File([new Uint8Array(bytes)], 'gif.gif', { type: 'image/gif' });
+    // o título do GIPHY vira o nome (sem título: "GIF" e a data, em mandarArquivo)
+    const nome = nomeDeArquivo(String(g.desc || '').replace(/\s+GIF\b.*$/i, '')) || 'gif';
+    const f = new File([new Uint8Array(bytes)], nome + '.gif', { type: 'image/gif' });
     await mandarArquivo(conversa, f, 'image/gif', { gif: true });
   } catch (e) { aviso('Não foi possível enviar o GIF.', true); registrar('erro', 'gif: ' + e); }
 }

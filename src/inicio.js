@@ -167,7 +167,16 @@ function botoesServidores(cls, marcar, clsMais) {
     });
     const soltar = () => { clearTimeout(tSegurar); if (arrastando) { b.classList.remove('arrastando-srv'); b.style.translate = ''; segurou = true; setTimeout(() => { segurou = false; }, 0); } };
     for (const ev of ['pointerup', 'pointercancel']) b.addEventListener(ev, soltar);
-    b.onclick = (e) => { if (segurou) { e.preventDefault(); return; } if (id === st.srv && st.modoMsgs) sairMensagens(); else if (id === st.srv && !noInicio) return; else if (id === st.srv) entrarNoServidor(); else trocarServidor(id); };
+    b.onclick = (e) => {
+      if (segurou) { e.preventDefault(); return; }
+      // na chamada privada: o servidor aparece com as colunas, e a chamada segue no meio
+      const privada = st.sala && st.privada && !st.privadaServidor;
+      if (st.sala && st.privada) st.privadaServidor = true;
+      if (id === st.srv && st.modoMsgs) sairMensagens();
+      else if (id === st.srv && !noInicio) { if (privada) { render(); renderDocaServidor(); } }
+      else if (id === st.srv) { entrarNoServidor(); render(); }
+      else trocarServidor(id);
+    };
     b.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); menuServidor({ x: e.clientX, y: e.clientY }, id); });
     bts.push(b);
   }
@@ -272,7 +281,7 @@ function conteudoIni(id, d) {
       const b = el('button', 'ini-pessoa'); b.type = 'button'; b.dataset.id = p.id;
       // quem acabou de ficar online entra com um pulinho (na primeira vez, todos em sequência)
       if (!iniOnlineVistos.has(p.id)) { b.classList.add('chegou'); b.style.animationDelay = primeira ? i * 70 + 'ms' : '0ms'; }
-      const av = el('span', 'ini-av'); av.append(avatar(p, 'g'), pontoStatus(p.status)); b.append(av, el('small', '', p.nome)); b.dataset.dica = STATUS[p.status] || ''; b.onclick = () => abrirCartaoPerfil(p, b);
+      const av = el('span', 'ini-av'); av.append(avatar(p, 'g'), pontoStatus(p.status)); b.append(av, el('small', '', p.nome)); b.dataset.dica = STATUS[p.status] || ''; b.onclick = (e) => { e.stopPropagation(); abrirCartaoPerfil(p, b); };
       box.append(b);
     });
     iniOnlineVistos = new Set(d.pessoas.map((p) => p.id));

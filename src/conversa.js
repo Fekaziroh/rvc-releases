@@ -97,6 +97,7 @@ function gravarConv(c) {
 function resumoMsg(m) {
   if (m.enq) return 'Enquete: ' + m.enq.perg;
   if (m.ev) return 'Evento: ' + m.ev.titulo;
+  if (m.gk) return 'Chave do GIF';
   if (m.txt) return m.txt;
   const a = m.anexo;
   if (!a) return '';
@@ -157,7 +158,7 @@ function reacoesValidas(r) {
   return Object.keys(o).length ? o : null;
 }
 /** O que vai pela rede de cada mensagem (sem os recibos, que são de cada PC). */
-const campos = ({ id, de, nome, cor, ts, txt, anexo, ed, apagada, reac, rts, resp, enc, fix, fts, enq, ev, sig, gal }) => ({ id, de, nome, cor, ts, txt, anexo, ed, apagada, reac, rts, resp, enc, fix, fts, enq, ev, sig, gal });
+const campos = ({ id, de, nome, cor, ts, txt, anexo, ed, apagada, reac, rts, resp, enc, fix, fts, enq, ev, sig, gal, gk }) => ({ id, de, nome, cor, ts, txt, anexo, ed, apagada, reac, rts, resp, enc, fix, fts, enq, ev, sig, gal, gk });
 
 function msgValida(m) {
   if (!m || typeof m !== 'object' || typeof m.id !== 'string' || m.id.length > 40 || typeof m.de !== 'string' || m.de.length > 64) return null;
@@ -188,6 +189,8 @@ function msgValida(m) {
     if (typeof e.sala === 'string' && e.sala.length <= 64) v.ev.sala = e.sala;
   }
   if (typeof m.sig === 'string' && m.sig.length <= 200) v.sig = m.sig;
+  // chave do GIPHY mandada no chat: a chave vai no texto (assinado; versão antiga mostra o texto), gk só muda o desenho
+  if (m.gk === true && CHAVE_GIF_MSG.test(v.txt)) v.gk = true;
   const ed = Number(m.ed);
   if (Number.isFinite(ed) && ed > 0) v.ed = ed;
   if (m.apagada) { v.apagada = true; v.txt = ''; delete v.anexo; }
@@ -270,6 +273,7 @@ async function enviarMsg(id, txt, anexo, extra = {}) {
   if (extra.enq) m.enq = extra.enq;
   if (extra.ev) m.ev = extra.ev;
   if (extra.gal) m.gal = extra.gal;
+  if (extra.gk) m.gk = true;
   if (typeof assinarMsg === 'function') await assinarMsg(m);
   juntar(c, [m]);
   gravarConv(c);
@@ -1582,7 +1586,8 @@ function desenharMsg(m, cont, id, proxima, fim = true) {
   }
   if (m.enc && !m.apagada) corpo.append(el('span', 'encaminhada', 'Encaminhada'));
   if (m.apagada) corpo.append(el('p', 'apagada', 'Mensagem apagada'));
-  if (m.txt && !m.enq && !m.ev) { // enquete e evento: o texto é só a reserva para versão antiga
+  if (m.gk && !m.apagada) corpo.append(desenharChaveGif(m, minha));
+  if (m.txt && !m.enq && !m.ev && !m.gk) { // enquete, evento e chave do GIF: o texto é só a reserva para versão antiga
     const p = textoComLinks(m.txt);
     if (p._mencionouVoce && !minha) d.classList.add('menciona-voce');
     if (m.ed) { const e = el('span', 'editada', '(editada)'); e.title = dataCompleta(m.ed); p.append(e); }
@@ -1687,11 +1692,13 @@ function dadosRecibo(m, id) {
     else if (entr.includes(alvo)) { nome = 'checks'; cls = ''; dica = 'Entregue'; }
     else {
       const p = st.presenca.get(alvo);
+      const quem = eu.conhecidos[alvo]?.nome || p?.nome || 'A pessoa';
       if (p && podeConversar(p) && tentouHa(m) < ESPERA_ENVIO) { nome = 'relogio'; cls = 'pend'; dica = 'Enviando…'; }
+      // offline: fica no relógio, como no WhatsApp, e vai sozinha quando a pessoa entrar
+      else if (!p) { nome = 'relogio'; cls = 'pend espera'; dica = `Vai quando ${quem} entrar`; }
       else {
         nome = 'naoEnviada'; cls = 'falhou';
-        const quem = eu.conhecidos[alvo]?.nome || p?.nome || 'A pessoa';
-        dica = !p ? `${quem} está offline` : !podeConversar(p) ? `${quem} está numa versão antiga` : 'Não chegou';
+        dica = !podeConversar(p) ? `${quem} está numa versão antiga` : 'Não chegou';
       }
     }
   } else {
@@ -1702,13 +1709,14 @@ function dadosRecibo(m, id) {
     else if (para.every((x) => entr.includes(x))) { nome = 'checks'; cls = ''; }
     else if (entr.length) { nome = 'checks'; cls = 'parcial'; }
     else if (tentouHa(m) < ESPERA_ENVIO && para.some((x) => st.presenca.get(x)?.porta)) { nome = 'relogio'; cls = 'pend'; }
+    else if (!para.some((x) => st.presenca.has(x))) { nome = 'relogio'; cls = 'pend espera'; } // todos offline: vai quando alguém entrar
     else { nome = 'naoEnviada'; cls = 'falhou'; }
     const linhas = [];
     const v = para.filter((x) => vist.includes(x)), e = para.filter((x) => entr.includes(x) && !vist.includes(x)), n = para.filter((x) => !entr.includes(x));
     if (v.length) linhas.push('Visto: ' + v.map(nomeDe).join(', '));
     if (e.length) linhas.push('Entregue: ' + e.map(nomeDe).join(', '));
     const antigo = (x) => { const p = st.presenca.get(x); return p && !podeConversar(p) ? ' (versão antiga)' : ''; };
-    if (n.length) linhas.push('Não recebeu: ' + n.map((x) => nomeDe(x) + antigo(x)).join(', '));
+    if (n.length) linhas.push((cls === 'pend espera' ? 'Vai quando entrarem: ' : 'Não recebeu: ') + n.map((x) => nomeDe(x) + antigo(x)).join(', '));
     dica = linhas.join('\n');
   }
   return [nome, cls, dica];
@@ -2124,13 +2132,27 @@ async function paraWebp(f) {
   } catch { return null; }
 }
 
+/** Nome de quem não tem nome (imagem colada, GIF sem título): "Imagem 2026-12-16 14.29.05.webp", como as capturas do Windows. */
+const NOME_GENERICO = /^(image|imagem|img|blob|clipboard|gif|arquivo)?$/i;
+function nomeComData(prefixo, ext) {
+  const d = new Date(), z = (n) => String(n).padStart(2, '0');
+  return `${prefixo} ${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}.${z(d.getMinutes())}.${z(d.getSeconds())}.${ext}`;
+}
+/** Texto que vira nome de arquivo do Windows (sem < > : " / \ | ? *), curto. */
+const nomeDeArquivo = (t) => String(t || '').replace(/[<>:"/\\|?*\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60).replace(/[. ]+$/, '');
 async function mandarArquivo(id, f, mime, op = {}) {
   if (!f) return;
   if (!op.doc && !mime) { const w = await paraWebp(f); if (w) f = w; }
+  // colada da área de transferência vem como "image.png": ganha a data no nome
+  const base = (f.name || '').replace(/\.[a-z0-9]{1,8}$/i, '').trim();
+  if (NOME_GENERICO.test(base)) {
+    const ext = ((f.name || '').match(/\.([a-z0-9]{1,8})$/i)?.[1] || (mime || f.type).split('/')[1]?.split(';')[0] || 'bin').toLowerCase();
+    f = new File([f], nomeComData(f.type === 'image/gif' ? 'GIF' : /^image\//.test(f.type) ? 'Imagem' : 'Arquivo', ext), { type: f.type });
+  }
   if (f.size > MAX_ARQUIVO) { aviso('Arquivo grande demais (máximo 200 MB).', true); return; }
   try {
     const bytes = new Uint8Array(await f.arrayBuffer());
-    const ext = (f.name.match(/\.([a-z0-9]{1,8})$/i)?.[1] || (mime || f.type).split('/')[1]?.split(';')[0] || '').toLowerCase();
+    const ext = ((f.name || '').match(/\.([a-z0-9]{1,8})$/i)?.[1] || (mime || f.type).split('/')[1]?.split(';')[0] || '').toLowerCase();
     const nome = await invoke('anexo_gravar', bytes, { headers: { 'x-ext': ext } });
     temAnexo.set(nome, f.size);
     await enviarMsg(id, op.txt || '', { nome, original: f.name || 'arquivo', tam: f.size, mime: mime || f.type || 'application/octet-stream', ...(op.doc ? { doc: true } : {}), ...(op.gif ? { gif: true } : {}) }, { ...(op.resp ? { resp: op.resp } : {}), ...(op.gal ? { gal: op.gal } : {}) });

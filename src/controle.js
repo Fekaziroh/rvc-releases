@@ -81,7 +81,14 @@ function receberEntrada(par, dado) {
   const s = slotPad(par.id);
   if (gp && j.pad && s >= 0 && s < (st.padsLigados || 0) && gpValido(gp)) invoke('controle_pad', { i: s, g: gp }).catch(() => {});
   const tm = j.tm ? evs.filter((e) => e && e.t !== 'gp') : [];
-  if (tm.length) invoke('injetar_controle', { fonte: st.fonteSel.id, evs: tm }).catch(() => {});
+  if (tm.length) invoke('injetar_controle', { fonte: st.fonteSel.id, evs: tm }).then((ok) => { if (ok === false && tm.some((e) => e.t !== 'ku' && e.t !== 'bu')) avisarControleFora(); }).catch(() => {});
+}
+/** Teclado e mouse só caem no que está sendo transmitido, com ele na frente. Avisa quem transmite (no máximo a cada 20 s). */
+let controleForaEm = 0;
+function avisarControleFora() {
+  if (Date.now() - controleForaEm < 20000) return;
+  controleForaEm = Date.now();
+  aviso('Deixe o que está transmitindo na frente para o controle funcionar.');
 }
 /** Chamado no render: a live acabou ou alguém saiu -> sai da lista. E a barra de aviso. */
 function renderControle() {

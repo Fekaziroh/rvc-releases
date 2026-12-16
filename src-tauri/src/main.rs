@@ -459,8 +459,8 @@ async fn abrir_ip_publico(app: AppHandle, estado: State<'_, Estado>) -> Result<V
 /// Passar o controle: entrada de quem está no controle, aplicada só no que está sendo transmitido.
 #[cfg(windows)]
 #[tauri::command]
-fn injetar_controle(fonte: String, evs: Vec<controle::Ev>) {
-    if evs.len() <= 64 { controle::injetar(&fonte, &evs); }
+fn injetar_controle(fonte: String, evs: Vec<controle::Ev>) -> bool {
+    evs.len() > 64 || controle::injetar(&fonte, &evs)
 }
 #[cfg(windows)]
 #[tauri::command]
@@ -1414,6 +1414,22 @@ static TECLA_PTT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::n
 /// Atalho de ligar/desligar o apertar para falar: tecla (8 bits) + Ctrl (bit 8), Alt (bit 9), Shift (bit 10). 0 = nenhum.
 static ATALHO_ALTERNAR: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 static PTT_LIGADO: OnceLock<()> = OnceLock::new();
+/// Atalhos globais (mutar, ensurdecer...): tecla (8 bits) + Ctrl/Alt/Shift (bits 8 a 10), na ordem que a interface
+/// manda. Funcionam com o jogo em foco, como o apertar para falar (só observam a tecla, não a tiram do jogo).
+static ATALHOS: [std::sync::atomic::AtomicU32; 6] = [
+    std::sync::atomic::AtomicU32::new(0), std::sync::atomic::AtomicU32::new(0), std::sync::atomic::AtomicU32::new(0),
+    std::sync::atomic::AtomicU32::new(0), std::sync::atomic::AtomicU32::new(0), std::sync::atomic::AtomicU32::new(0),
+];
+
+#[tauri::command]
+fn definir_atalhos(app: AppHandle, lista: Vec<u32>) {
+    for (i, a) in ATALHOS.iter().enumerate() {
+        let v = lista.get(i).copied().unwrap_or(0);
+        let vk = v & 0xFF;
+        a.store(if vk > 0 && vk < 0xFF { v & 0x7FF } else { 0 }, Ordering::Relaxed);
+    }
+    vigiar_teclas(app);
+}
 
 #[tauri::command]
 fn definir_ptt(app: AppHandle, vk: u32) {
@@ -1435,7 +1451,16 @@ fn vigiar_teclas(app: AppHandle) {
         thread::spawn(move || {
             use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
             let tecla = |vk: i32| unsafe { GetAsyncKeyState(vk) } as u16 & 0x8000 != 0;
+            // com Ctrl/Alt/Shift: só a combinação exata (Ctrl+M não dispara com Ctrl+Shift+M);
+            // sem eles (botão do mouse, F13...): vale mesmo segurando Shift para correr no jogo
+            let combo = |at: u32| {
+                let m = (at >> 8) & 7;
+                let k = tecla((at & 0xFF) as i32);
+                if m == 0 { return k; }
+                k && tecla(0x11) == (m & 1 != 0) && tecla(0x12) == (m & 2 != 0) && tecla(0x10) == (m & 4 != 0)
+            };
             let (mut apertado, mut atalho_antes) = (false, false);
+            let mut antes = [false; 6];
             loop {
                 let vk = TECLA_PTT.load(Ordering::Relaxed);
                 let at = ATALHO_ALTERNAR.load(Ordering::Relaxed);
@@ -1450,7 +1475,16 @@ fn vigiar_teclas(app: AppHandle) {
                     if agora && !atalho_antes { let _ = app.emit("ptt-alternar", ()); }
                     atalho_antes = agora;
                 }
-                thread::sleep(Duration::from_millis(if vk == 0 && at == 0 { 200 } else { 10 }));
+                let mut algum = false;
+                for (i, a) in ATALHOS.iter().enumerate() {
+                    let at = a.load(Ordering::Relaxed);
+                    if at == 0 { antes[i] = false; continue; }
+                    algum = true;
+                    let agora = combo(at);
+                    if agora && !antes[i] { let _ = app.emit("atalho", i as u32); }
+                    antes[i] = agora;
+                }
+                thread::sleep(Duration::from_millis(if vk == 0 && at == 0 && !algum { 200 } else { 10 }));
             }
         });
     });
@@ -1928,7 +1962,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             atividade,
             definir_rede_virtual, tailscale_estado, abrir_ip_publico, fechar_ip_publico, injetar_controle, soltar_controle, controle_vigem, controle_pads, controle_pad,
-            definir_ptt, definir_alternar,
+            definir_ptt, definir_alternar, definir_atalhos,
             avisos_mensagens,
             mostrar_aviso,
             aviso_dados,

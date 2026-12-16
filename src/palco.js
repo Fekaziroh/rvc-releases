@@ -144,7 +144,10 @@ function enfeitarTela(box, k) {
   ctrl.querySelector('.icone')?.remove();
   const nativo = !!box._visor;
   const remoto = !!box._par;
-  ctrl.append(botaoTela(st.foco === base ? 'desfocar' : 'foco', st.foco === base ? 'Voltar ao normal' : 'Destacar aqui', () => focar(base)));
+  // foco: só com duas telas ou mais (aplicarFoco esconde); classe própria, para não trocar o ícone do Prender o mouse
+  const bf = botaoTela(st.foco === base ? 'desfocar' : 'foco', st.foco === base ? 'Voltar ao normal' : 'Destacar aqui', () => focar(base));
+  bf.classList.add('btn-foco');
+  ctrl.append(bf);
   if (nativo) {
     ctrl.append(botaoTela('flutuante', 'Janela flutuante', () => destacar(box, true)));
     ctrl.append(botaoTela('destacar', 'Abrir em outra janela', () => destacar(box, false)));
@@ -191,7 +194,7 @@ function focar(base) {
   // recria os botões de foco com o ícone certo
   for (const box of st.midia.values()) {
     if (!box._chave) continue;
-    const b = box.querySelector('.tela-ctrl .icone-b');
+    const b = box.querySelector('.btn-foco');
     if (b) { const f = baseTela(box._chave) === st.foco; b.replaceChildren(icone(f ? 'desfocar' : 'foco')); b.title = f ? 'Voltar ao normal' : 'Destacar aqui'; }
   }
   aplicarFoco();
@@ -211,6 +214,7 @@ function aplicarFoco() {
   }
   if (st.foco && !achou) st.foco = null;
   const varias = telas.children.length > 1;
+  for (const b of telas.querySelectorAll('.btn-foco')) b.classList.toggle('oculto', !varias);
   telas.classList.toggle('modo-foco', !!st.foco && varias);
   telas.classList.toggle('modo-lado', !st.foco && varias && eu.layoutSala.modo === 'lado');
   renderModoPalco(varias);
@@ -239,7 +243,7 @@ function escolherModoPalco(m) {
   if (m !== 'destaque') st.foco = null;
   salvarEmBreve();
   for (const box of st.midia.values()) {
-    const b = box._chave && box.querySelector('.tela-ctrl .icone-b');
+    const b = box._chave && box.querySelector('.btn-foco');
     if (b) { const f = baseTela(box._chave) === st.foco; b.replaceChildren(icone(f ? 'desfocar' : 'foco')); b.title = f ? 'Voltar ao normal' : 'Destacar aqui'; }
   }
   aplicarFoco();

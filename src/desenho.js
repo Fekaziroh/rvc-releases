@@ -48,6 +48,7 @@ function telaRisco(box) {
 function ponto(e) {
   const p = pontoNaImagem(desenho.box, e);
   const r = riscos.get(eu.id + ':' + desenho.atual.id);
+  if (p) { p.x = Math.max(0, Math.min(1, p.x)); p.y = Math.max(0, Math.min(1, p.y)); }
   if (!p || !r || r.pts.length >= RISCO_PONTOS * 2) return;
   const x = Math.round(p.x * 1e4) / 1e4, y = Math.round(p.y * 1e4) / 1e4;
   r.pts.push(x, y); desenho.novos.push(x, y);
@@ -111,6 +112,8 @@ function pintarRiscos() {
     const kk = Math.min(mr.width / iw, mr.height / ih);
     const x0 = (mr.left - br.left + (mr.width - iw * kk) / 2) * dpr, y0 = (mr.top - br.top + (mr.height - ih * kk) / 2) * dpr;
     const sx = iw * kk * dpr, sy = ih * kk * dpr;
+    g.save();
+    g.beginPath(); g.rect(x0, y0, sx, sy); g.clip(); // só dentro da imagem (nada por cima das faixas e dos controles)
     g.lineCap = g.lineJoin = 'round';
     g.lineWidth = 4 * dpr;
     g.shadowColor = 'rgba(0,0,0,.4)'; g.shadowBlur = 3 * dpr;
@@ -122,6 +125,7 @@ function pintarRiscos() {
       if (r.pts.length === 2) g.lineTo(x0 + r.pts[0] * sx + 0.1, y0 + r.pts[1] * sy);
       g.stroke();
     }
+    g.restore();
   }
   if (riscos.size) animarRiscos();
 }

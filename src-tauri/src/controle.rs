@@ -116,8 +116,9 @@ unsafe fn area(fonte: &str) -> Option<(RECT, bool)> {
     Some((RECT { left: p.x, top: p.y, right: p.x + r.right, bottom: p.y + r.bottom }, frente == h))
 }
 
-pub fn injetar(fonte: &str, evs: &[Ev]) {
-    let Some((r, na_frente)) = (unsafe { area(fonte) }) else { return };
+/// Devolve se o que é transmitido está na frente (sem isso, teclado e mouse não passam: a interface avisa quem transmite).
+pub fn injetar(fonte: &str, evs: &[Ev]) -> bool {
+    let Some((r, na_frente)) = (unsafe { area(fonte) }) else { return false };
     let mut cur = POINT::default();
     let _ = unsafe { GetCursorPos(&mut cur) };
     // clique e roda só caem dentro da área e numa janela permitida (na tela inteira, a barra de tarefas fica de fora)
@@ -155,6 +156,7 @@ pub fn injetar(fonte: &str, evs: &[Ev]) {
         }
     }
     if !lista.is_empty() { unsafe { SendInput(&lista, std::mem::size_of::<INPUT>() as i32) }; }
+    na_frente
 }
 
 /// Tirou o controle (ou a live acabou): solta tudo o que ficou apertado.

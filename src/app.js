@@ -268,9 +268,11 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('keydown', (e) => {
   if (!(e.ctrlKey || e.metaKey) || e.altKey || e.repeat) return;
   const k = e.key.toLowerCase();
+  // com um atalho global igual, quem age é o global (senão mutava e desmutava no mesmo toque)
+  const global = (x) => { const a = atalhoGlobalDe(x); return a && a.vk === vkDe(e) && a.mods === ((e.ctrlKey ? 1 : 0) | (e.altKey ? 2 : 0) | (e.shiftKey ? 4 : 0)); };
   if (k === 'k' && !e.shiftKey) { e.preventDefault(); abrirBuscaRapida(); }
-  else if (k === 'm' && e.shiftKey) { e.preventDefault(); $('btn-mic').click(); }
-  else if (k === 'd' && e.shiftKey) { e.preventDefault(); $('btn-fone').click(); }
+  else if (k === 'm' && e.shiftKey) { e.preventDefault(); if (!(st.sala && global('mic'))) $('btn-mic').click(); }
+  else if (k === 'd' && e.shiftKey) { e.preventDefault(); if (!(st.sala && global('fone'))) $('btn-fone').click(); }
 });
 
 /** Ctrl+K: acha sala, pessoa, @tag ou conversa e vai direto. */

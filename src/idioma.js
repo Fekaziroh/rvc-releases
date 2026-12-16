@@ -183,6 +183,10 @@ const EN = {
   'O RVC! fechou sozinho': 'RVC! closed unexpectedly', 'Envie o relatório para correção.': 'Send the report so it can be fixed.', 'Copiar relatório': 'Copy report', 'Relatar': 'Report',
   'Erro ao iniciar o RVC!. Feche e abra de novo.': 'Error starting RVC!. Close and open it again.', 'O RVC! foi minimizado': 'RVC! was minimized',
   'Minimizado na bandeja. Para fechar, use o botão direito no ícone.': 'Minimized to the tray. To close it, right-click the icon.',
+  // 1.3.1
+  'Em uso': 'In use', 'Enviar chave no chat': 'Send key in chat', 'Chave do GIF': 'GIF key', 'Atalhos': 'Shortcuts', 'Ensurdecer': 'Deafen',
+  'Mutar e desmutar': 'Mute and unmute', 'Mostrar': 'Show', 'Mostrar código': 'Show code', 'Esconder código': 'Hide code', 'Ir para a chamada': 'Go to call',
+  'Funcionam com o jogo em foco': 'Work while a game has focus', 'Deixe o que está transmitindo na frente para o controle funcionar.': 'Keep what you are streaming in front for control to work.',
 };
 // textos com partes que mudam (nome, número, hora...): a parte do meio é traduzida também, se der
 const EN_PADROES = [

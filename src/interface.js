@@ -16,7 +16,9 @@ function render() {
 
   document.documentElement.classList.toggle('modo-msgs', !!st.modoMsgs);
   // chamada privada acontece fora do servidor: a tela é só dela, sem as colunas do grupo
-  document.documentElement.classList.toggle('em-privada', !!(st.sala && st.privada && !st.modoMsgs && !st.dm && !st.verSala));
+  if (!st.sala || !st.privada) st.privadaServidor = false;
+  // ...a não ser que você clique no servidor: as colunas voltam e a chamada continua no meio (o nome da chamada embaixo volta para ela)
+  document.documentElement.classList.toggle('em-privada', !!(st.sala && st.privada && !st.privadaServidor && !st.modoMsgs && !st.dm && !st.verSala));
   const vista = st.dm || st.verSala ? 'dm' : st.modoMsgs ? 'msgs' : st.sala ? 'sala' : 'inicio';
   $('msgs-vazio').classList.toggle('oculto', vista !== 'msgs');
   $('inicio').classList.toggle('oculto', vista !== 'inicio');
@@ -233,7 +235,7 @@ function renderAgora() {
     return item(data, m.ev.titulo, d.toLocaleTimeString(local(), { hour: '2-digit', minute: '2-digit' }) + (vao ? ` · ${vao} ${vao === 1 ? 'vai' : 'vão'}` : ''), null,
       () => (cid.startsWith('p:') ? abrirDm(cid.slice(2)) : abrirChatSala({ id: cid.slice(2), nome: nomeSala(cid.slice(2)) })));
   })));
-  if (chegaram.length) partes.push(bloco('Chegaram', chegaram.map((p) => item(avatar(p, 'p'), p.nome, quando(p.chegou), null, (e) => abrirCartaoPerfil(p, e.currentTarget)))));
+  if (chegaram.length) partes.push(bloco('Chegaram', chegaram.map((p) => item(avatar(p, 'p'), p.nome, quando(p.chegou), null, (e) => { e.stopPropagation(); abrirCartaoPerfil(p, e.currentTarget); }))));
   box.replaceChildren(...partes);
 }
 
@@ -913,4 +915,14 @@ function mostrarChamada(sim) {
     itens.forEach((k) => k.getAnimations().forEach((a) => a.cancel()));
     encolher(w0);
   });
+}
+
+/** Clique no nome da chamada (pílula embaixo): volta para ela, de onde estiver (início, mensagens, outra conversa, servidor). */
+function irParaChamada() {
+  if (!st.sala) return;
+  st.privadaServidor = false;
+  if (st.modoMsgs) st.modoMsgs = false;
+  st.dm = null; st.verSala = null;
+  if (noInicio) entrarNoServidor();
+  render(); renderDocaServidor();
 }

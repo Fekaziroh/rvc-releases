@@ -97,6 +97,14 @@ async function iniciar() {
   if (!eu.iconeEscolhido || !ICONES_APP.some(([k]) => k === eu.icone)) eu.icone = 'auto';
   if (!fotoValida(eu.foto)) { eu.foto = null; eu.fotoId = null; }
   if (!chaveGiphyValida(eu.giphy)) eu.giphy = null;
+  if (!['auto', 'radmin', 'ipv6', 'meuip'].includes(eu.conexao)) eu.conexao = 'auto';
+  eu.codigos = Array.isArray(eu.codigos) ? [...new Set(eu.codigos.filter((x) => typeof x === 'string' && lerCodigo(x)))].slice(0, 32) : [];
+  eu.vistos6 = eu.vistos6 && typeof eu.vistos6 === 'object' && !Array.isArray(eu.vistos6)
+    ? Object.fromEntries(Object.entries(eu.vistos6).filter(([k, v]) => k.length <= 64 && typeof v === 'string' && v.length <= 60).slice(-32)) : {};
+  if (eu.sobrepor && typeof eu.sobrepor !== 'object') eu.sobrepor = null;
+  eu.tocVol = Math.max(0, Math.min(100, Number(eu.tocVol) || 0));
+  if (!eu.atalhos || typeof eu.atalhos !== 'object' || Array.isArray(eu.atalhos)) eu.atalhos = {}; // conferido de novo em fala.js
+  for (const k of ['fundoCor', 'temaCor', 'molduraCor']) if (eu[k] != null && !/^#[0-9a-f]{6}$/i.test(eu[k])) eu[k] = null;
   // 1.2.6: Caixas vira o padrão das mensagens; quem estava em Linhas passa uma vez (depois escolhe o que quiser)
   // "mexendo" separado por fundo: quem tinha parado, parou as bolhas (era o nome da chave)
   if (!eu.paradosPadrao) { eu.parados = eu.fundo === 'parado' ? ['bolhas'] : []; eu.paradosPadrao = true; }

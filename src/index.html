@@ -397,6 +397,8 @@
           <label class="check"><input type="checkbox" id="chk-ruido"> Redução de ruído</label>
           <label class="check"><input type="checkbox" id="chk-eco"> Cancelamento de eco</label>
           </div>
+          <span class="rotulo" data-dica="Funcionam com o jogo em foco">Atalhos</span>
+          <div class="cartao-cfg" id="lista-atalhos"></div>
         </section>
 
         <section class="config-sec oculto" data-sec="sons">
@@ -500,7 +502,7 @@
           <span class="rotulo">Conexão</span>
           <div class="cartao-cfg">
             <div class="opcao-linha"><span class="com-ajuda">Caminho <span class="ajuda" tabindex="0" data-dica="Só IPv6 / IP público|Conexão direta pela internet, sem VPN. Os dois trocam o código. IP público precisa de IP fixo ou público (com CGNAT não funciona).">?</span></span><select id="sel-conexao" class="sel-curto" aria-label="Caminho"><option value="auto">Automática</option><option value="radmin">Só VPN</option><option value="ipv6">Só IPv6</option><option value="meuip">IP público</option></select></div>
-            <div class="opcao-linha"><span class="com-ajuda">Seu código <span class="ajuda" tabindex="0" data-dica="Seu código|Envie para quem vai conectar sem VPN.">?</span></span><span class="codigo-ipv6"><b id="meu-codigo" class="mono"></b><button type="button" class="btn pequeno" id="btn-copiar-codigo">Copiar</button></span></div>
+            <div class="opcao-linha"><span class="com-ajuda">Seu código <span class="ajuda" tabindex="0" data-dica="Seu código|Envie para quem vai conectar sem VPN.">?</span></span><span class="codigo-ipv6"><b id="meu-codigo" class="mono"></b><button type="button" class="btn-icone btn-olho-codigo" id="btn-ver-codigo" aria-label="Mostrar código" data-dica="Mostrar"></button><button type="button" class="btn pequeno" id="btn-copiar-codigo">Copiar</button></span></div>
             <div class="campo"><label for="inp-codigos">Códigos dos amigos</label><textarea id="inp-codigos" rows="3" placeholder="RVC-..."></textarea></div>
           </div>
           <span class="rotulo com-ajuda">Código do grupo <span class="ajuda" tabindex="0" data-dica="Código do grupo|Só quem tem o mesmo código aparece e conecta. Todos do grupo precisam usar o mesmo.">?</span></span>

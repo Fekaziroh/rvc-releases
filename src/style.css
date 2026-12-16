@@ -1208,6 +1208,11 @@ body { padding-top: var(--barra); }
 .boas-vindas { top: var(--barra); }
 .dlg-config { padding-top: var(--barra); }
 .dlg-config > .barra-titulo { position: absolute; }
+/* o diálogo não rola: em janela baixa a lista de abas passava da altura, o diálogo rolava sozinho ao clicar numa aba
+   e o alto (título e seu cartão) ia para baixo da barra de título. Agora quem rola é a lista e o conteúdo, cada um no seu lugar. */
+.dlg-config { overflow: hidden; }
+.config { grid-template-rows: minmax(0, 1fr); min-height: 0; }
+.config-nav { overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
 
 /* ---------- 1.1.3: Gel em todos os botões (não só nos principais): brilho de gel em cima, luz por dentro embaixo ---------- */
 :root.botoes-gel .btn, :root.botoes-gel .segmento.sel { position: relative; border-radius: 999px; }
@@ -2365,7 +2370,6 @@ button:hover > .icone-svg[data-ic="figurinha"] { animation: ic-descola .45s var(
   box-shadow: 0 3px 10px rgba(0,40,80,.22), inset 0 1px 0 rgba(255,255,255,.9); transition: transform var(--rapido), opacity var(--rapido); }
 .ir-ao-fim:hover { transform: translateY(-1px); }
 .ir-ao-fim svg { width: 18px; height: 18px; }
-.ir-ao-fim.oculto { display: none; }
 :root[data-tema="escuro"] .ir-ao-fim { border-color: rgba(255,255,255,.12); background: linear-gradient(180deg, #2a2f45, #1f2335); box-shadow: 0 3px 10px rgba(0,0,0,.4); }
 
 /* servidor na doca: online discreto embaixo; aviso vermelho (bolinha ou @) em cima */
@@ -3327,7 +3331,8 @@ dialog:not([open])::backdrop { opacity: 0; }
 /* lápis na live (desenho.js): ao lado do controle, ou no lugar dele quando o controle não aparece */
 .tela > .btn-desenhar { left: 52px; }
 .tela:not(:has(> .btn-jogar:not(.oculto), > .jog-canto)) > .btn-desenhar { left: 10px; }
-.tela > canvas.risco { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; background: none; } /* o fundo preto de .tela canvas cobria a live inteira */
+.tela > canvas.risco { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; background: none; } /* o fundo preto de .tela canvas cobria a live inteira */
+.tela > .tela-rotulo, .tela > .tela-ctrl { z-index: 3; } /* o desenho fica embaixo dos controles da live */
 .tela.desenhando > canvas.risco { pointer-events: auto; cursor: crosshair; touch-action: none; }
 :root:not(.calmo) .tela > .btn-desenhar { animation: barra-pop .4s cubic-bezier(.3,1.4,.5,1) both; }
 
@@ -3405,9 +3410,12 @@ textarea, input[type="text"], input[type="search"] { transition: border-color .2
 .sala-voz:has(> .telas:empty) > .membros:not(.pilulas) > .membro .ponto-status { width: 18px; height: 18px; right: 2px; bottom: 2px; border-width: 3px; }
 /* seta para a mensagem mais recente: aparece com mola; com mensagens novas vira cápsula no destaque com a contagem */
 @keyframes seta-entra { from { opacity: 0; transform: translateY(8px) scale(.85); } }
-:root:not(.calmo) .ir-ao-fim { animation: seta-entra .3s var(--mola); }
+/* entra e sai animada: some com transição (antes sumia de uma vez com display: none) */
 .ir-ao-fim { width: auto; min-width: 36px; height: 36px; padding: 0 9px; border-radius: 999px; grid-auto-flow: column; gap: 6px;
-  transition: transform .2s var(--mola), background .2s, color .2s, box-shadow .2s; }
+  transition: transform .2s var(--mola), background .2s, color .2s, box-shadow .2s, opacity .2s, visibility 0s; }
+.ir-ao-fim.oculto { opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(8px) scale(.85);
+  transition: transform .2s ease-in, opacity .18s ease-in, visibility 0s .2s; }
+:root.calmo .ir-ao-fim, :root.calmo .ir-ao-fim.oculto { transition: opacity .15s, visibility 0s; }
 .ir-ao-fim:hover { transform: translateY(-2px); }
 .ir-ao-fim:active { transform: scale(.94); }
 .ir-ao-fim .novas { font-size: 12.5px; font-weight: 600; line-height: 1; white-space: nowrap; }
@@ -3844,3 +3852,24 @@ dialog.ver-imagem { background: rgba(6,10,18,.82) !important; border-radius: 0 !
 dialog.ver-imagem > .ver-barra { position: absolute !important; top: 12px; right: 14px; left: auto; bottom: auto; width: auto; }
 dialog.ver-imagem > .ver-nav { position: absolute !important; }
 dialog.ver-imagem::before, dialog.ver-imagem::after { display: none !important; }
+.cv-texto { cursor: pointer; }
+/* 1.3.1: chave do GIPHY no chat e no painel sem chave */
+.chave-gif-msg { display: flex; align-items: center; gap: 10px; margin-top: 4px; padding: 9px 12px; border-radius: 12px; background: var(--vidro-forte, rgba(255,255,255,.6)); border: 1px solid var(--borda-vidro); max-width: 320px; }
+.chave-gif-msg .cg-ic { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, var(--acento) 18%, transparent); color: var(--acento-texto, var(--acento)); flex: none; }
+.chave-gif-msg .cg-ic .icone-svg { width: 18px; height: 18px; }
+.chave-gif-msg .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.chave-gif-msg .txt b { font-size: 13px; }
+.chave-gif-msg .txt small { color: var(--texto2); font: 11.5px var(--f-mono, monospace); }
+.gif-sem-chave { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+.gif-chave-linha { display: flex; gap: 6px; }
+.gif-chave-linha input { flex: 1; min-width: 0; }
+.painel-gif .extra-rodape { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.painel-gif .extra-rodape .link-gif { border: 0; background: none; padding: 0; color: var(--acento-texto, var(--acento)); font: 600 11.5px var(--f-texto); cursor: pointer; letter-spacing: 0; }
+.painel-gif .extra-rodape .link-gif:hover { text-decoration: underline; }
+/* seu código: escondido até clicar no olho */
+.codigo-ipv6 b.escondido { user-select: none; letter-spacing: .04em; color: var(--texto2); }
+.btn-olho-codigo { width: 30px; height: 30px; flex: none; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1px solid transparent; background: none; color: var(--texto2); cursor: pointer;
+  transition: background var(--rapido), color var(--rapido), border-color var(--rapido); }
+.btn-olho-codigo:hover { color: var(--texto); background: var(--vidro-campo); border-color: var(--borda-vidro); }
+.btn-olho-codigo svg { width: 17px; height: 17px; }
+.btn-olho-codigo[hidden] { display: none; }

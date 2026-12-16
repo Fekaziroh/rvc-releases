@@ -304,7 +304,7 @@ let relogioMedidor = null;
 
 async function abrirConfig(secao = 'perfil') {
   fecharCartaoPerfil();
-  if (!$('dlg-config').open) som('abrir');
+  if (!$('dlg-config').open) { som('abrir'); codigoVisivel = false; }
   const d = $('dlg-config');
   mostrarSecao(secao);
   // perfil
@@ -323,7 +323,7 @@ async function abrirConfig(secao = 'perfil') {
   // rede e sobre
   $('inp-amigos').value = eu.amigos.join('\n');
   renderRedeVirtual();
-  $('meu-codigo').textContent = meuCodigo() || (eu.conexao === 'meuip' ? 'sem IP público' : 'sem IPv6');
+  mostrarMeuCodigo();
   $('btn-copiar-codigo').disabled = !meuCodigo();
   $('inp-codigos').value = (eu.codigos || []).join('\n');
   $('inp-grupo').value = eu.codigoGrupo || '';
@@ -350,16 +350,31 @@ function marcarAba(sec) {
   m.style.opacity = 1;
 }
 
-/** O seu cartão no alto da lateral (banner, foto, nome e status); clicar leva ao Meu perfil. */
+/** Seu código fica escondido até clicar no olho (alguém olhando a tela ou numa live não vê). Volta a esconder ao abrir de novo. */
+let codigoVisivel = false;
+function mostrarMeuCodigo() {
+  const c = meuCodigo(), b = $('btn-ver-codigo');
+  $('meu-codigo').textContent = !c ? (eu.conexao === 'meuip' ? 'sem IP público' : 'sem IPv6') : codigoVisivel ? c : 'RVC-' + '•'.repeat(16);
+  $('meu-codigo').classList.toggle('escondido', !!c && !codigoVisivel);
+  b.hidden = !c;
+  b.replaceChildren(icone(codigoVisivel ? 'olhoOff' : 'olho'));
+  b.dataset.dica = codigoVisivel ? 'Esconder' : 'Mostrar';
+  b.setAttribute('aria-label', codigoVisivel ? 'Esconder código' : 'Mostrar código');
+}
+/** O seu cartão no alto da lateral (banner, foto, nome e status); clicar leva ao Meu perfil.
+ *  A foto e o banner são reaproveitados ao trocar de aba (refazer recarregava a imagem e piscava em branco). */
 function renderCfgEu() {
   const b = $('cfg-eu');
   if (!b) return;
-  const ban = el('span', 'ban'); ban.style.setProperty('--cor', eu.cor);
-  if (gradValido(eu.gradPerfil)) ban.style.background = gradCss(eu.gradPerfil, 135);
-  if (bannerDe({ eu: true })) ban.style.background = `center / cover no-repeat url("${eu.banner}")`;
+  const ban = b.querySelector(':scope > .ban') || el('span', 'ban'); ban.style.setProperty('--cor', eu.cor);
+  const fundo = bannerDe({ eu: true }) ? `center / cover no-repeat url("${eu.banner}")` : gradValido(eu.gradPerfil) ? gradCss(eu.gradPerfil, 135) : '';
+  if (ban._fundo !== fundo) { ban._fundo = fundo; ban.style.background = fundo; }
   const nome = pintarNome(el('b', 'nome', eu.nome || 'Sem nome'), { eu: true });
   const txt = el('span', 'txt'); txt.append(nome, el('small', '', eu.bio || STATUS[statusAtual()]));
-  const cp = el('span', 'cp'); cp.append(avatar({ id: eu.id, eu: true, nome: eu.nome, cor: eu.cor }, 'g'), txt);
+  const quem = { id: eu.id, eu: true, nome: eu.nome, cor: eu.cor };
+  let av = b.querySelector('.cp > .avatar');
+  if (av) preencherAvatar(av, quem); else av = avatar(quem, 'g');
+  const cp = el('span', 'cp'); cp.append(av, txt);
   b.replaceChildren(ban, cp);
   b.onclick = () => mostrarSecao('perfil');
 }
@@ -1309,6 +1324,7 @@ function ligarConfig() {
     salvarEmBreve();
     definirAmigos();
   };
+  $('btn-ver-codigo').onclick = () => { codigoVisivel = !codigoVisivel; mostrarMeuCodigo(); };
   $('btn-copiar-codigo').onclick = () => {
     const c = meuCodigo();
     if (c) navigator.clipboard.writeText(c).then(() => aviso('Código copiado.', 'ok'), () => {});
@@ -1589,6 +1605,8 @@ function ligarBotoes() {
   $('btn-fone').onclick = () => alternarSurdo();
   $('btn-tela').onclick = () => (transmitindo() ? pararTela() : abrirTransmitir());
   $('btn-sair').onclick = () => sairSala();
+  const cvTxt = $('cartao-voz').querySelector('.cv-texto');
+  cvTxt.onclick = irParaChamada; cvTxt.dataset.dica = 'Ir para a chamada';
 
   $('chk-som').onchange = () => {
     st.somPc = $('chk-som').checked;

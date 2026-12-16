@@ -203,12 +203,12 @@ const UI = (() => {
     if (ctx.state !== 'running') ctx.resume().catch(() => {});
     return ctx;
   }
-  function nota(c, freq, ini, dur, vol, tipo = 'sine') {
+  function nota(c, freq, ini, dur, vol, tipo = 'sine', ataque = 0.012) {
     const o = c.createOscillator(), g = c.createGain();
     o.type = tipo; o.frequency.value = freq;
     const t = c.currentTime + 0.03 + ini; // uma folguinha: se o app estiver ocupado nesse instante, o começo da nota não se perde
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(vol, t + 0.012);
+    g.gain.linearRampToValueAtTime(vol, t + Math.min(ataque, dur * 0.4)); // nota curta: o ataque nunca passa do fim (senão a nota parava no meio do volume)
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g).connect(mestre);
     o.start(t); o.stop(t + dur + 0.02);
@@ -368,7 +368,9 @@ const UI = (() => {
     xmb: { onda: 'sine', f: 1.6, d: 0.45, v: 0.8 }, // cliques curtos e macios
     // sinos: uma oitava acima (antes eram duas: 2 a 3 kHz puros cansavam e chiavam em fone e caixinha), com um brilho
     // baixinho na oitava de cima e um eco curto e fraco (antes o eco e as notas longas se amontoavam)
-    cristal: { onda: 'sine', f: 1.5, d: 1.6, eco: true, brilho: true, v: 0.5 },
+    // ataque mais lento (30 ms): seno agudo que liga em 12 ms dá um "tic" em cada nota, e com o eco e o brilho eram
+    // três tics por nota, o que soava como estalo; o brilho também ficou mais baixo
+    cristal: { onda: 'sine', f: 1.5, d: 1.6, eco: true, brilho: true, v: 0.5, ataque: 0.03 },
     bolhas: { plop: true },                         // tudo vira "plop"
   };
   let pacote = 'aero', porEvento = {};
@@ -390,13 +392,21 @@ const UI = (() => {
       const onda = pk.onda || (nome === 'chamada' || nome === 'cutucada' ? 'triangle' : 'sine');
       // o mesmo som de novo antes de acabar (mutar e desmutar rápido): o anterior some em 15 ms em vez de empilhar e estourar
       const chave = nome === 'ligado' ? 'mudo' : nome; // mutar e desmutar cortam um ao outro
-      for (const v of tocando.get(chave) || []) { try { const a = c.currentTime; v.g.gain.cancelScheduledValues(a); v.g.gain.setValueAtTime(v.g.gain.value, a); v.g.gain.linearRampToValueAtTime(0, a + 0.015); v.o.stop(a + 0.02); } catch {} }
+      // (cancelAndHoldAtTime segura o volume exato daquele instante; ler .value pegava um valor velho e o volume pulava: estalo)
+      for (const v of tocando.get(chave) || []) {
+        try {
+          const a = c.currentTime + 0.005, gg = v.g.gain;
+          if (gg.cancelAndHoldAtTime) gg.cancelAndHoldAtTime(a); else { gg.cancelScheduledValues(a); gg.setValueAtTime(gg.value, a); }
+          gg.linearRampToValueAtTime(0, a + 0.025); v.o.stop(a + 0.03);
+        } catch {}
+      }
       const vozes = [];
       tocando.set(chave, vozes);
       for (const [f, ini, dur] of notas) {
-        vozes.push(nota(c, f * pk.f, ini, dur * pk.d, 0.18 * volume * (pk.v || 1) * (nome === 'abrir' || nome === 'fechar' ? 0.35 : nome === 'pttOn' || nome === 'pttOff' ? 0.4 : 1), onda));
-        if (pk.brilho) vozes.push(nota(c, f * pk.f * 2, ini, dur * pk.d * 0.5, 0.18 * volume * pk.v * 0.12, 'sine'));
-        if (pk.eco) vozes.push(nota(c, f * pk.f, ini + 0.14, dur * pk.d * 0.8, 0.18 * volume * (pk.v || 1) * 0.25, onda));
+        const at = pk.ataque || 0.012;
+        vozes.push(nota(c, f * pk.f, ini, dur * pk.d, 0.18 * volume * (pk.v || 1) * (nome === 'abrir' || nome === 'fechar' ? 0.35 : nome === 'pttOn' || nome === 'pttOff' ? 0.4 : 1), onda, at));
+        if (pk.brilho) vozes.push(nota(c, f * pk.f * 2, ini + 0.01, dur * pk.d * 0.5, 0.18 * volume * pk.v * 0.08, 'sine', at * 1.5));
+        if (pk.eco) vozes.push(nota(c, f * pk.f, ini + 0.14, dur * pk.d * 0.8, 0.18 * volume * (pk.v || 1) * 0.25, onda, at * 1.5));
       }
     } catch {}
   }
