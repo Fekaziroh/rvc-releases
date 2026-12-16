@@ -48,10 +48,13 @@ async function criarServidor(nome, rede, foto, fotoId) {
   trocarServidor(id);
   if (await publicarServidor((s) => { s.nome = nome; s.fotoId = fotoId; }, ['servidor', nome])) { som('entrar'); registrar('info', 'servidor criado'); }
 }
-/** Convite: um texto para colar no + > Entrar com convite. Diz qual servidor e quem é o dono (o resto vem assinado dos membros). */
+/** Convite: um texto para colar no + > Entrar com convite. Diz qual servidor e quem é o dono (o resto vem assinado dos membros).
+ *  Servidor de IPv6 ou IP público: leva junto o código de conexão de quem convidou, e quem entra já se conecta por ele
+ *  (antes cada um tinha de colar o código em Configurações > Conexão). Versões antigas leem só os 4 primeiros. */
 function codigoConvite(id) {
   const e = srvExtra(id);
-  const bin = new TextEncoder().encode(JSON.stringify([e.id, e.dono, e.nome, e.rede]));
+  const cod = ['ipv6', 'meuip'].includes(e.rede) ? meuCodigo() : '';
+  const bin = new TextEncoder().encode(JSON.stringify(cod ? [e.id, e.dono, e.nome, e.rede, cod] : [e.id, e.dono, e.nome, e.rede]));
   return 'RVC-' + btoa(String.fromCharCode(...bin)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 function copiarConvite(id) { navigator.clipboard.writeText(codigoConvite(id)).then(() => aviso('Convite copiado.', 'ok')).catch(() => {}); }
@@ -60,23 +63,35 @@ function lerConvite(t) {
   if (!m) return null;
   try {
     const b = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
-    const [id, dono, nome, rede] = JSON.parse(new TextDecoder().decode(Uint8Array.from(b, (c) => c.charCodeAt(0))));
+    const [id, dono, nome, rede, cod] = JSON.parse(new TextDecoder().decode(Uint8Array.from(b, (c) => c.charCodeAt(0))));
     if (!idServidorOk(id) || !idOk(dono) || !texto(nome, 32).trim()) return null;
-    return { id, dono, nome: texto(nome, 32).trim(), rede: REDES[rede] ? rede : 'radmin' };
+    return { id, dono, nome: texto(nome, 32).trim(), rede: REDES[rede] ? rede : 'radmin', cod: typeof cod === 'string' && lerCodigo(cod) ? cod : null };
   } catch { return null; }
 }
 function entrarComConvite() {
   pedirNome('Entrar com convite', '', (v) => {
     const c = lerConvite(v);
     if (!c) { aviso('Convite inválido.', true); return; }
+    const mudouConexao = usarCodigoDoConvite(c);
     if (srvExtra(c.id)) { trocarServidor(c.id); return; }
     if (eu.servidores.length >= SERVIDORES_MAX) { aviso(`No máximo ${SERVIDORES_MAX} servidores.`, true); return; }
-    eu.servidores.push({ ...c, rec: null, foto: null, fotoId: null, fotoTem: null, auditoria: [], vistos: [], entrou: Date.now() });
+    const { cod, ...srv } = c;
+    eu.servidores.push({ ...srv, rec: null, foto: null, fotoId: null, fotoTem: null, auditoria: [], vistos: [], entrou: Date.now() });
     trocarServidor(c.id);
     anunciar();
     som('entrar');
-    aviso(`Você entrou no ${c.nome}.`, 'ok');
+    aviso(mudouConexao ? `Você entrou no ${c.nome}. Conexão: Automático.` : `Você entrou no ${c.nome}.`, 'ok');
   }, 'RVC-…');
+}
+/** O código que veio no convite entra na lista de Conexão (sem precisar colar em Configurações). Quem estava só no
+ *  Radmin passa para o Automático, que usa o Radmin e também a internet. Devolve true se mudou a conexão. */
+function usarCodigoDoConvite(c) {
+  if (!c.cod) return false;
+  if (!eu.codigos.includes(c.cod)) eu.codigos = [...eu.codigos, c.cod].slice(-32);
+  let mudou = false;
+  if (eu.conexao === 'radmin') { eu.conexao = 'auto'; mudou = true; if (typeof aplicarConexao === 'function') aplicarConexao(); }
+  definirAmigos(); salvarEmBreve();
+  return mudou;
 }
 async function sairDoServidor(id) {
   const e = srvExtra(id);

@@ -99,6 +99,14 @@ async function iniciar() {
   if (!bannerValido(eu.placaImg) || !idFotoValido(eu.placaImgId)) { eu.placaImg = null; eu.placaImgId = null; }
   for (const k of ['jogosFixos', 'jogosOcultos']) eu[k] = Array.isArray(eu[k]) ? [...new Set(eu[k].filter((x) => typeof x === 'string' && x.trim() && x.length <= 48))].slice(0, k === 'jogosFixos' ? 4 : 60) : [];
   if (!chaveGiphyValida(eu.giphy)) eu.giphy = null;
+  // insígnias Veterano e Streamer: desde quando usa o app (a data em que o perfil foi criado) e o tempo ao vivo
+  eu.horasLive = Math.max(0, Math.min(1e11, Number(eu.horasLive) || 0));
+  eu.desde = Number(eu.desde) || 0;
+  if (!(eu.desde > 1.6e12 && eu.desde <= Date.now())) {
+    const c = Number(await invoke('criado_perfil').catch(() => 0)) || 0;
+    eu.desde = c > 1.6e12 && c <= Date.now() ? c : Date.now();
+    salvarEmBreve();
+  }
   if (!['auto', 'radmin', 'ipv6', 'meuip'].includes(eu.conexao)) eu.conexao = 'auto';
   eu.codigos = Array.isArray(eu.codigos) ? [...new Set(eu.codigos.filter((x) => typeof x === 'string' && lerCodigo(x)))].slice(0, 32) : [];
   eu.vistos6 = eu.vistos6 && typeof eu.vistos6 === 'object' && !Array.isArray(eu.vistos6)
@@ -268,7 +276,7 @@ function anunciar() {
       ...tagsParaAnunciar(), // nome de usuário (o meu e alguns dos outros, assinados)
       ...atividadeParaAnunciar(), // jogando, ouvindo, coleção de jogos
       gn: gradValido(eu.gradNome) || undefined, gp: gradValido(eu.gradPerfil) || undefined, // gradientes do nome e do perfil
-      mo: minhaMoldura() || undefined, fn: fonteValida(eu.fonteNome) || undefined, eb: bolhaValida(eu.estiloBolha) || undefined, bp: eu.estiloBolha === 'pers' ? bolhaPersValida(eu.bolhaPers) || BOLHA_PERS_PADRAO : undefined, bannerId: bannerValido(eu.banner) ? eu.bannerId : undefined, pl: eu.placa && (bannerValido(eu.banner) || bannerValido(eu.placaImg)) ? 1 : undefined, plId: eu.placa && bannerValido(eu.placaImg) ? eu.placaImgId : undefined,
+      mo: minhaMoldura() || undefined, fn: fonteValida(eu.fonteNome) || undefined, eb: bolhaValida(eu.estiloBolha) || undefined, bp: eu.estiloBolha === 'pers' ? bolhaPersValida(eu.bolhaPers) || BOLHA_PERS_PADRAO : undefined, bannerId: bannerValido(eu.banner) ? eu.bannerId : undefined, pl: eu.placa && (bannerValido(eu.banner) || bannerValido(eu.placaImg)) ? 1 : undefined, plId: eu.placa && bannerValido(eu.placaImg) ? eu.placaImgId : undefined, dg: eu.desde ? Math.floor(eu.desde / 864e5) : undefined, hl: eu.horasLive >= 36e5 ? Math.floor(eu.horasLive / 36e5) : undefined,
   }).then((dados) => { if (dados && vez === grupoCifra.vez) return invoke('anunciar', { dados }); }).catch(() => {});
 }
 
@@ -516,7 +524,7 @@ function aoReceberPresenca({ ip, dados: d }) {
     nome: texto(d.nome, 32) || 'Sem nome', cor: corValida(d.cor),
     sala: texto(d.sala, 64) || null, salaNome: texto(d.salaNome, 40), privada: !!d.privada,
     mudo: !!d.mudo, surdo: !!d.surdo, transmitindo: !!d.transmitindo, visto: Date.now(),
-    fotoId: idFotoValido(d.fotoId), status: STATUS[d.status] ? d.status : 'disp', bio: texto(d.bio, 80).trim(), teste: !!d.teste, formato: formatoValido(d.formato), semCor: d.semCor === true, semBorda: d.semBorda === true, gn: gradValido(d.gn), gp: gradValido(d.gp), mo: molduraValida(d.mo), fn: fonteValida(d.fn), eb: bolhaValida(d.eb), bp: bolhaPersValida(d.bp), bannerId: idFotoValido(d.bannerId), pl: d.pl === 1, plId: d.pl === 1 ? idFotoValido(d.plId) : null, ...atividadeDaPresenca(d, antes), ver: /^\d+\.\d+\.\d+$/.test(d.ver || '') ? d.ver : 'bio' in d ? '1.1.0' : '', // 1.1.0 a 1.1.2 não mandavam a versão, mas já mandavam a bio
+    fotoId: idFotoValido(d.fotoId), status: STATUS[d.status] ? d.status : 'disp', bio: texto(d.bio, 80).trim(), teste: !!d.teste, formato: formatoValido(d.formato), semCor: d.semCor === true, semBorda: d.semBorda === true, gn: gradValido(d.gn), gp: gradValido(d.gp), mo: molduraValida(d.mo), fn: fonteValida(d.fn), eb: bolhaValida(d.eb), bp: bolhaPersValida(d.bp), bannerId: idFotoValido(d.bannerId), pl: d.pl === 1, plId: d.pl === 1 ? idFotoValido(d.plId) : null, dg: Number.isInteger(d.dg) && d.dg > 18000 && d.dg <= Date.now() / 864e5 + 1 ? d.dg : 0, hl: Number.isInteger(d.hl) && d.hl > 0 && d.hl < 1e5 ? d.hl : 0, ...atividadeDaPresenca(d, antes), ver: /^\d+\.\d+\.\d+$/.test(d.ver || '') ? d.ver : 'bio' in d ? '1.1.0' : '', // 1.1.0 a 1.1.2 não mandavam a versão, mas já mandavam a bio
   };
   // início da chamada da sala (a partir de "há N segundos"); pequenas diferenças não mexem no valor
   const seg = Number(d.chSeg);

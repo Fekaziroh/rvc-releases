@@ -99,6 +99,14 @@ function iniciarAtividade() {
   eu.jogos = jogosValidos(eu.jogos);
   lerAtividade();
   setInterval(() => lerAtividade(), ATV_MS); // pela variável: dá para trocar nos testes
+  // tempo ao vivo (insígnia Streamer): soma de minuto em minuto; grava a cada 5 min ao vivo e quando a live acaba
+  let aoVivoAntes = false, min = 0;
+  setInterval(() => {
+    const agora = transmitindo() && !st.soAudio;
+    if (agora) { eu.horasLive += 60000; if (++min % 5 === 0) salvarEmBreve(); if (eu.horasLive % 36e5 < 60000) anunciar(); }
+    else if (aoVivoAntes) salvarEmBreve();
+    aoVivoAntes = agora;
+  }, 60000);
 }
 
 /** Campos do anúncio. */
@@ -246,16 +254,66 @@ function blocoAtividade(p) {
 }
 
 /** Insígnias ao lado da @tag. */
+// ------------------------------------------------------------ insígnias: emblemas com forma, metal e símbolo próprios
+// Cada uma tem um formato (escudo, estrela, hexágono...), um degradê com aro e brilho, e o símbolo em branco por cima.
+// Veterano e Streamer sobem de nível: bronze, prata e ouro.
+const FUNDADOR_ATE = Date.UTC(2026, 11, 1); // entrou no grupo em novembro de 2026, quando o RVC! começou
+const METAIS = {
+  bronze: ['#f2b27a', '#b8692f', '#6e3a15'], prata: ['#f4f7fb', '#98a5b6', '#4a5667'], ouro: ['#fff1b0', '#f2b632', '#8a5a00'],
+  dono: ['#fff1b0', '#f2b632', '#8a5a00'], fundador: ['#e6c8ff', '#8f4fe0', '#3c1676'], tester: ['#b8f0ff', '#2ea7e0', '#0b4f78'], jogador: ['#c8f7b0', '#3fb64a', '#145c1c'],
+};
+const FORMAS = {
+  escudo: 'M12 1.6 20.6 4.6v6.6c0 5.3-3.6 9.7-8.6 11.2C7 20.9 3.4 16.5 3.4 11.2V4.6Z',
+  estrela: 'M12.00 0.60L14.48 2.73L17.70 2.13L18.79 5.21L21.87 6.30L21.27 9.52L23.40 12.00L21.27 14.48L21.87 17.70L18.79 18.79L17.70 21.87L14.48 21.27L12.00 23.40L9.52 21.27L6.30 21.87L5.21 18.79L2.13 17.70L2.73 14.48L0.60 12.00L2.73 9.52L2.13 6.30L5.21 5.21L6.30 2.13L9.52 2.73Z', // selo com 12 pontas
+  hexagono: 'M12 1.4 21.2 6.7v10.6L12 22.6 2.8 17.3V6.7Z',
+  circulo: 'M12 1.6a10.4 10.4 0 1 1 0 20.8 10.4 10.4 0 0 1 0-20.8Z',
+  losango: 'M12 1.2 22.8 12 12 22.8 1.2 12Z',
+  quadrado: 'M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5Z',
+};
+const SIMBOLOS = {
+  coroa: '<path d="M6.5 15.5h11l1.2-7-3.7 2.6L12 6.3 9 11.1 5.3 8.5Z" fill="#fff"/><path d="M6.8 17.2h10.4" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>',
+  estrela: '<path d="M12 6.6l1.65 3.4 3.75.5-2.73 2.6.67 3.7L12 15.06 8.66 16.8l.67-3.7-2.73-2.6 3.75-.5Z" fill="#fff"/>',
+  divisas: (n) => [0, 1, 2].slice(0, n).map((i) => `<path d="M7.4 ${11.6 + i * 3.1 - (n - 1) * 1.55}l4.6-2.6 4.6 2.6" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>`).join(''),
+  live: '<circle cx="12" cy="12" r="2.1" fill="#fff"/><path d="M8.6 8.6a4.8 4.8 0 0 0 0 6.8M15.4 8.6a4.8 4.8 0 0 1 0 6.8M6.4 6.4a8 8 0 0 0 0 11.2M17.6 6.4a8 8 0 0 1 0 11.2" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>',
+  frasco: '<path d="M10 6.2h4M10.6 6.2v3.6l-3.2 5.6a1.5 1.5 0 0 0 1.3 2.3h6.6a1.5 1.5 0 0 0 1.3-2.3l-3.2-5.6V6.2" fill="none" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/><path d="M8.6 14.2h6.8l.9 1.6a.9.9 0 0 1-.8 1.3H8.5a.9.9 0 0 1-.8-1.3Z" fill="#fff"/>',
+  controle: '<path d="M8.6 8.4h6.8a3.6 3.6 0 0 1 3.5 2.9l.6 3a1.9 1.9 0 0 1-3.3 1.6l-1.5-1.7H9.3l-1.5 1.7a1.9 1.9 0 0 1-3.3-1.6l.6-3a3.6 3.6 0 0 1 3.5-2.9Z" fill="#fff"/><path d="M8.3 10.6v2.2M7.2 11.7h2.2" stroke="#0006" stroke-width="1.1" stroke-linecap="round"/><circle cx="15.2" cy="11.2" r=".75" fill="#0006"/><circle cx="16.4" cy="12.5" r=".75" fill="#0006"/>',
+};
+let emblemaSeq = 0;
+/** Um emblema em SVG: forma com degradê de metal, aro escuro, filete claro por dentro, brilho em cima e o símbolo. */
+function emblema(forma, metal, simbolo) {
+  const [c1, c2, c3] = METAIS[metal], id = 'em' + ++emblemaSeq, d = FORMAS[forma];
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><defs>
+    <linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset=".55" stop-color="${c2}"/><stop offset="1" stop-color="${c3}"/></linearGradient>
+    <radialGradient id="${id}b" cx=".5" cy="0" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <clipPath id="${id}c"><path d="${d}"/></clipPath></defs>
+    <path d="${d}" fill="url(#${id}g)" stroke="${c3}" stroke-width="1.2" stroke-linejoin="round"/>
+    <g clip-path="url(#${id}c)"><ellipse cx="12" cy="2.5" rx="13" ry="9" fill="url(#${id}b)"/><path d="${d}" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.6" transform="translate(12 12) scale(.84) translate(-12 -12)"/></g>
+    <g transform="translate(0 .6)" opacity=".35">${simbolo.replace(/#fff/g, '#000')}</g>
+    <g>${simbolo}</g></svg>`;
+}
+const nivelDe = (v, [b, p, o]) => (v >= o ? 'ouro' : v >= p ? 'prata' : v >= b ? 'bronze' : null);
+const NOME_NIVEL = { bronze: 'bronze', prata: 'prata', ouro: 'ouro' };
 function insigniasDe(p) {
   const id = p.eu ? eu.id : p.id, a = atividadeDe(p), l = [];
   // coroa só para o dono DESTE servidor (antes aparecia para quem tinha criado qualquer servidor)
   const srvAqui = st.srv !== 'geral' && eu.servidores.find((e) => e.id === st.srv);
-  if (srvAqui && (srvAqui.rec?.dono || srvAqui.dono) === id) l.push(['coroa', 'Dono do servidor', 'dono']);
-  if (a.tst) l.push(['frasco', 'Testa versões experimentais', 'tester']);
-  if (Math.max(a.nj || 0, a.col?.length || 0) >= 5) l.push(['controle', 'Colecionador: 5 jogos ou mais', 'jogador']);
+  if (srvAqui && (srvAqui.rec?.dono || srvAqui.dono) === id) l.push(['escudo', 'dono', SIMBOLOS.coroa, 'Dono do servidor', 'Criou este servidor']);
+  const desde = p.eu ? eu.desde : (p.dg || 0) * 864e5;
+  if (desde && desde < FUNDADOR_ATE) l.push(['estrela', 'fundador', SIMBOLOS.estrela, 'Fundador do grupo', 'No grupo desde o começo do RVC!']);
+  const meses = desde ? Math.floor((Date.now() - desde) / (30.44 * 864e5)) : 0, nv = nivelDe(meses, [1, 6, 12]);
+  if (nv) l.push(['hexagono', nv, SIMBOLOS.divisas(nv === 'ouro' ? 3 : nv === 'prata' ? 2 : 1), `Veterano ${NOME_NIVEL[nv]}`, meses >= 12 ? `No grupo há ${Math.floor(meses / 12)} ano${meses >= 24 ? 's' : ''}` : `No grupo há ${meses} ${meses === 1 ? 'mês' : 'meses'}`]);
+  const horas = p.eu ? Math.floor(eu.horasLive / 36e5) : p.hl || 0, ns = nivelDe(horas, [5, 25, 100]);
+  if (ns) l.push(['circulo', ns, SIMBOLOS.live, `Streamer ${NOME_NIVEL[ns]}`, `${horas} horas ao vivo`]);
+  if (a.tst) l.push(['losango', 'tester', SIMBOLOS.frasco, 'Tester', 'Testa versões experimentais']);
+  if (Math.max(a.nj || 0, a.col?.length || 0) >= 5) l.push(['quadrado', 'jogador', SIMBOLOS.controle, 'Colecionador', '5 jogos ou mais na coleção']);
   if (!l.length) return null;
   const box = el('span', 'insignias');
-  for (const [ic, dica, cls] of l) { const s = el('span', 'insignia ' + cls); s.append(icone(ic)); s.dataset.dica = dica; s.setAttribute('aria-label', dica); box.append(s); }
+  for (const [forma, metal, simb, nome, sub] of l) {
+    const s = el('span', 'insignia ' + metal);
+    s.innerHTML = emblema(forma, metal, simb); // desenho nosso, sem nada vindo de outra pessoa
+    s.dataset.dica = `${nome}|${sub}`; s.setAttribute('aria-label', nome);
+    box.append(s);
+  }
   return box;
 }
 

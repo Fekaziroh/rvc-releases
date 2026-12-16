@@ -12,6 +12,11 @@ use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_ALL, 
 use windows::Win32::System::Diagnostics::ToolHelp::*;
 use windows::Win32::System::Threading::GetCurrentProcessId;
 
+/// Grupo fixo das sessões de som do app (qualquer valor, desde que seja sempre o mesmo).
+const GRUPO: GUID = GUID::from_u128(0x5a1a_0b0e_7e5c_4d1a_9c3e_52564321_0001);
+/// Processos cuja sessão recusou o nome (registra uma vez só, e não a cada 3 s).
+static AVISADO: std::sync::Mutex<Vec<u32>> = std::sync::Mutex::new(Vec::new());
+
 /// Todos os processos descendentes deste app (o WebView2 e os filhos dele, como o serviço de áudio).
 fn nossa_arvore() -> HashSet<u32> {
     let mut pais: HashMap<u32, Vec<u32>> = HashMap::new();
@@ -61,12 +66,21 @@ pub fn renomear(nome: &str, icone: &str) -> u32 {
                 if !arvore.contains(&pid) {
                     continue;
                 }
+                // todas as sessões do app no mesmo grupo: o mixer junta sessões com o mesmo "grouping param"
+                // numa linha só (a do WebView2 entra junto com a do RVC!, mesmo quando ela não aceita o nome)
+                if s.GetGroupingParam().ok() != Some(GRUPO) {
+                    let _ = s.SetGroupingParam(&GRUPO, &GUID::zeroed());
+                }
                 let atual = s.GetDisplayName().ok().and_then(|p| p.to_string().ok()).unwrap_or_default();
                 if atual != nome {
-                    if s.SetDisplayName(&HSTRING::from(nome), &GUID::zeroed()).is_ok() {
-                        mudou += 1;
-                    }
+                    let r = s.SetDisplayName(&HSTRING::from(nome), &GUID::zeroed());
                     let _ = s.SetIconPath(&HSTRING::from(icone), &GUID::zeroed());
+                    let depois = s.GetDisplayName().ok().and_then(|p| p.to_string().ok()).unwrap_or_default();
+                    if r.is_ok() && depois == nome {
+                        mudou += 1;
+                    } else if AVISADO.lock().map(|mut a| if a.contains(&pid) { false } else { a.push(pid); true }).unwrap_or(false) {
+                        crate::log("aviso", &format!("mixer: a sessão de som do processo {pid} não aceitou o nome ({:?})", r.err().map(|e| e.code())));
+                    }
                 }
             }
         }

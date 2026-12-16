@@ -2883,13 +2883,20 @@ body.sem-rede .doca-item .online-n { opacity: .7; }
 :root.ceu-noite:not([data-tema="escuro"]) .cart { --vl-fundo: color-mix(in srgb, var(--vidro-forte) 74%, transparent); }
 :root.ceu-noite:not([data-tema="escuro"]) .ini-barra { --vl-fundo: color-mix(in srgb, var(--vidro-forte) 80%, transparent); }
 :root.ceu-noite body { background: linear-gradient(180deg, #0a1124, #1a2446 70%, #263257); } /* enquanto o céu não desenha: já de noite, sem o azul do dia atrás do texto branco */
-/* prévia da live (atualiza a cada minuto) */
+/* prévia da live (atualiza a cada 30 s) */
 .cart-vivo .cena.com-previa { background-size: cover; background-position: center; }
 .cart-vivo .cena.com-previa::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.25), transparent 35%, transparent 70%, rgba(0,0,0,.35)); pointer-events: none; }
 .previa-flutuante { position: fixed; z-index: 60; width: 240px; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; pointer-events: none; background: #000;
   box-shadow: inset 0 0 0 1px rgba(255,255,255,.35), 0 14px 34px -10px var(--sombra), 0 2px 6px var(--sombra); }
 .previa-flutuante img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .previa-flutuante .tag-vivo { position: absolute; left: 8px; top: 8px; }
+.previa-flutuante .previa-espera { display: none; position: absolute; inset: 0; place-items: center; font-size: 12px; color: rgba(255,255,255,.75);
+  background: radial-gradient(120% 90% at 50% 0%, #2a3350, #0d101a); }
+.previa-flutuante.sem-img img { visibility: hidden; }
+.previa-flutuante.sem-img .previa-espera { display: grid; }
+.previa-flutuante .previa-rod { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: baseline; gap: 8px; padding: 18px 10px 7px;
+  background: linear-gradient(180deg, transparent, rgba(0,0,0,.72)); color: #fff; font-size: 12px; }
+.previa-flutuante .previa-nome { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* cutucada na conversa */
 .msg-chamada.cutucada .ic { background: linear-gradient(180deg, #ffc46b, #e08a10); }
 .msg-chamada.cutucada.rec { color: var(--texto); }
@@ -3077,12 +3084,11 @@ dialog:not([open])::backdrop { opacity: 0; }
 .aviso-grupo small { font-size: 11.5px; color: var(--texto2); }
 /* atividades no cartão: jogando, ouvindo, coleção; insígnias ao lado da @tag */
 .linha-tag { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.insignias { display: inline-flex; gap: 3px; padding: 2px 4px; border-radius: 8px; background: var(--vidro-campo); border: 1px solid var(--borda-vidro); }
-.insignia { width: 18px; height: 18px; display: grid; place-items: center; border-radius: 6px; }
-.insignia .icone-svg { width: 14px; height: 14px; }
-.insignia.dono { color: var(--ambar); }
-.insignia.tester { color: var(--acento); }
-.insignia.jogador { color: var(--verde); }
+/* insígnias: emblemas (forma, metal, aro e brilho desenhados no SVG); só a sombra e o pulinho ao passar o mouse */
+.insignias { display: inline-flex; align-items: center; gap: 4px; }
+.insignia { width: 22px; height: 22px; display: block; cursor: default; filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.35)); transition: transform var(--medio) var(--mola); }
+.insignia:hover { transform: translateY(-1px) scale(1.18); }
+.insignia svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .perfil-atv { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .atv-linha { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--vidro-campo); border: 1px solid var(--borda-vidro); }
 .atv-ic { width: 36px; height: 36px; flex: none; border-radius: 10px; display: grid; place-items: center; color: #fff;
@@ -3093,7 +3099,7 @@ dialog:not([open])::backdrop { opacity: 0; }
 .atv-linha .txt b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .atv-linha .txt small { font-size: 11px; color: var(--texto2); }
 .atv-colecao .rotulo-secao { display: block; margin: 2px 2px 6px; }
-.perfil-cartao.com-tema .atv-linha, .perfil-cartao.com-tema .atv-jogo-ic:not(.com-capa), .perfil-cartao.com-tema .insignias { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.2); }
+.perfil-cartao.com-tema .atv-linha, .perfil-cartao.com-tema .atv-jogo-ic:not(.com-capa) { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.2); }
 .perfil-corpo .atv-linha .txt b { font: 600 13px var(--f-texto); }
 .atv-capa { overflow: hidden; }
 .atv-capa img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -3211,6 +3217,11 @@ dialog:not([open])::backdrop { opacity: 0; }
 .barra-srv .cartao-voz .gota { width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; color: var(--texto); }
 .barra-srv .cartao-voz .gota:hover { background: color-mix(in srgb, var(--vidro-forte) 85%, transparent); }
 .barra-srv .cartao-voz .gota.perigo { color: #fff; background: linear-gradient(180deg, color-mix(in srgb, var(--vivo) 70%, #fff), var(--vivo)); }
+/* ao vivo: botão cheio como o de sair, com um aro que pulsa devagar (só a sombra anima, e por pouco tempo a cada ciclo) */
+.barra-srv .cartao-voz .gota.ao-vivo, .gota.ao-vivo { color: #fff; border: 0; border-radius: 50%;
+  background: radial-gradient(90% 55% at 50% 0%, rgba(255,255,255,.5), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--vivo) 62%, #fff), var(--vivo));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--vivo) 35%, transparent), 0 3px 10px -2px color-mix(in srgb, var(--vivo) 60%, transparent); }
+.barra-srv .cartao-voz .gota.ao-vivo:hover, .gota.ao-vivo:hover { filter: brightness(1.08); box-shadow: 0 0 0 3px color-mix(in srgb, var(--vivo) 45%, transparent), 0 3px 12px -2px color-mix(in srgb, var(--vivo) 70%, transparent); }
 .barra-srv .cartao-voz .gota .icone-svg { width: 18px; height: 18px; }
 .barra-srv .cartao-voz::before { content: ''; width: 1px; height: 18px; margin: 0 4px 0 2px; background: color-mix(in srgb, var(--texto) 15%, transparent); flex: none; }
 .ini-pilula > #btn-config { width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; color: var(--texto); }

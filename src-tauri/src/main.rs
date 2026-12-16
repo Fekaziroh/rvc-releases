@@ -1600,6 +1600,14 @@ fn carregar_perfil(estado: State<Estado>) -> Value {
     }).unwrap_or(Value::Null)
 }
 
+/// Quando o perfil foi criado (ms): a data em que a pessoa começou a usar o app (insígnia Veterano).
+#[tauri::command]
+fn criado_perfil(estado: State<Estado>) -> u64 {
+    let m = std::fs::metadata(&estado.pasta).ok();
+    let t = m.as_ref().and_then(|m| m.created().ok()).or_else(|| m.as_ref().and_then(|m| m.modified().ok()));
+    t.and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
 #[tauri::command]
 fn salvar_perfil(estado: State<Estado>, dados: Value) -> Result<(), String> {
     let t = serde_json::to_string_pretty(&dados).map_err(|e| e.to_string())?;
@@ -1796,6 +1804,62 @@ fn icone_atalhos(cor: &str, png: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
+/// Até a 1.2.8 o executável era sala.exe; da 1.3.0 em diante, RVC.exe. O instalador cria os atalhos novos, mas o
+/// fixado na barra de tarefas (e os que a pessoa fez à mão) continuavam no sala.exe, que ficava na pasta com a versão
+/// velha. Aqui: todo atalho que aponta para o sala.exe desta pasta passa a apontar para o RVC.exe, e o sala.exe é apagado.
+#[cfg(windows)]
+fn migrar_sala_exe() -> Result<(), String> {
+    use windows::core::{Interface, PCWSTR};
+    use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, IPersistFile, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, STGM_READWRITE};
+    use windows::Win32::UI::Shell::{IShellLinkW, SHChangeNotify, ShellLink, SHCNE_UPDATEITEM, SHCNF_PATHW};
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let Some(pasta) = exe.parent() else { return Ok(()) };
+    let velho = pasta.join("sala.exe");
+    // só no app instalado (a pasta do instalador tem o desinstalador) e só se o atual não for o próprio sala.exe
+    if !velho.exists() || !pasta.join("uninstall.exe").exists() || exe.file_name().map(|n| n.eq_ignore_ascii_case("sala.exe")).unwrap_or(true) {
+        return Ok(());
+    }
+    let largo = |p: &std::path::Path| p.as_os_str().encode_wide().chain([0]).collect::<Vec<u16>>();
+    let mesmo = |a: &std::path::Path, b: &std::path::Path| a.to_string_lossy().eq_ignore_ascii_case(&b.to_string_lossy());
+    let mut pastas = Vec::new();
+    if let Some(a) = std::env::var_os("APPDATA").map(PathBuf::from) {
+        pastas.push(a.join(r"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"));
+        pastas.push(a.join(r"Microsoft\Internet Explorer\Quick Launch"));
+        pastas.push(a.join(r"Microsoft\Windows\Start Menu\Programs"));
+        pastas.push(a.join(r"Microsoft\Windows\Start Menu\Programs\Startup"));
+    }
+    if let Some(u) = std::env::var_os("USERPROFILE").map(PathBuf::from) {
+        pastas.push(u.join("Desktop"));
+    }
+    let exe_w = largo(&exe);
+    let mut trocados = 0;
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        for p in pastas {
+            let Ok(itens) = std::fs::read_dir(&p) else { continue };
+            for item in itens.flatten() {
+                let a = item.path();
+                if !a.extension().map(|x| x.eq_ignore_ascii_case("lnk")).unwrap_or(false) { continue; }
+                let Ok(link) = CoCreateInstance::<_, IShellLinkW>(&ShellLink, None, CLSCTX_INPROC_SERVER) else { continue };
+                let Ok(pf) = link.cast::<IPersistFile>() else { continue };
+                let caminho = largo(&a);
+                if pf.Load(PCWSTR(caminho.as_ptr()), STGM_READWRITE).is_err() { continue; }
+                let mut alvo = [0u16; 520];
+                if link.GetPath(&mut alvo, std::ptr::null_mut(), 0).is_err() { continue; }
+                let fim = alvo.iter().position(|&c| c == 0).unwrap_or(alvo.len());
+                if !mesmo(std::path::Path::new(&String::from_utf16_lossy(&alvo[..fim])), &velho) { continue; }
+                if link.SetPath(PCWSTR(exe_w.as_ptr())).is_ok() && pf.Save(PCWSTR::null(), true).is_ok() {
+                    trocados += 1;
+                    SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW, Some(caminho.as_ptr() as *const _), None);
+                }
+            }
+        }
+    }
+    let apagou = std::fs::remove_file(&velho).is_ok(); // aberto agora (pelo atalho velho)? fica para a próxima abertura
+    log("info", &format!("sala.exe antigo: {trocados} atalho(s) passam a abrir o RVC.exe; {}", if apagou { "sala.exe apagado" } else { "sala.exe em uso, apago depois" }));
+    Ok(())
+}
+
 /// Arquivo que marca "acabei de atualizar" (fica na pasta de dados do app, por perfil).
 fn marca_atualizando(perfil: &str) -> PathBuf {
     let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
@@ -1860,6 +1924,16 @@ fn main() {
             #[cfg(all(windows, not(debug_assertions)))]
             if sistema::autostart_ligado() {
                 let _ = sistema::definir_autostart(true);
+            }
+            // e o sala.exe antigo (1.2.8) ficava na pasta, com o atalho fixado na barra de tarefas apontando para ele:
+            // no dia seguinte a pessoa abria pelo atalho e "voltava" para a 1.2.8. Atalhos passam a abrir o RVC.exe e ele sai.
+            #[cfg(all(windows, not(debug_assertions)))]
+            if perfil == "principal" {
+                thread::spawn(|| {
+                    if let Err(e) = migrar_sala_exe() {
+                        log("aviso", &format!("sala.exe antigo: {e}"));
+                    }
+                });
             }
             let vivo = Arc::new(AtomicU64::new(0));
             app.manage(Estado {
@@ -2015,6 +2089,7 @@ fn main() {
             sessoes_audio,
             versao_app,
             verificar_atualizacao,
+            criado_perfil,
             instalar_atualizacao,
             bandeja_estado,
             definir_fechar,

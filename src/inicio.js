@@ -212,10 +212,11 @@ function acomodarIni(fixo) { iniFixo = fixo; }
 /** Arruma a grade com o tamanho que cada cartão tem NA TELA (Online, Salas e Conversas crescem com o conteúdo;
  *  antes a conta usava o tamanho padrão e um cartão posto embaixo de outro empurrava o de cima para baixo).
  *  1) o solto entra primeiro; os outros, de cima para baixo, no primeiro lugar livre a partir de onde estavam;
- *  2) todos sobem enquanto houver espaço vazio em cima (sem buracos: nada vai descendo até sair da tela). */
+ *  2) quem foi empurrado volta a subir quando abre espaço, mas só até onde você o deixou.
+ *  Até a 1.3.0 todos subiam até encostar em cima: um cartão solto mais embaixo, com um vão em cima, voltava sozinho. */
 function arrumarIni(itens, fixo) {
   const cruza = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-  for (const it of itens) { it.w = Math.min(INI_COLS, it.w); it.x = Math.max(0, Math.min(INI_COLS - it.w, it.x)); it.y = Math.max(0, Math.min(40, it.y)); }
+  for (const it of itens) { it.w = Math.min(INI_COLS, it.w); it.x = Math.max(0, Math.min(INI_COLS - it.w, it.x)); it.y = Math.max(0, Math.min(40, it.y)); it.y0 = it.c.y0 ?? it.y; }
   const ordem = [...itens].sort((a, b) => (b.c === fixo) - (a.c === fixo) || a.y - b.y || a.x - b.x);
   const postos = [];
   for (const it of ordem) {
@@ -223,7 +224,7 @@ function arrumarIni(itens, fixo) {
     postos.push(it);
   }
   for (const it of [...postos].sort((a, b) => a.y - b.y || a.x - b.x)) {
-    while (it.y > 0 && !postos.some((o) => o !== it && cruza({ ...it, y: it.y - 1 }, o))) it.y--;
+    while (it.y > it.y0 && !postos.some((o) => o !== it && cruza({ ...it, y: it.y - 1 }, o))) it.y--;
   }
 }
 function lugarLivreIni(id) {
@@ -324,7 +325,7 @@ function gradeIni(d, grade = el('div', 'ini-grade')) {
   // sem sobreposição nem buracos, já com o tamanho de verdade; o lugar arrumado fica salvo
   const itens = vis.map((c) => { const p = lugar.get(c); return { c, x: p.x, y: p.y, ...dimIni(p) }; });
   arrumarIni(itens, iniFixo); iniFixo = null;
-  for (const it of itens) { it.c.x = it.x; it.c.y = it.y; lugar.set(it.c, { ...lugar.get(it.c), x: it.x, y: it.y }); }
+  for (const it of itens) { it.c.x = it.x; it.c.y = it.y; if (it.c.y0 == null) it.c.y0 = it.y0; lugar.set(it.c, { ...lugar.get(it.c), x: it.x, y: it.y }); }
   for (const c of vis) {
     const k = CARTOES_INI[c.id], e = el('section', 'cart cart-' + c.id); e.dataset.id = c.id;
     if (c.id === 'oi') { e.append(saudacaoIni()); e.addEventListener('contextmenu', (ev) => { ev.preventDefault(); ev.stopPropagation(); menuSaudacao({ x: ev.clientX, y: ev.clientY }, grade); }); }
@@ -374,7 +375,7 @@ function pegarIni(e, grade, card, c) {
     removeEventListener('pointermove', mover); removeEventListener('pointerup', soltar);
     if (!vaga) return;
     vaga.remove(); card.classList.remove('pego'); card.style.transform = ''; iniMexendo = false; som('soltar');
-    flipIni(grade, () => { soltarGradeIni(grade); c.x = alvo.x; c.y = alvo.y; acomodarIni(c); redesenharGrade(grade); salvarInicio(); });
+    flipIni(grade, () => { soltarGradeIni(grade); c.x = alvo.x; c.y = c.y0 = alvo.y; acomodarIni(c); redesenharGrade(grade); salvarInicio(); });
   };
   addEventListener('pointermove', mover); addEventListener('pointerup', soltar);
 }
@@ -393,7 +394,7 @@ function redimIni(e, grade, card, c) {
   const soltar = () => {
     removeEventListener('pointermove', mover); removeEventListener('pointerup', soltar);
     card.classList.remove('pego', 'mudando'); iniMexendo = false; som('soltar');
-    flipIni(grade, () => { soltarGradeIni(grade); Object.assign(c, { x: base.x, y: base.y }, tam); acomodarIni(c); redesenharGrade(grade); salvarInicio(); });
+    flipIni(grade, () => { soltarGradeIni(grade); Object.assign(c, { x: base.x, y: base.y, y0: base.y }, tam); acomodarIni(c); redesenharGrade(grade); salvarInicio(); });
   };
   addEventListener('pointermove', mover); addEventListener('pointerup', soltar);
 }

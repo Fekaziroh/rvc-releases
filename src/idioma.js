@@ -193,10 +193,15 @@ const EN = {
   'Os 4 primeiros aparecem no perfil': 'The first 4 show on your profile', 'Tirar da coleção': 'Remove from collection', 'Mostrar de novo': 'Show again', 'Organizar coleção': 'Organize collection',
   'Voltar ao vivo': 'Back to live', 'Pausado': 'Paused', 'Posição': 'Position', 'Twitch': 'Twitch', 'Kick': 'Kick',
   'Link do YouTube, SoundCloud, Twitch ou Kick': 'YouTube, SoundCloud, Twitch or Kick link', 'Link do YouTube, SoundCloud, Twitch ou Kick.': 'YouTube, SoundCloud, Twitch or Kick link.',
+  'Carregando prévia…': 'Loading preview…', 'Sem prévia': 'No preview', 'Parar a live': 'Stop stream',
+  'Criou este servidor': 'Created this server', 'Fundador do grupo': 'Group founder', 'No grupo desde o começo do RVC!': 'In the group since RVC! began',
+  'Veterano bronze': 'Bronze veteran', 'Veterano prata': 'Silver veteran', 'Veterano ouro': 'Gold veteran', 'Streamer bronze': 'Bronze streamer', 'Streamer prata': 'Silver streamer', 'Streamer ouro': 'Gold streamer',
+  'No grupo há 1 mês': 'In the group for 1 month', 'No grupo há 1 ano': 'In the group for 1 year', 'Tester': 'Tester', 'Colecionador': 'Collector', '5 jogos ou mais na coleção': '5 or more games in the collection',
 };
 // textos com partes que mudam (nome, número, hora...): a parte do meio é traduzida também, se der
 const EN_PADROES = [
   [/^Versões no (.+)$/, 'Versions in $1'], [/^(\d+) jogos$/, '$1 games'],
+  [/^Você entrou no (.+)\. Conexão: Automático\.$/, 'You joined $1. Connection: Automatic.'], [/^(\d+) horas ao vivo$/, '$1 hours live'], [/^No grupo há (\d+) meses$/, 'In the group for $1 months'], [/^No grupo há (\d+) anos$/, 'In the group for $1 years'],
   [/^Entrar no (.+)$/, 'Join $1'], [/^Você cutucou (.+) · (.+) às (.+)$/, 'You nudged $1 · $2 at $3'], [/^(.+) te cutucou · (.+) às (.+)$/, '$1 nudged you · $2 at $3'], [/^(\d+) · (\d+) online$/, '$1 · $2 online'], [/^Expulsar (.+)\?$/, 'Kick $1?'], [/^Banir (.+)\?$/, 'Ban $1?'], [/^Banidos · (\d+)$/, 'Banned · $1'], [/^O (.+) foi excluído\.$/, '$1 was deleted.'], [/^Você foi banido do (.+)\.$/, 'You were banned from $1.'], [/^Você foi expulso do (.+)\.$/, 'You were kicked from $1.'], [/^Você entrou no (.+)\.$/, 'You joined $1.'], [/^Sair do (.+)\?$/, 'Leave $1?'], [/^No máximo (\d+) servidores\.$/, 'Up to $1 servers.'], [/^(\d+) membros$/, '$1 members'], [/^O dono \((.+)\) pode tudo\.$/, 'The owner ($1) can do everything.'], [/^Cargo (\d+)$/, 'Role $1'], [/^(.+) liberados\.$/, '$1 freed.'], [/^Tirar (.+)$/, (_, a) => 'Remove ' + (traduzirMiolo(a) ?? a)], [/^Pacote de (.+)$/, (_, a) => (traduzirMiolo(a) ?? a) + ' pack'], [/^Volume de (.+)$/, "$1's volume"], [/^(.+) tirou você da sala\.$/, '$1 removed you from the room.'],
   [/^(.+) moveu você para (.+)\.$/, '$1 moved you to $2.'], [/^Atualizar para a (.+)$/, 'Update to $1'], [/^Conversar com (.+)$/, 'Message $1'], [/^Você: (.+)$/, 'You: $1'], [/^Você, (.+)$/, 'You, $1'], [/^Versão (\S+)$/, 'Version $1'],
   [/^RVC! (\S+) disponível$/, 'RVC! $1 available'], [/^Clique para atualizar$/, 'Click to update'], [/^Clique para procurar atualização$/, 'Click to check for updates'],

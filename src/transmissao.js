@@ -379,14 +379,14 @@ function comecarNativo() {
   st.nativo.compartilhando = true;
   registrar('info', st.soAudio ? 'live começou: só o áudio' : `live começou: ${eu.qualidade} ${eu.fps} qps (placa de vídeo)`);
   som('live');
-  clearInterval(st.previaTimer); st.previaTimer = setInterval(tirarPrevia, 60000); setTimeout(tirarPrevia, 3000);
+  clearInterval(st.previaTimer); st.previaTimer = setInterval(tirarPrevia, 30000); setTimeout(tirarPrevia, 2500);
   for (const par of st.pares.values()) enviarEstado(par);
   anunciar();
   atualizarMidia();
   render();
 }
 
-// ------------------------------------------------------------ prévia da live: uma imagem pequena a cada minuto
+// ------------------------------------------------------------ prévia da live: uma imagem pequena a cada 30 s
 // Só o código dela vai no anúncio; quem quer ver (cartão do Início, mouse em cima do AO VIVO) pede a imagem direto.
 async function tirarPrevia() {
   if (!st.nativo?.compartilhando || st.soAudio || !st.fonteSel || st.privada) { if (st.minhaPrevia) { st.minhaPrevia = null; anunciar(); } return; }
@@ -415,10 +415,20 @@ function previaAoPassar(alvo, id) {
   let pop = null, vigia = 0;
   const tirar = () => { clearInterval(vigia); st.previaHover = null; const p = pop; pop = null; if (p) UI.animar(p, [{ opacity: 1 }, { opacity: 0 }], { duration: 120 }).finished.then(() => p.remove(), () => p.remove()); };
   const mostrar = () => {
-    const img = previaDe(st.presenca.get(id));
-    if (!img) return;
-    if (!pop) { pop = el('div', 'previa-flutuante'); pop.append(el('img'), el('span', 'tag-vivo', 'AO VIVO')); document.body.append(pop); UI.animar(pop, [{ opacity: 0, transform: 'translateY(6px) scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: UI.MOLA }); }
-    pop.querySelector('img').src = img;
+    const meu = id === eu.id;
+    const p = meu ? null : st.presenca.get(id);
+    const img = meu ? st.minhaPrevia?.img : previaDe(p);
+    if (!pop) {
+      pop = el('div', 'previa-flutuante');
+      const rod = el('div', 'previa-rod');
+      rod.append(el('span', 'previa-nome', meu ? 'Sua live' : nomeNoServidor(id, p?.nome || '')));
+      pop.append(el('img'), el('div', 'previa-espera', 'Carregando prévia…'), el('span', 'tag-vivo', 'AO VIVO'), rod);
+      document.body.append(pop);
+      UI.animar(pop, [{ opacity: 0, transform: 'translateY(6px) scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: UI.MOLA });
+    }
+    pop.classList.toggle('sem-img', !img);
+    if (img) pop.querySelector('img').src = img;
+    else pop.querySelector('.previa-espera').textContent = (meu || p?.prv) ? 'Carregando prévia…' : 'Sem prévia';
     const r = alvo.getBoundingClientRect();
     pop.style.left = Math.min(innerWidth - 250, r.right + 10) + 'px';
     pop.style.top = Math.max(8, Math.min(innerHeight - 150, r.top + r.height / 2 - 70)) + 'px';

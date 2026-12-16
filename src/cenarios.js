@@ -103,12 +103,12 @@ void main(){
   // camadas de relevo
   float c0 = crista0(uv.x), a0 = smoothstep(px, -px, uv.y - c0);
   vec3 col0 = mix(vec3(.45, .62, .78), neblina, .5 + .3 * smoothstep(.0, .05, c0 - uv.y));
-  if (camada > 1.5 && camada < 2.5) sobre(col0, a0);
+  if (camada > 1.5 && camada < 2.5) sobre(col0, a0);   // a serra do fundo fica parada (é ela que dá a sensação de distância)
 
   float c1 = crista1(uv.x), a1 = smoothstep(px, -px, uv.y - c1), d1 = c1 - uv.y;
   vec3 col1 = grama(uv, d1, asp, 0., vec3(.62, .82, .42), vec3(.47, .70, .36));
   col1 = mix(col1, neblina, .45 - .15 * smoothstep(0., .04, d1));
-  if (camada > 1.5 && camada < 2.5) sobre(col1, a1);
+  if (camada > 2.5 && camada < 3.5) sobre(col1, a1);
 
   float c2 = crista2(uv.x), a2 = smoothstep(px, -px, uv.y - c2), d2 = c2 - uv.y;
   float inc2 = (crista2(uv.x + .004) - crista2(uv.x - .004)) / .008;
@@ -116,7 +116,7 @@ void main(){
   col2 *= .9 + .2 * clamp(.5 - inc2 * 2.5, 0., 1.);          // encosta virada para o sol, mais clara
   col2 += vec3(1., .97, .75) * .12 * exp(-max(d2, 0.) * 120.);         // luz na crista
   col2 = mix(col2, neblina, .22 * exp(-max(d2, 0.) * 14.));
-  if (camada > 2.5) sobre(col2, a2);
+  if (camada > 3.5) sobre(col2, a2);
 
   float c3 = crista3(uv.x), a3 = smoothstep(px, -px, uv.y - c3), d3 = c3 - uv.y;
   float inc3 = (crista3(uv.x + .004) - crista3(uv.x - .004)) / .008;
@@ -126,7 +126,7 @@ void main(){
   col3 += vec3(1., .98, .78) * .18 * exp(-max(d3, 0.) * 160.);
   col3 = mix(col3, neblina, .12 * exp(-max(d3, 0.) * 20.));
   col3 *= 1. - .18 * smoothstep(.05, .25, d3) * smoothstep(.0, 1., uv.x * .5 + .5); // canto de baixo mais fundo
-  if (camada > 2.5) sobre(col3, a3);
+  if (camada > 3.5) sobre(col3, a3);
 
   // a grama recebe a luz da hora (fim de tarde quente, noite azulada e escura)
   if (camada > 1.5) acc.rgb *= nC * (1. - .35 * noite) * mix(.74, 1., alto);
@@ -135,8 +135,23 @@ void main(){
   acc.rgb += (h1(gl_FragCoord.xy) - .5) / 140. * acc.a;
   gl_FragColor = acc;
 }`;
-  let camadas = [], mx = 0, my = 0;
-  addEventListener('mousemove', (e) => { mx = e.clientX / innerWidth * 2 - 1; my = e.clientY / innerHeight * 2 - 1; }, { passive: true });
+  let camadas = [], mx = 0, my = 0, px = 0, py = 0, tMov = 0, tPasso = 0;
+  // O mouse move as colinas a cada quadro (antes: 10 vezes por segundo, aos saltos), só enquanto elas ainda estão chegando
+  // no lugar; com o mouse parado, nada roda. As camadas são só deslocadas pela placa de vídeo (o desenho não é refeito).
+  addEventListener('mousemove', (e) => {
+    mx = e.clientX / innerWidth * 2 - 1; my = e.clientY / innerHeight * 2 - 1;
+    if (tipo === 'colina' && !tMov && camadas.length) { tPasso = performance.now(); tMov = requestAnimationFrame(moverColina); }
+  }, { passive: true });
+  function moverColina(agora) {
+    tMov = 0;
+    if (tipo !== 'colina' || document.hidden || UI.semMovimento() || fundoParado(tipo)) return;
+    const k = 1 - Math.exp(-Math.min(64, agora - tPasso) / 140); tPasso = agora; // segue o mouse com suavidade, igual em qualquer taxa de quadros
+    px += (mx - px) * k; py += (my - py) * k;
+    const [, , longe, perto] = camadas;
+    if (longe) longe.style.transform = `translate3d(${(-px * 5).toFixed(2)}px, ${(-py * 2).toFixed(2)}px, 0) scale(1.02)`;
+    if (perto) perto.style.transform = `translate3d(${(-px * 14).toFixed(2)}px, ${(-py * 5).toFixed(2)}px, 0) scale(1.04)`;
+    if (Math.abs(mx - px) + Math.abs(my - py) > .002) tMov = requestAnimationFrame(moverColina);
+  }
   function camadaColina(n, W, H) {
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const p = programa(c, FRAG_COLINA, true);
@@ -164,29 +179,26 @@ void main(){
     const [g, W, H] = tamanho(1);
     try {
       const ceu = camadaColina(0, W, H); if (ceu) g.drawImage(ceu, 0, 0);
-      // nuvens numa faixa 1,5x mais larga, que vai e volta bem devagar; morros com sobra para o parallax não mostrar a borda
-      const nuv = camadaColina(1, Math.round(W * 1.5), H), longe = camadaColina(2, W, H), perto = camadaColina(3, W, H);
-      camadas = [nuv, longe, perto].filter(Boolean);
+      // nuvens numa faixa 1,5x mais larga, que vai e volta bem devagar; colinas com sobra para o parallax não mostrar a borda
+      const nuv = camadaColina(1, Math.round(W * 1.5), H), serra = camadaColina(2, W, H), longe = camadaColina(3, W, H), perto = camadaColina(4, W, H);
+      camadas = [nuv, serra, longe, perto];
       if (nuv) nuv.style.cssText = 'width:150%;';
       if (longe) longe.style.transform = 'scale(1.02)';
       if (perto) perto.style.transform = 'scale(1.04)';
-      cv.after(...camadas);
+      for (const c of camadas) if (c && c !== serra) c.style.willChange = 'transform';
+      cv.after(...camadas.filter(Boolean));
     } catch (e) { registrar('aviso', 'colina: ' + e.message); }
-    // ~10 qps só para mover as camadas (o desenho não é refeito); parado, escondido ou no modo calmo: nada
-    let px = 0, py = 0;
+    // as nuvens andam sozinhas, bem devagar (~10 qps basta); parado, escondido ou no modo calmo: nada
+    px = mx; py = my;
     const passo = () => {
       if (tipo !== 'colina') return;
       const parado = document.hidden || UI.semMovimento() || fundoParado(tipo);
-      if (!parado) {
-        const [nuv, longe, perto] = camadas;
-        if (nuv) nuv.style.transform = `translateX(${(-50 / 3 + 50 / 3 * Math.sin(performance.now() / 48000)).toFixed(3)}%)`; // a faixa tem 1,5x a tela: anda no máximo 1/3 dela (com 50% sobrava um pedaço sem nuvem)
-        px += (mx - px) * .25; py += (my - py) * .25;
-        if (longe) longe.style.transform = `translate(${(-px * 4).toFixed(2)}px, ${(-py * 2).toFixed(2)}px) scale(1.02)`;
-        if (perto) perto.style.transform = `translate(${(-px * 11).toFixed(2)}px, ${(-py * 4).toFixed(2)}px) scale(1.04)`;
-      }
+      const nuv = camadas[0];
+      if (!parado && nuv) nuv.style.transform = `translate3d(${(-50 / 3 + 50 / 3 * Math.sin(performance.now() / 48000)).toFixed(3)}%, 0, 0)`; // a faixa tem 1,5x a tela: anda no máximo 1/3 dela
       tAnim = setTimeout(passo, parado ? 1500 : 100);
     };
     passo();
+    if (camadas.length) { tPasso = performance.now(); tMov ||= requestAnimationFrame(moverColina); }
   }
 
   // ------------------------------------------------------------ Onda XMB: faixas de luz lisas, com brilho, na cor do mês
@@ -249,7 +261,7 @@ void main(){
     tipo = novo; clearTimeout(tAnim);
     cv?.remove(); cv = null; // canvas novo a cada troca (um é 2D, o outro WebGL)
     for (const c of camadas) c?.remove();
-    camadas = [];
+    camadas = []; cancelAnimationFrame(tMov); tMov = 0;
     if (!tipo) return;
     montar();
     (tipo === 'colina' ? colina : xmb)();

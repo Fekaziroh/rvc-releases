@@ -49,8 +49,9 @@ function render() {
     larguraPrimeiraPalavra($('cv-sala'), nomeCv);
 
     const bt = $('btn-tela');
-    bt.replaceChildren(icone(transmitindo() ? 'telaVivo' : 'tela'));
-    bt.title = transmitindo() ? 'Parar transmissão' : 'Transmitir tela';
+    bt.replaceChildren(icone(transmitindo() ? 'telaParar' : 'tela'));
+    bt.title = transmitindo() ? 'Parar a live' : 'Transmitir tela';
+    bt.setAttribute('aria-label', bt.title);
     bt.classList.toggle('ao-vivo', transmitindo());
     renderBotaoCamera();
   } else { st.privInicio = 0; tempoPrivada(); renderInicio(); renderAgora(); }
@@ -164,7 +165,7 @@ function renderInicio() {
     const vivo = s.membros.find((m) => m.transmitindo && !m.eu);
     if (s.membros.some((m) => m.transmitindo)) {
       const tv = el('span', 'tag-vivo', 'AO VIVO');
-      if (vivo) { tv.classList.add('clicavel'); tv.dataset.dica = 'Assistir'; tv.onclick = (e) => { e.stopPropagation(); assistirLive(s.id, s.nome, vivo.id); }; }
+      if (vivo) { tv.classList.add('clicavel'); tv.onclick = (e) => { e.stopPropagation(); assistirLive(s.id, s.nome, vivo.id); }; previaAoPassar(tv, vivo.id); }
       t.append(tv);
     }
     b.append(t);
@@ -287,7 +288,8 @@ function renderSalas() {
           i.append(av, pintarNome(el('span', 'n' + (m.eu ? ' voce' : ''), nomeNoServidor(m.id, m.nome)), m, true));
           if (m.transmitindo) {
             const tv = el('span', 'tag-vivo', 'AO VIVO');
-            if (!m.eu) { tv.classList.add('clicavel'); tv.dataset.dica = 'Assistir'; tv.onclick = (e) => { e.stopPropagation(); assistirLive(s.id, s.nome, m.id); }; previaAoPassar(i, m.id); }
+            if (!m.eu) { tv.classList.add('clicavel'); tv.onclick = (e) => { e.stopPropagation(); assistirLive(s.id, s.nome, m.id); }; }
+            previaAoPassar(tv, m.eu ? eu.id : m.id);
             i.append(tv);
           }
           if (m.mudo) i.append(icone('micOff', 'mini off', 'Microfone desligado'));
