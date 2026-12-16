@@ -98,7 +98,7 @@ function resumoMsg(m) {
   if (m.enq) return 'Enquete: ' + m.enq.perg;
   if (m.ev) return 'Evento: ' + m.ev.titulo;
   if (m.gk) return 'Chave do GIF';
-  if (m.txt) return m.txt;
+  if (m.txt) return semTokensEmoji(m.txt);
   const a = m.anexo;
   if (!a) return '';
   if (a.fig) return 'Figurinha';
@@ -262,7 +262,7 @@ const janelaAtiva = () => document.visibilityState === 'visible' && document.has
 // ------------------------------------------------------------ enviar
 /** extra: { resp } (respondendo a uma mensagem) ou { enc: true } (encaminhada). */
 async function enviarMsg(id, txt, anexo, extra = {}) {
-  txt = (txt || '').trim().slice(0, MAX_TEXTO);
+  txt = trocarEmojisSrv((txt || '').trim(), id).slice(0, MAX_TEXTO);
   if (!txt && !anexo && !extra.enq && !extra.ev) return;
   const c = await carregarConv(id);
   const para = id.startsWith('p:') ? [id.slice(2)] : id.startsWith('g:') ? outrosDoGrupo(id) : grupoDoVisto();
@@ -365,7 +365,7 @@ function acharMsg(id, msgId) { return convs.get(id)?.msgs.find((x) => x.id === m
 function salaDe(id) { return id.startsWith('s:') ? id.slice(2) : undefined; }
 
 async function editarMsg(id, m, txt) {
-  txt = (txt || '').trim().slice(0, MAX_TEXTO);
+  txt = trocarEmojisSrv((txt || '').trim(), id).slice(0, MAX_TEXTO);
   if (m.de !== eu.id || !txt || txt === m.txt) return;
   m.txt = txt; m.ed = Date.now();
   await assinarMsg(m);
@@ -425,7 +425,7 @@ function receberMudanca(m) {
   if (m.apagar) { x.apagada = true; x.txt = ''; delete x.anexo; }
   else { const t = texto(m.txt, MAX_TEXTO).trim(); if (!t) return; x.txt = t; }
   const d = eu.dms[m.de];
-  if (id.startsWith('p:') && d && convs.get(id).msgs.at(-1) === x) { d.previa = x.apagada ? 'Mensagem apagada' : x.txt.slice(0, 60); salvarEmBreve(); }
+  if (id.startsWith('p:') && d && convs.get(id).msgs.at(-1) === x) { d.previa = x.apagada ? 'Mensagem apagada' : semTokensEmoji(x.txt).slice(0, 60); salvarEmBreve(); }
   gravarConv(convs.get(id));
   renderConversas();
 }
@@ -477,7 +477,7 @@ function encaminharMsg(ancora, m) {
 }
 /** Responder: guarda a mensagem no painel e mostra a faixa "Respondendo a ..." em cima do campo. */
 function responderMsg(box, m) {
-  box._resp = { id: m.id, nome: m.de === eu.id ? eu.nome : st.presenca.get(m.de)?.nome || m.nome, txt: (m.txt || (m.anexo ? m.anexo.original : '')).slice(0, 120) };
+  box._resp = { id: m.id, nome: m.de === eu.id ? eu.nome : st.presenca.get(m.de)?.nome || m.nome, txt: semTokensEmoji(m.txt || (m.anexo ? m.anexo.original : '')).slice(0, 120) };
   renderResposta(box);
   box._campo.focus();
 }
@@ -1172,7 +1172,7 @@ function montarPainel(box) {
   anexar.onclick = () => menuClipe(anexar, arq, id());
   // pelo clipe também passa pela faixa de confirmação (com legenda), como colar e arrastar; documento vai direto
   arq.onchange = () => { if (arq._doc) for (const f of arq.files) mandarArquivo(id(), f, null, { doc: true }); else adicionarPendentes(box, [...arq.files]); arq.value = ''; };
-  emoji.onclick = () => abrirEmojis(emoji, campo);
+  emoji.onclick = () => abrirEmojis(emoji, campo, { srv: srvDaConv(id()) });
   gif.onclick = () => abrirGifs(gif, id);
   fig.onclick = () => abrirFigurinhas(fig, id);
   tocar.onclick = () => abrirTocador(tocar);
@@ -1612,7 +1612,7 @@ function desenharMsg(m, cont, id, proxima, fim = true) {
   if (m.apagada) corpo.append(el('p', 'apagada', 'Mensagem apagada'));
   if (m.gk && !m.apagada) corpo.append(desenharChaveGif(m, minha));
   if (m.txt && !m.enq && !m.ev && !m.gk) { // enquete, evento e chave do GIF: o texto é só a reserva para versão antiga
-    const p = textoComLinks(m.txt);
+    const p = textoComLinks(m.txt, m.de);
     if (p._mencionouVoce && !minha) d.classList.add('menciona-voce');
     if (m.ed) { const e = el('span', 'editada', '(editada)'); e.title = dataCompleta(m.ed); p.append(e); }
     corpo.append(p);
@@ -1691,7 +1691,7 @@ function desenharReacoes(id, m) {
 function editarNaTela(d, id, m) {
   const p = d.querySelector('.corpo > p');
   if (!p) return;
-  const campo = el('textarea', 'editar-msg'); campo.value = m.txt; campo.maxLength = MAX_TEXTO;
+  const campo = el('textarea', 'editar-msg'); campo.value = semTokensEmoji(m.txt); campo.maxLength = MAX_TEXTO;
   const dica = el('span', 'sub', 'Enter salva · Esc cancela');
   p.replaceWith(campo); campo.after(dica);
   campo.style.height = Math.min(160, campo.scrollHeight + 2) + 'px';
@@ -1829,20 +1829,23 @@ function textoComMencoes(p, t) {
   }
   if (i < t.length) p.append(t.slice(i));
 }
-function textoComLinks(t) {
+function textoComLinks(t, de) {
   const p = el('p');
-  let i = 0;
+  let i = 0, emj = 0;
+  // emojis do servidor (<:nome:arquivo>) viram imagem; o resto segue para menções
+  const pedaco = (x) => { emj += textoComEmojisSrv(p, x, textoComMencoes, de); };
   for (const m of t.matchAll(RE_LINK)) {
-    if (m.index > i) textoComMencoes(p, t.slice(i, m.index));
+    if (m.index > i) pedaco(t.slice(i, m.index));
     const a = el('a', 'link', m[0]);
     a.href = '#'; a.title = m[0];
     a.onclick = (e) => { e.preventDefault(); invoke('abrir_url', { url: m[0] }).catch(() => {}); };
     p.append(a);
     i = m.index + m[0].length;
   }
-  if (i < t.length) textoComMencoes(p, t.slice(i));
+  if (i < t.length) pedaco(t.slice(i));
   // só emojis (até 3): maiores, como nos apps de conversa
-  if (/^(\p{Extended_Pictographic}|‍|️|\s){1,12}$/u.test(t) && [...t.matchAll(/\p{Extended_Pictographic}/gu)].length <= 3) p.classList.add('so-emoji');
+  const t2 = emj ? t.replace(RE_TOKEN_EMOJI, '\uE000') : t, n2 = [...t2.matchAll(/\p{Extended_Pictographic}|\uE000/gu)].length;
+  if (/^(\p{Extended_Pictographic}|‍|️|\uE000|\s){1,12}$/u.test(t2) && n2 <= 3) p.classList.add('so-emoji');
   return p;
 }
 

@@ -220,6 +220,10 @@ async function entrarTesteMic() {
   sel.replaceChildren(new Option('Padrão do Windows', ''));
   for (const d of lista) if (d.kind === 'audioinput' && d.deviceId !== 'default' && d.deviceId !== 'communications') sel.append(new Option(d.label || 'Microfone', d.deviceId));
   sel.value = [...sel.options].some((o) => o.value === eu.mic) ? eu.mic : '';
+  const sai = $('bv-sel-saida');
+  sai.replaceChildren(new Option('Padrão do Windows', ''));
+  for (const d of lista) if (d.kind === 'audiooutput' && d.deviceId !== 'default' && d.deviceId !== 'communications') sai.append(new Option(d.label || 'Fone ou caixa', d.deviceId));
+  sai.value = [...sai.options].some((o) => o.value === eu.saida) ? eu.saida : '';
   clearInterval(bv.relogio);
   bv.relogio = setInterval(medidorBv, 50);
 }
@@ -261,8 +265,13 @@ function estadoBv(id, tipo, titulo, txt) {
 function renderBvPronto() {
   $('bv-grupo').textContent = eu.grupo.nome || GRUPO_PADRAO;
   const pessoas = [...st.presenca.values()];
+  const via = eu.conexao === 'ipv6' ? 'IPv6' : eu.conexao === 'meuip' ? 'IP público' : eu.redeVirtual === 'tailscale' ? 'Tailscale' : 'Radmin';
   if (!conectado()) estadoBv('bv-estado-radmin', 'erro', semConexao(), '');
-  else estadoBv('bv-estado-radmin', 'ok', 'Radmin conectado.', pessoas.length ? `${pessoas.length} online.` : '');
+  else estadoBv('bv-estado-radmin', 'ok', `${via} conectado.`, pessoas.length ? `${pessoas.length} online.` : '');
+  // sem VPN: escolhe o caminho e cola o código de um amigo aqui mesmo (depois de aparecer, fica até o fim)
+  if (!st.rede.ip || ['ipv6', 'meuip'].includes(eu.conexao)) bv.conexao = true;
+  $('bv-conexao').classList.toggle('oculto', !bv.conexao);
+  for (const b of $('bv-seg-conexao').children) b.classList.toggle('sel', b.dataset.conexao === (['ipv6', 'meuip'].includes(eu.conexao) ? eu.conexao : 'auto'));
   const box = $('bv-amigos');
   box.replaceChildren(...pessoas.slice(0, 12).map((p) => { const d = el('div', 'bv-amigo'); d.append(avatar(p, 'mini'), p.nome); return d; }));
 }
@@ -295,6 +304,20 @@ function ligarBoasVindas() {
   $('bv-bio').addEventListener('change', () => { eu.bio = $('bv-bio').value.trim().slice(0, 80); salvarEmBreve(); anunciar(); });
   $('bv-sel-mic').onchange = () => { eu.mic = $('bv-sel-mic').value; salvarEmBreve(); trocarMic(); bv.falou = false; bv.silencioDesde = null; };
   $('bv-ouvir').onclick = () => alternarOuvirMic($('bv-ouvir'));
+  for (const b of $('bv-seg-conexao').children) b.onclick = () => {
+    if (eu.conexao === b.dataset.conexao) return;
+    eu.conexao = b.dataset.conexao; aplicarConexao(); renderBvPronto();
+  };
+  $('bv-codigo').addEventListener('input', () => $('bv-codigo').classList.remove('erro'));
+  $('bv-codigo').onchange = () => {
+    const c = $('bv-codigo').value.trim();
+    if (!c) return;
+    if (!lerCodigo(c)) { $('bv-codigo').classList.add('erro'); return; }
+    if (!eu.codigos.includes(c)) eu.codigos = [...eu.codigos, c].slice(-32);
+    if (eu.conexao === 'radmin') { eu.conexao = 'auto'; aplicarConexao(); }
+    definirAmigos(); salvarEmBreve(); renderBvPronto();
+  };
+  $('bv-sel-saida').onchange = () => { eu.saida = $('bv-sel-saida').value; salvarEmBreve(); aplicarSaida(); };
   // "abrir com o Windows" só no perfil principal (cópias de teste não entram no registro do Windows)
   $('bv-autostart-linha').classList.toggle('oculto', st.rede.perfil !== 'principal');
 }
@@ -1621,8 +1644,10 @@ function ligarBotoes() {
   $('btn-fone').onclick = () => alternarSurdo();
   $('btn-tela').onclick = () => (transmitindo() ? pararTela() : abrirTransmitir());
   $('btn-sair').onclick = () => sairSala();
+  $('btn-sons').replaceChildren(icone('sons'));
+  $('btn-sons').onclick = () => abrirSons($('btn-sons'));
   const cvTxt = $('cartao-voz').querySelector('.cv-texto');
-  cvTxt.onclick = irParaChamada; cvTxt.dataset.dica = 'Ir para a chamada';
+  cvTxt.onclick = irParaChamada; // sem dica: o clique já leva para a chamada; o ping fica nas barrinhas
 
   $('chk-som').onchange = () => {
     st.somPc = $('chk-som').checked;

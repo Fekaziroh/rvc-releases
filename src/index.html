@@ -37,6 +37,7 @@
           <small class="cv-linha"><span id="cv-sala"></span></small>
         </div>
         <button id="btn-camera" class="gota" type="button"></button>
+        <button id="btn-sons" class="gota" type="button" aria-label="Sons" data-dica="Sons"></button>
         <button id="btn-tela" class="gota" title="Transmitir tela" aria-label="Transmitir tela"></button>
         <button id="btn-sair" class="gota perigo" title="Sair da sala" aria-label="Sair da sala"></button>
       </div>
@@ -185,6 +186,7 @@
         </div>
         <div class="medidor bv-medidor"><div id="bv-nivel" class="medidor-nivel"></div><div id="bv-linha" class="medidor-linha"></div></div>
         <div class="bv-estado" id="bv-estado-mic"></div>
+        <label class="bv-campo">Saída <select class="bv-entrada" id="bv-sel-saida"></select></label>
         <span class="rotulo">Falar</span>
         <div class="segmentos" id="bv-fala">
           <button type="button" class="segmento" data-fala="voz">Detecção automática</button>
@@ -211,6 +213,11 @@
         <h2>Tudo pronto</h2>
         <p class="bv-txt">Você está no grupo <b id="bv-grupo"></b>.</p>
         <div class="bv-estado" id="bv-estado-radmin"></div>
+        <div class="bv-conexao oculto" id="bv-conexao">
+          <span class="rotulo">Conexão</span>
+          <div class="segmentos" id="bv-seg-conexao"><button type="button" class="segmento" data-conexao="auto">Automática</button><button type="button" class="segmento" data-conexao="ipv6">Só IPv6</button><button type="button" class="segmento" data-conexao="meuip">IP público</button></div>
+          <label class="bv-campo">Código de um amigo <input class="bv-entrada mono" id="bv-codigo" maxlength="40" autocomplete="off" spellcheck="false" placeholder="RVC-..."></label>
+        </div>
         <div class="bv-amigos" id="bv-amigos"></div>
       </section>
 
@@ -743,6 +750,7 @@
   <script src="cenarios.js"></script>
   <script src="temas.js"></script>
   <script src="inicio.js"></script>
+  <script src="pacote.js"></script>
   <script src="config.js"></script>
   <script src="servidor.js"></script>
   <script src="app.js"></script>

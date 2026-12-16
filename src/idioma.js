@@ -197,6 +197,13 @@ const EN = {
   'Criou este servidor': 'Created this server', 'Fundador do grupo': 'Group founder', 'No grupo desde o começo do RVC!': 'In the group since RVC! began',
   'Veterano bronze': 'Bronze veteran', 'Veterano prata': 'Silver veteran', 'Veterano ouro': 'Gold veteran', 'Streamer bronze': 'Bronze streamer', 'Streamer prata': 'Silver streamer', 'Streamer ouro': 'Gold streamer',
   'No grupo há 1 mês': 'In the group for 1 month', 'No grupo há 1 ano': 'In the group for 1 year', 'Tester': 'Tester', 'Colecionador': 'Collector', '5 jogos ou mais na coleção': '5 or more games in the collection',
+  'Remover emoji': 'Remove emoji', 'Remover som': 'Remove sound', 'Ouvir só para mim': 'Preview for me', 'Adicionar emoji': 'Add emoji', 'Nome do emoji': 'Emoji name',
+  'Nome do som': 'Sound name', 'Novo emoji': 'New emoji', 'Saída': 'Output', 'Código de um amigo': "A friend's code", 'Fone ou caixa': 'Headphones or speakers',
+  'Entre numa chamada para tocar.': 'Join a call to play.', 'Som ainda não chegou.': 'Sound not downloaded yet.', 'Som grande demais (máximo 1 MB).': 'Sound too large (1 MB max).',
+  'Use MP3, OGG, WAV, M4A ou WEBM.': 'Use MP3, OGG, WAV, M4A or WEBM.', 'Não foi possível abrir o som.': "Couldn't open the sound.", 'Som longo demais (máximo 8 s).': 'Sound too long (8 s max).',
+  'Não foi possível adicionar o som.': "Couldn't add the sound.", 'Não foi possível adicionar o emoji.': "Couldn't add the emoji.", 'Emoji grande demais (máximo 256 KB).': 'Emoji too large (256 KB max).',
+  'Imagem grande demais.': 'Image too large.', 'De 2 a 24 letras, números ou _': '2 to 24 letters, numbers or _', 'Já existe um emoji com esse nome': 'An emoji with this name already exists',
+  'Volume dos sons': 'Sounds volume', 'IPv6 conectado.': 'IPv6 connected.', 'IP público conectado.': 'Public IP connected.', 'Tailscale conectado.': 'Tailscale connected.',
 };
 // textos com partes que mudam (nome, número, hora...): a parte do meio é traduzida também, se der
 const EN_PADROES = [

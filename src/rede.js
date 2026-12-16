@@ -159,6 +159,7 @@ async function iniciar() {
   eu.servidor = servidorValido(eu.servidor);
   if (eu.servidor?.id) eu.servidor = null;
   eu.servidores = servidoresValidos(eu.servidores);
+  validarPacotes(); // emojis e sons dos servidores (depois dos servidores: só os de que ainda sou)
   eu.srvsFim = (Array.isArray(eu.srvsFim) ? eu.srvsFim : []).map((f) => ({ rec: servidorValido(f?.rec), ate: Number(f?.ate) })).filter((f) => f.rec?.fim && f.ate > Date.now()).slice(-10);
   eu.barraSrvs = (Array.isArray(eu.barraSrvs) ? eu.barraSrvs : []).filter((x) => x === 'geral' || idServidorOk(x)).slice(0, BARRA_MAX);
   st.srv = srvExtra(eu.srvAtual) ? eu.srvAtual : 'geral';
@@ -277,6 +278,7 @@ function anunciar() {
       ...atividadeParaAnunciar(), // jogando, ouvindo, coleção de jogos
       gn: gradValido(eu.gradNome) || undefined, gp: gradValido(eu.gradPerfil) || undefined, // gradientes do nome e do perfil
       mo: minhaMoldura() || undefined, fn: fonteValida(eu.fonteNome) || undefined, eb: bolhaValida(eu.estiloBolha) || undefined, bp: eu.estiloBolha === 'pers' ? bolhaPersValida(eu.bolhaPers) || BOLHA_PERS_PADRAO : undefined, bannerId: bannerValido(eu.banner) ? eu.bannerId : undefined, pl: eu.placa && (bannerValido(eu.banner) || bannerValido(eu.placaImg)) ? 1 : undefined, plId: eu.placa && bannerValido(eu.placaImg) ? eu.placaImgId : undefined, dg: eu.desde ? Math.floor(eu.desde / 864e5) : undefined, hl: eu.horasLive >= 36e5 ? Math.floor(eu.horasLive / 36e5) : undefined,
+      xp: pacotesParaAnunciar(), // versão dos emojis e sons de cada servidor (quem tem diferente pede a lista)
   }).then((dados) => { if (dados && vez === grupoCifra.vez) return invoke('anunciar', { dados }); }).catch(() => {});
 }
 
@@ -552,6 +554,7 @@ function aoReceberPresenca({ ip, dados: d }) {
   if (d.teste && typeof lembrarChave === 'function') lembrarChave(d.id, p.pk, null); // cópias de teste: só na memória
   if (!st.presenca.size) performance.mark('1o-online');
   st.presenca.set(d.id, p);
+  verPacotes(d.xp, p);
   if (d.teste) esquecerTeste(d.id); else lembrarPessoa(p);
   receberTags(d);
   pedirFoto(p);
@@ -819,6 +822,7 @@ function removerServidor(id, canais, msg) {
     invoke('conversa_apagar', { conv: 's:' + c.id }).catch(() => {});
   }
   eu.servidores = eu.servidores.filter((e) => e.id !== id);
+  if (eu.pacotes) delete eu.pacotes[id];
   eu.barraSrvs = eu.barraSrvs.filter((x) => x !== id);
   if (st.srv === id) trocarServidor('geral');
   if (msg) aviso(msg);
@@ -1106,7 +1110,8 @@ async function receberSinal(ev) {
 // Limite por pessoa e por tipo (quantas vezes, em quantos segundos): um app modificado não consegue inundar este
 // com ligações, reações, edições, pedidos de histórico ou de foto. O que passar disso é ignorado (e registrado uma vez).
 const LIMITES = { convite: [2, 10], 'pedir-foto': [3, 30], 'pedir-banner': [6, 30], 'pedir-foto-grupo': [3, 30], 'pedir-previa': [4, 30], 'pedir-capa': [6, 30], 'pedir-icones': [4, 60], amizade: [6, 30], 'amigos-comum': [6, 30], 'amigos-comum-r': [6, 30], 'hist-pedir': [4, 10], 'msg-reagir': [30, 10],
-  'msg-mudar': [20, 10], 'msg-fixar': [10, 10], 'chave-gif': [2, 60], msg: [40, 10], digitando: [12, 5], mover: [6, 10], tirar: [6, 10] };
+  'msg-mudar': [20, 10], 'msg-fixar': [10, 10], 'chave-gif': [2, 60], msg: [40, 10], digitando: [12, 5], mover: [6, 10], tirar: [6, 10],
+  'pacote-pedir': [6, 30], pacote: [8, 30], 'som-tocar': [5, 10] };
 const contagens = new Map();
 function passouDoLimite(de, tipo) {
   const lim = LIMITES[tipo];
@@ -1158,6 +1163,9 @@ function aoReceberSinal({ ip, msg }) {
   if (m.tipo === 'capa') { if (pres) receberCapa(m); return; }
   if (m.tipo === 'pedir-icones') { if (pres) enviarIcones(ip, Number(m.porta) | 0); return; }
   if (m.tipo === 'icones') { if (pres) receberIcones(m); return; }
+  if (m.tipo === 'pacote-pedir') { enviarPacote(ip, Number(m.porta) | 0, pres, m.srv); return; }
+  if (m.tipo === 'pacote') { receberPacote(m, pres); return; }
+  if (m.tipo === 'som-tocar') { receberSomPk(m, pres); return; }
   if (m.tipo === 'amizade') { receberAmizade(m); return; }
   if (m.tipo === 'amigos-comum' || m.tipo === 'amigos-comum-r') { receberAmigosEmComum(m, ip); return; }
   if (tratarSinalConversa(m, ip)) return;

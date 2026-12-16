@@ -16,8 +16,9 @@ function fecharEmojis() { const p = painelEmoji; painelEmoji = null; if (p) some
 document.addEventListener('pointerdown', (e) => { if (painelEmoji && !painelEmoji.contains(e.target) && !e.target.closest('[data-abre-emoji]')) fecharEmojis(); }, true);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && painelEmoji) { e.stopPropagation(); fecharEmojis(); } }, true);
 
-/** Abre o seletor ao lado do botão; cada emoji escolhido vai para o campo, onde o cursor está. */
-function abrirEmojis(botao, campo) {
+/** Abre o seletor ao lado do botão; cada emoji escolhido vai para o campo, onde o cursor está.
+ *  op.srv: servidor dos emojis personalizados (só na caixa de mensagem). */
+function abrirEmojis(botao, campo, op = {}) {
   if (painelEmoji) { const era = painelEmoji._botao === botao; fecharEmojis(); if (era) return; }
   botao.dataset.abreEmoji = '1';
   const p = el('div', 'painel-emoji');
@@ -27,7 +28,8 @@ function abrirEmojis(botao, campo) {
   const titulo = el('div', 'emoji-titulo');
   const busca = el('input', 'emoji-busca'); busca.type = 'search'; busca.placeholder = 'Buscar emoji'; busca.setAttribute('aria-label', 'Buscar emoji');
   const recentes = () => (Array.isArray(eu.emojisRecentes) ? eu.emojisRecentes : []).slice(0, 24);
-  const cats = [['🕘', 'Recentes', null], ...EMOJI_CATS];
+  const srv = op.srv || null;
+  const cats = [['🕘', 'Recentes', null], ...(srv ? [['✨', 'Servidor', 'srv']] : []), ...EMOJI_CATS];
   const botoes = (itens, vazio) => grade.replaceChildren(...(itens.length ? itens.map((e) => {
     const b = el('button', 'emoji-b', e); b.type = 'button';
     b.title = EMOJI_NOMES.get(e)?.split(' ').slice(0, 2).join(' ') || '';
@@ -38,7 +40,11 @@ function abrirEmojis(botao, campo) {
     const [, nome, lista] = cats[i];
     busca.value = '';
     titulo.textContent = nome;
-    botoes(lista ? lista.split(' ') : recentes(), 'Nenhum recente');
+    if (lista === 'srv') {
+      const l = itensEmojiSrv(srv, escolher, () => mostrar(i));
+      grade.replaceChildren(...(l.length ? l : [el('span', 'emoji-vazio', 'Nenhum emoji')]));
+      p._redesenharSrv = () => { if (titulo.textContent === nome) mostrar(i); };
+    } else botoes(lista ? lista.split(' ') : recentes(), 'Nenhum recente');
     grade.scrollTop = 0;
     for (const [j, a] of [...abas.children].entries()) a.classList.toggle('sel', j === i);
   };
@@ -54,6 +60,11 @@ function abrirEmojis(botao, campo) {
     titulo.textContent = 'Resultados';
     for (const a of abas.children) a.classList.remove('sel');
     botoes(achados, 'Nenhum emoji');
+    // emojis do servidor com o nome procurado vêm primeiro
+    if (srv) {
+      const meus = itensEmojiSrv(srv, escolher, () => {}).filter((b) => b.classList.contains('emoji-b-srv') && termos.every((t) => b.title.includes(t)));
+      if (meus.length) { grade.querySelector('.emoji-vazio')?.remove(); grade.prepend(...meus); }
+    }
     grade.scrollTop = 0;
   };
   busca.onkeydown = (ev) => {
@@ -66,6 +77,7 @@ function abrirEmojis(botao, campo) {
     campo.focus();
     campo.dispatchEvent(new Event('input', { bubbles: true }));
     if (campo.tagName === 'INPUT') campo.dispatchEvent(new Event('change', { bubbles: true }));
+    if (e.startsWith(':')) return; // emoji do servidor não entra nos recentes
     eu.emojisRecentes = [e, ...recentes().filter((x) => x !== e)].slice(0, 24);
     salvarEmBreve();
   };

@@ -419,19 +419,23 @@ function previaAoPassar(alvo, id) {
     const p = meu ? null : st.presenca.get(id);
     const img = meu ? st.minhaPrevia?.img : previaDe(p);
     if (!pop) {
+      // balão saindo do AO VIVO: o < aponta para o selo, a borda vermelha diz que é ao vivo
       pop = el('div', 'previa-flutuante');
-      const rod = el('div', 'previa-rod');
+      const quadro = el('div', 'previa-quadro'), rod = el('div', 'previa-rod');
       rod.append(el('span', 'previa-nome', meu ? 'Sua live' : nomeNoServidor(id, p?.nome || '')));
-      pop.append(el('img'), el('div', 'previa-espera', 'Carregando prévia…'), el('span', 'tag-vivo', 'AO VIVO'), rod);
+      quadro.append(el('img'), el('div', 'previa-espera', 'Carregando prévia…'), rod);
+      pop.append(quadro);
       document.body.append(pop);
       UI.animar(pop, [{ opacity: 0, transform: 'translateY(6px) scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: UI.MOLA });
     }
     pop.classList.toggle('sem-img', !img);
     if (img) pop.querySelector('img').src = img;
     else pop.querySelector('.previa-espera').textContent = (meu || p?.prv) ? 'Carregando prévia…' : 'Sem prévia';
-    const r = alvo.getBoundingClientRect();
-    pop.style.left = Math.min(innerWidth - 250, r.right + 10) + 'px';
-    pop.style.top = Math.max(8, Math.min(innerHeight - 150, r.top + r.height / 2 - 70)) + 'px';
+    const r = alvo.getBoundingClientRect(), meio = r.top + r.height / 2;
+    const topo = Math.max(8, Math.min(innerHeight - 150, meio - 68));
+    pop.style.left = Math.min(innerWidth - 254, r.right + 12) + 'px';
+    pop.style.top = topo + 'px';
+    pop.style.setProperty('--seta', Math.max(14, Math.min(121, meio - topo)) + 'px');
   };
   // a lista pode ser redesenhada com o mouse em cima (aí o mouseleave não chega): confere enquanto está aberta
   alvo.addEventListener('mouseenter', () => { st.previaHover = { id, mostrar }; mostrar(); clearInterval(vigia); vigia = setInterval(() => { if (!alvo.isConnected || !alvo.matches(':hover')) tirar(); }, 400); });
