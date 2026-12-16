@@ -85,6 +85,8 @@ function aplicarColunas() {
   const c = eu.colunas;
   app.classList.toggle('sr', c.salas);
   app.classList.toggle('or', c.online);
+  // janela estreita: a da direita fica em trilho para o meio caber; abrir faz ela aparecer por cima do meio
+  app.classList.toggle('online-solta', estreita.matches && !!st.onlineSolta);
   const meio = meioRecolhido();
   app.classList.toggle('mr', meio);
   $('palco').inert = meio;
@@ -92,6 +94,7 @@ function aplicarColunas() {
 
 function alternarColuna(k) {
   if (k === 'meio') { if (meioTemConteudo()) st.meioFechado = !st.meioFechado; else st.meioAberto = !st.meioAberto; }
+  else if (k === 'online' && estreita.matches) st.onlineSolta = !st.onlineSolta; // não mexe no que fica salvo para a janela larga
   else { eu.colunas[k] = !eu.colunas[k]; salvarEmBreve(); }
   aplicarColunas();
   renderTrilhos();
@@ -118,7 +121,8 @@ function ligarArrastoColuna(col, k, lado) {
     if (e.button !== 0) return;
     e.preventDefault();
     alca.setPointerCapture(e.pointerId);
-    const x0 = e.clientX, recolhida = !!eu.colunas[k];
+    const solta = k === 'online' && estreita.matches; // janela estreita: abre por cima, sem mexer na grade
+    const x0 = e.clientX, recolhida = solta ? !st.onlineSolta : !!eu.colunas[k];
     // fechar: puxa para a borda da janela; abrir: puxa para dentro
     const sentido = recolhida ? -lado : lado;
     let dx = 0;
@@ -131,6 +135,8 @@ function ligarArrastoColuna(col, k, lado) {
       const bruto = (ev.clientX - x0) * sentido;                  // >0 = no sentido certo
       dx = bruto > 0 ? bruto : bruto * 0.25;                     // contra o sentido: quase não anda
       const elastico = dx <= 180 ? dx : 180 + Math.sqrt(dx - 180) * 4;
+      alca.classList.toggle('pronta', dx > 70);
+      if (solta) return;
       const w = Math.max(48, w0 + (recolhida ? elastico : -elastico));
       app.style.gridTemplateColumns = faixas.map((f, j) => (j === i ? w.toFixed(1) + 'px' : j === 1 ? 'minmax(0, 1fr)' : f)).join(' ');
       alca.classList.toggle('pronta', dx > 70);
@@ -159,7 +165,12 @@ function botaoTrilho(cls, nomeIcone, titulo, acao) {
 
 // janela estreita (até 980 px): a coluna de online aparece como trilho, mesmo sem estar recolhida
 const estreita = matchMedia('(max-width: 980px)');
-estreita.addEventListener('change', () => renderTrilhos());
+estreita.addEventListener('change', () => { st.onlineSolta = false; aplicarColunas(); renderTrilhos(); });
+// a coluna solta fecha ao clicar fora dela (no meio, na outra coluna...)
+document.addEventListener('pointerdown', (e) => {
+  if (!st.onlineSolta || $('coluna-online').contains(e.target) || e.target.closest?.('.menu, .dica, dialog, #cartao-perfil')) return;
+  st.onlineSolta = false; aplicarColunas(); renderTrilhos();
+}, true);
 function renderTrilhos() {
   if (eu.colunas.salas) renderTrilhoSalas();
   if (eu.colunas.online || estreita.matches) renderTrilhoPessoas();

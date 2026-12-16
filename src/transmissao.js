@@ -1139,7 +1139,14 @@ function alturaParaTaxa(kbps, atual) {
   return 0;
 }
 
+/** Um tique por vez: as estatísticas da live às vezes levam mais de 1 s, e os tiques se empilhavam (sessão longa ficava lenta). */
+let tiqueRodando = false;
 async function tique() {
+  if (tiqueRodando) return;
+  tiqueRodando = true;
+  try { await tiqueDeVerdade(); } finally { tiqueRodando = false; }
+}
+async function tiqueDeVerdade() {
   const agora = Date.now();
   let mudou = false;
   // Ninguém mais se ouve ao mesmo tempo: quem caiu fui eu (Radmin desligado, rede fora). A lista congela em vez de esvaziar.

@@ -1101,6 +1101,9 @@ function montarPainel(box) {
   msgs.addEventListener('scroll', () => {
     box._colar = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 60;
     if (box._colar) contarNovas(box, 0);
+    // de volta ao fim depois de ler as antigas: a lista volta a ter só o fim (antes crescia de 200 em 200 e não diminuía)
+    clearTimeout(box._tEncolher);
+    if (box._colar && box._limite > LIMITE_INICIAL) box._tEncolher = setTimeout(() => { if (box._colar && box._limite > LIMITE_INICIAL) { box._limite = LIMITE_INICIAL; desenharPainel(box, box._conv); } }, 1500);
     descer.classList.toggle('oculto', !box._novas && msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 400);
     const c = convs.get(box._conv);
     if (msgs.scrollTop > 40 || !c) return;
@@ -1421,6 +1424,7 @@ function botaoIcone(nome, titulo) {
   return b;
 }
 
+const LIMITE_INICIAL = 80;
 function desenharPainel(box, id) {
   box.classList.toggle('conv-privada', id.startsWith('p:'));
   montarPainel(box);
@@ -1430,7 +1434,7 @@ function desenharPainel(box, id) {
   const campo = box.querySelector('.escrever textarea');
   if (trocou && campo) { (box._rasc ||= {})[box._conv0] = campo.value; campo.value = box._rasc[id] || ''; campo.dispatchEvent(new Event('input')); }
   box._conv0 = id;
-  if (trocou) box._limite = 200;
+  if (trocou) box._limite = LIMITE_INICIAL; // abrir a conversa desenha só o fim (antes: 200 de uma vez, engasgava)
   // outra conversa: as mensagens chegam deslizando de leve (não na primeira vez que o painel aparece)
   if (trocou && box._jaMostrou) UI.animar(box._msgs, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: UI.SUAVE });
   box._jaMostrou = true;
@@ -1463,7 +1467,9 @@ function desenharPainel(box, id) {
   let anterior = null, diaAnterior = '';
   const mostrar = c.msgs.slice(-box._limite);
   let galeria = null; // a grade aberta (fotos mandadas juntas)
-  const antes = box._cacheMsgs && !trocou ? box._cacheMsgs : new Map(), novo = new Map();
+  // voltar a uma conversa aberta há pouco reaproveita as mensagens dela (antes: refeitas do zero a cada troca)
+  box._caches ||= new Map();
+  const antes = (trocou ? box._caches.get(id) : box._cacheMsgs) || new Map(), novo = new Map();
   let chegaram = 0; // mensagens novas de outros enquanto você lê mais acima
   if (!mostrar.length) {
     const nome = id.startsWith('p:') ? (st.presenca.get(id.slice(2))?.nome || eu.dms[id.slice(2)]?.nome || '') : '';
@@ -1485,6 +1491,7 @@ function desenharPainel(box, id) {
     const ass = assinaturaMsg(m, cont, id, prox) + '|' + fim + (id.startsWith('s:') ? '|' + nomeNoServidor(m.de, '') + corDoCargo(m.de) : '');
     const velha = foto ? null : antes.get(m.id); // a galeria é refeita (as outras fotos entram nela)
     const d = velha && velha.ass === ass ? velha.el : desenharMsg(m, cont, id, prox, fim);
+    if (trocou && d === velha?.el) d.classList.remove('chegou');
     if (foto) {
       const img = d.querySelector('.anexo-img, .anexo-card');
       const grade = el('div', 'galeria'); grade.append(itemGaleria(m)); grade.dataset.n = 1;
@@ -1499,6 +1506,8 @@ function desenharPainel(box, id) {
     anterior = m;
   });
   box._cacheMsgs = novo;
+  box._caches.delete(id); box._caches.set(id, novo);
+  while (box._caches.size > 4) box._caches.delete(box._caches.keys().next().value);
   // refazer a lista zera a rolagem: quem estava lendo mais acima voltava para o topo a cada prévia, anexo ou mensagem
   const topo = lista.scrollTop;
   lista.replaceChildren(...frag);
@@ -1528,12 +1537,24 @@ function assinaturaMsg(m, cont, id, prox) {
     minha ? estadoRecibo(m, id) : '', minha && prox ? `${prox.de === eu.id}${!!prox.apagada}${prox.de === eu.id ? estadoRecibo(prox, id) : ''}` : '', eu.estiloMsg, !!eu.calmo, (({ eb, bp }) => eb + (eb === 'pers' ? JSON.stringify(bp) : ''))(extrasDe(minha ? { eu: true } : { id: m.de }))].join('|');
 }
 
+// datas e horas: o formatador é criado uma vez (toLocale* em cada mensagem pesava ao abrir o chat)
+const diasCache = new Map(); let diasHoje = '';
 function rotuloDia(ts) {
-  const d = new Date(ts), hoje = new Date();
-  const dias = Math.round((new Date(hoje.toDateString()) - new Date(d.toDateString())) / 86400000);
-  return dias === 0 ? 'Hoje' : dias === 1 ? 'Ontem' : d.toLocaleDateString(local(), { day: '2-digit', month: '2-digit', year: d.getFullYear() === hoje.getFullYear() ? undefined : 'numeric' });
+  const d = new Date(ts), hoje = new Date(), chaveHoje = hoje.toDateString() + local();
+  if (chaveHoje !== diasHoje) { diasCache.clear(); diasHoje = chaveHoje; }
+  const k = d.toDateString();
+  let r = diasCache.get(k);
+  if (r !== undefined) return r;
+  const dias = Math.round((new Date(hoje.toDateString()) - new Date(k)) / 86400000);
+  r = dias === 0 ? 'Hoje' : dias === 1 ? 'Ontem' : d.toLocaleDateString(local(), { day: '2-digit', month: '2-digit', year: d.getFullYear() === hoje.getFullYear() ? undefined : 'numeric' });
+  diasCache.set(k, r);
+  return r;
 }
-const hora = (ts) => new Date(ts).toLocaleTimeString(local(), { hour: '2-digit', minute: '2-digit' });
+let fmtHora = null, fmtHoraLocal = '';
+const hora = (ts) => {
+  if (fmtHoraLocal !== local()) { fmtHoraLocal = local(); fmtHora = new Intl.DateTimeFormat(fmtHoraLocal, { hour: '2-digit', minute: '2-digit' }); }
+  return fmtHora.format(ts);
+};
 /** Lista de conversas: hoje a hora, ontem "Ontem", na semana o dia ("Segunda"), depois a data. */
 function quandoLista(ts) {
   if (!ts) return '';

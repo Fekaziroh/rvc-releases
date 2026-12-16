@@ -460,10 +460,16 @@ function renderInicioTela() {
   meio.append(gradeIni(d));
   tela.replaceChildren(meio, el('div', 'ini-espaco')); // a barra de baixo é a #barra-srv, fixa por cima
 }
-/** Hora, clima e logo: na ponta da barra de baixo. */
+/** Hora e clima: na ponta da barra de baixo. O logo fica no pé da coluna da direita (como no trilho), não na barra. */
 function levarMarca() {
-  const m = document.querySelector('.marca');
+  const m = document.querySelector('.marca:not(.marca-coluna)');
   if (!m) return;
+  const logo = $('marca-icone');
+  if (logo && logo.parentNode === m) {
+    const pe = el('div', 'marca marca-coluna');
+    m.parentNode.insertBefore(pe, m.nextSibling);
+    pe.append(logo);
+  }
   m._casa ||= { pai: m.parentNode, depois: m.nextSibling };
   const fim = $('barra-srv')?.querySelector('.ini-barra-fim');
   if (fim) fim.append(m); else if (m.parentNode !== m._casa.pai) m._casa.pai.insertBefore(m, m._casa.depois);
