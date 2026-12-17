@@ -88,6 +88,7 @@ vec4 volume(vec2 u, float asp){
   float cs = dot(dir, sd);
   float f1 = min(mix(hg(cs, .6), hg(cs, -.2), .3) * 12.566, 2.), f2 = min(mix(hg(cs, .3), hg(cs, -.1), .4) * 12.566, 2.), fp = min(hg(cs, .85) * 12.566, 8.);
   vec3 ambTop = mix(zen, nClara, .6), ambBot = mix(nEscura, hor, .2) * .92, luzSol = mix(nClara, solCor, .25 * clamp(altoSol * 4., 0., 1.)); // de noite, sem sol (a nuvem não brilha azul)
+  float baixo = (1. - clamp(altoSol * 5., 0., 1.)) * (1. - noite) * (1. - esc * .7);
   vec3 C = vec3(0.); float T = 1.;
   for (int i = 0; i < 200; i++) {
     if (i >= N || T < .015) break;
@@ -104,6 +105,8 @@ vec4 volume(vec2 u, float asp){
       vec3 amb = mix(ambBot, ambTop, smoothstep(0., .9, hn));             // de baixo, a cor do horizonte; de cima, a do céu
       vec3 c = amb * mix(.42, .58, hn) + luzSol * (1. - exp(-luz * mix(.6, 1., po) * 1.6)) * .5; // sem estourar: o lado claro ainda tem degradê, a base fica mais escura
       c += solCor * (1. - po) * exp(-od * .7) * fp * .15 * (1. - esc) * (1. - noite * .9);    // borda prateada (ou dourada) com o sol logo atrás
+      // sol baixo: a luz chega por baixo e pinta a base e os lados de laranja e rosa (fim de tarde vivo, não marrom)
+      c += solCor * solCor * baixo * exp(-od * .35) * (1. - hn * .65) * (.35 + .65 * po) * .5;
       if (lua > .01) c += vec3(.5, .6, .85) * luz * lua * .2;
       c = mix(c, hor * 1.02, 1. - exp(-t * .055));                        // ao longe, some na névoa do horizonte
       float a = 1. - exp(-d * dt * 14.);

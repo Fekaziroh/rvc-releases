@@ -132,7 +132,7 @@ function moverPessoa(p, sala) {
 /** Alguém do grupo te moveu ou te tirou da sala. Só vale para a sala em que você está agora. */
 function receberMover(m) {
   const quem = st.presenca.get(m.de)?.nome || 'Alguém';
-  if (!st.sala || st.privada || m.de_sala !== st.sala || !pode('mover', m.de)) return;
+  if (!st.sala || st.privada || m.de_sala !== st.sala || !podeNoServidor(st.salaSrv || 'geral', 'mover', m.de)) return; // permissão no servidor da sala, não no que está à vista
   if (m.tipo === 'tirar') { sairSala(); aviso(`${quem} tirou você da sala.`); return; }
   const id = texto(m.salaId, 64), nome = texto(m.salaNome, 40);
   if (!id || id.startsWith('p-')) return;

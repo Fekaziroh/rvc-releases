@@ -46,6 +46,14 @@ function aplicarFala() {
   renderEu();
 }
 
+/** Gravando uma tecla: se a janela fechar (ou o botão sumir) sem apertar nada, cancela. Antes a tecla de falar ficava
+ *  desligada e a próxima tecla digitada no chat virava a de falar. Devolve o que desfaz a vigia. */
+function vigiarGravacao(b, cancelar) {
+  const dlg = b.closest('dialog, #boas-vindas'), fechou = () => { if (b._gravando) cancelar(); };
+  dlg?.addEventListener('close', fechou);
+  const t = setInterval(() => { if (!b.isConnected || !b.offsetParent) fechou(); }, 500);
+  return () => { dlg?.removeEventListener('close', fechou); clearInterval(t); };
+}
 /** Espera a próxima tecla (ou botão lateral do mouse) para virar a tecla de falar. Esc cancela. */
 function gravarTecla(b = $('btn-tecla-ptt'), t = $('tecla-ptt')) {
   if (b._gravando) return;
@@ -53,7 +61,7 @@ function gravarTecla(b = $('btn-tecla-ptt'), t = $('tecla-ptt')) {
   invoke('definir_ptt', { vk: 0 }).catch(() => {});
   t.textContent = '…'; b.textContent = 'Aperte a tecla';
   const fim = (vk, nome) => {
-    removeEventListener('keydown', tecla, true); removeEventListener('mousedown', mouse, true);
+    removeEventListener('keydown', tecla, true); removeEventListener('mousedown', mouse, true); parar();
     b._gravando = false; b.textContent = 'Trocar';
     if (vk) { eu.ptt = { vk, nome }; salvarEmBreve(); }
     aplicarFala();
@@ -61,6 +69,7 @@ function gravarTecla(b = $('btn-tecla-ptt'), t = $('tecla-ptt')) {
   const tecla = (e) => { e.preventDefault(); e.stopPropagation(); if (e.key === 'Escape') return fim(0); const vk = vkDe(e); if (vk) fim(vk, nomeTecla(e)); };
   const mouse = (e) => { const m = BOTOES_MOUSE[e.button]; if (m) { e.preventDefault(); fim(m[0], m[1]); } };
   setTimeout(() => { addEventListener('keydown', tecla, true); addEventListener('mousedown', mouse, true); }, 0);
+  const parar = vigiarGravacao(b, () => fim(0));
 }
 
 /** Atalho de ligar/desligar o apertar para falar (vale no Windows todo). */
@@ -80,7 +89,7 @@ function gravarAtalhoAlternar() {
   b._gravando = true;
   invoke('definir_alternar', { vk: 0, mods: 0 }).catch(() => {});
   t.textContent = 'Ctrl, Alt ou Shift + tecla'; b.textContent = 'Aperte o atalho';
-  const fim = (a) => { removeEventListener('keydown', tecla, true); b._gravando = false; b.textContent = 'Trocar'; if (a) { eu.atalhoFala = a; salvarEmBreve(); } aplicarAtalhoAlternar(); };
+  const fim = (a) => { removeEventListener('keydown', tecla, true); parar(); b._gravando = false; b.textContent = 'Trocar'; if (a) { eu.atalhoFala = a; salvarEmBreve(); } aplicarAtalhoAlternar(); };
   const tecla = (e) => {
     e.preventDefault(); e.stopPropagation();
     if (e.key === 'Escape') return fim(null);
@@ -90,6 +99,7 @@ function gravarAtalhoAlternar() {
     fim({ vk, mods, nome: [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', nomeTecla(e)].filter(Boolean).join(' + ') });
   };
   setTimeout(() => addEventListener('keydown', tecla, true), 0);
+  const parar = vigiarGravacao(b, () => fim(null));
 }
 
 /** Atalhos globais (funcionam com o jogo em foco): o Rust só observa as teclas, não tira do jogo. A ordem é a do Rust. */
@@ -129,7 +139,7 @@ function gravarAtalhoGlobal(k, b, t) {
   aplicarAtalhosGlobais(true); // enquanto grava, os atalhos não disparam
   t.textContent = 'Aperte o atalho'; b.textContent = '…';
   const fim = (a) => {
-    removeEventListener('keydown', tecla, true); removeEventListener('mousedown', mouse, true);
+    removeEventListener('keydown', tecla, true); removeEventListener('mousedown', mouse, true); parar();
     b._gravando = false;
     if (a) {
       if (!eu.atalhos || typeof eu.atalhos !== 'object') eu.atalhos = {};
@@ -156,6 +166,7 @@ function gravarAtalhoGlobal(k, b, t) {
     fim({ vk: m[0], mods, nome: [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', m[1]].filter(Boolean).join(' + ') });
   };
   setTimeout(() => { addEventListener('keydown', tecla, true); addEventListener('mousedown', mouse, true); }, 0);
+  const parar = vigiarGravacao(b, () => fim(null));
 }
 /** O atalho global da ação já cobre o Ctrl+Shift+M/D de dentro do app? (Se cobrir, o de dentro não age: seria duas vezes.) */
 function atalhoGlobalDe(k) { return atalhoGlobalValido(eu.atalhos?.[k]); }

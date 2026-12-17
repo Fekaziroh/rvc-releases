@@ -67,8 +67,16 @@ async function carregarConv(id) {
   const c = conv(id);
   if (c.carregada) return c;
   c.carregando ||= (async () => {
+    let t;
+    // o arquivo pode estar preso um instante (antivírus, OneDrive): tenta de novo; sem conseguir ler, não grava por cima
+    for (let i = 0; ; i++) {
+      try { t = await invoke('conversa_ler', { conv: id }); break; }
+      catch (e) {
+        if (i < 2) { await new Promise((r) => setTimeout(r, 700)); continue; }
+        registrar('aviso', 'ler conversa (fica sem gravar até abrir de novo): ' + e); c.carregando = null; return;
+      }
+    }
     try {
-      const t = await invoke('conversa_ler', { conv: id });
       const d = t ? JSON.parse(t) : null;
       const antigas = Array.isArray(d?.msgs) ? d.msgs.map(msgValida).filter(Boolean) : [];
       // apagadas só para mim e "limpar conversa": não voltam com o histórico de outro PC
@@ -903,14 +911,15 @@ function garantirDm(pessoa) {
 // ------------------------------------------------------------ registro das chamadas privadas na conversa
 async function iniciarRegistroChamada(pessoa) {
   if (st.chamadaReg) return;
-  st.chamadaReg = { pessoa, id: 'ch-' + crypto.randomUUID().slice(0, 12) };
+  const reg = st.chamadaReg = { pessoa, id: 'ch-' + crypto.randomUUID().slice(0, 12) };
   garantirDm(pessoa);
   const c = await carregarConv(convDm(pessoa));
   const agora = Date.now();
-  const m = { id: st.chamadaReg.id, de: '', nome: '', cor: '#888888', ts: agora, txt: '', cham: { ini: agora } };
+  const m = { id: reg.id, de: '', nome: '', cor: '#888888', ts: agora, txt: '', cham: { ini: agora } };
   c.msgs.push(m);
+  if (st.chamadaReg !== reg) m.cham.fim = agora; // a chamada acabou enquanto a conversa carregava
   // a cada 30 s anota até quando foi: se o app fechar no meio, a duração não se perde
-  st.chamadaReg.t = setInterval(() => { m.cham.ate = Date.now(); gravarConv(c); }, 30000);
+  else reg.t = setInterval(() => { m.cham.ate = Date.now(); gravarConv(c); }, 30000);
   Object.assign(eu.dms[pessoa], { ts: agora, previa: 'Chamada' });
   salvarEmBreve(); gravarConv(c); renderConversas();
 }
@@ -1558,7 +1567,7 @@ function assinaturaMsg(m, cont, id, prox) {
   RE_LINK.lastIndex = 0;
   const bx = m.anexo ? st.baixando?.get(m.anexo.nome) : null;
   return [m.ed || 0, m.rts || 0, m.fts || 0, m.fix || 0, !!m.apagada, !!cont, p.nome, p.cor, p.fotoId, p.formato, p.corModo, p.semCor, link,
-    m.anexo ? `${st.baixandoVersao || 0}${bx ? bx.feito : ''}` : '',
+    m.anexo ? `${temAnexo.get(m.anexo.nome) || 0}:${bx ? bx.feito + (bx.erro || '') : ''}` : '', // só o estado deste anexo (antes qualquer download refazia todos, e o áudio tocando perdia o player)
     minha ? estadoRecibo(m, id) : '', minha && prox ? `${prox.de === eu.id}${!!prox.apagada}${prox.de === eu.id ? estadoRecibo(prox, id) : ''}` : '', eu.estiloMsg, !!eu.calmo, (({ eb, bp }) => eb + (eb === 'pers' ? JSON.stringify(bp) : ''))(extrasDe(minha ? { eu: true } : { id: m.de }))].join('|');
 }
 
@@ -1719,7 +1728,14 @@ function editarNaTela(d, id, m) {
   p.replaceWith(campo); campo.after(dica);
   campo.style.height = Math.min(160, campo.scrollHeight + 2) + 'px';
   campo.focus(); campo.setSelectionRange(campo.value.length, campo.value.length);
-  const fim = (salvar) => { if (salvar) editarMsg(id, m, campo.value); const c = convs.get(id); if (c) c.versao++; renderConversas(); };
+  let feito = false;
+  const fim = (salvar) => {
+    if (feito) return; feito = true;
+    campo.onblur = null; // senão o blur depois do Esc salvava o que foi cancelado
+    campo.replaceWith(p); dica.remove(); // a mensagem pode ser reaproveitada na tela (nada mudou)
+    if (salvar) editarMsg(id, m, campo.value);
+    const c = convs.get(id); if (c) c.versao++; renderConversas();
+  };
   campo.onkeydown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); fim(true); }
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fim(false); }
@@ -2244,8 +2260,10 @@ function desenharOndaAoVivo(cv, stream) {
 }
 async function gravarAudio(box) {
   if (box._gravador) return;
+  box._gravador = 'abrindo'; // dois cliques rápidos não abrem dois gravadores
+  const conv = box._conv; // o áudio vai para quem estava aberto quando começou a gravar
   let stream;
-  try { stream = await abrirMicBruto(); } catch { aviso('Não foi possível usar o microfone.', true); return; }
+  try { stream = await abrirMicBruto(); } catch { box._gravador = null; aviso('Não foi possível usar o microfone.', true); return; }
   const tipo = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm';
   const rec = new MediaRecorder(stream, { mimeType: tipo, audioBitsPerSecond: 48000 });
   const partes = [];
@@ -2272,7 +2290,7 @@ async function gravarAudio(box) {
       g.classList.add('oculto'); box._esc.classList.remove('oculto');
       if (mandar && Date.now() - inicio > 700) {
         const blob = new Blob(partes, { type: 'audio/webm' });
-        mandarArquivo(box._conv, new File([blob], 'áudio.webm', { type: 'audio/webm' }), 'audio/webm');
+        mandarArquivo(conv, new File([blob], 'áudio.webm', { type: 'audio/webm' }), 'audio/webm');
       }
     };
     rec.stop();

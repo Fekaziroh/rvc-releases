@@ -39,12 +39,18 @@ async function abrirCameraBruta() {
 
 async function alternarCamera() {
   if (st.cam) return desligarCamera();
-  if (!st.sala) return;
-  try { st.cam = await abrirCameraBruta(); }
+  if (!st.sala || st.abrindoCam) return; // dois cliques rápidos não abrem duas câmeras
+  const sala = st.sala;
+  st.abrindoCam = true;
+  let cam;
+  try { cam = await abrirCameraBruta(); }
   catch (e) {
     UI.dicaRapida($('btn-camera'), e.name === 'NotAllowedError' ? 'Câmera bloqueada pelo Windows (Configurações › Privacidade › Câmera)' : 'Nenhuma câmera encontrada', 3200);
     return;
-  }
+  } finally { st.abrindoCam = false; }
+  // saiu da sala (ou trocou) enquanto a câmera abria: não leva a câmera para a próxima
+  if (st.sala !== sala || st.cam) { pararStream(cam); return; }
+  st.cam = cam;
   const t = st.cam.getVideoTracks()[0];
   t.contentHint = 'motion';
   t.onended = () => desligarCamera();

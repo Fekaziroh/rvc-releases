@@ -53,7 +53,19 @@ fn dpapi(dados: &[u8], cifrar: bool) -> Option<Vec<u8>> {
 /// Lê um arquivo de conversa (cifrado ou, das versões antigas, em texto). Cifrado que não abre (outra conta do Windows):
 /// o arquivo é guardado de lado como .ilegivel e volta vazio, para não ser sobrescrito.
 fn ler_cifrado(p: &Path) -> String {
-    let Ok(b) = std::fs::read(p) else { return String::new() };
+    ler_cifrado_r(p).unwrap_or_default()
+}
+/// Como ler_cifrado, mas um arquivo que existe e não abriu agora (preso pelo antivírus ou pelo OneDrive) vira erro:
+/// quem chama não pode achar que a conversa está vazia e gravar por cima.
+fn ler_cifrado_r(p: &Path) -> Result<String, String> {
+    let b = match std::fs::read(p) {
+        Ok(b) => b,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(String::new()),
+        Err(e) => return Err(e.to_string()),
+    };
+    Ok(ler_cifrado_bytes(p, b))
+}
+fn ler_cifrado_bytes(p: &Path, b: Vec<u8>) -> String {
     let Some(resto) = b.strip_prefix(CIFRA) else { return String::from_utf8(b).unwrap_or_default() };
     match dpapi(resto, false).and_then(|v| String::from_utf8(v).ok()) {
         Some(t) => t,
@@ -146,7 +158,8 @@ pub fn servir(nome: &str, c: &mut TcpStream) {
 }
 
 /// Baixa um anexo de outro PC. Chama `progresso(recebido, total)` de vez em quando.
-pub fn baixar(ip: Ipv4Addr, porta: u16, nome: &str, progresso: impl Fn(u64, u64)) -> Result<u64, String> {
+/// `maximo`: o tamanho que a lista anunciou (emojis e sons do servidor); o outro PC não pode mandar mais do que isso.
+pub fn baixar(ip: Ipv4Addr, porta: u16, nome: &str, maximo: Option<u64>, progresso: impl Fn(u64, u64)) -> Result<u64, String> {
     let destino = caminho(nome)?;
     if let Some(t) = existe(nome) {
         return Ok(t);
@@ -158,7 +171,7 @@ pub fn baixar(ip: Ipv4Addr, porta: u16, nome: &str, progresso: impl Fn(u64, u64)
     let mut linha = String::new();
     Read::by_ref(&mut r).take(64).read_line(&mut linha).map_err(|e| e.to_string())?;
     let tam: u64 = linha.trim().strip_prefix("OK ").and_then(|s| s.parse().ok()).ok_or("o outro PC não tem esse arquivo")?;
-    if tam > MAX_ANEXO {
+    if tam > MAX_ANEXO || maximo.is_some_and(|m| tam > m) {
         return Err("arquivo grande demais".into());
     }
     if let Some(pasta) = destino.parent() {
@@ -328,7 +341,7 @@ fn arquivo_conversa(conv: &str) -> Result<PathBuf, String> {
 }
 
 pub fn ler_conversa(conv: &str) -> Result<String, String> {
-    Ok(ler_cifrado(&arquivo_conversa(conv)?))
+    ler_cifrado_r(&arquivo_conversa(conv)?)
 }
 
 pub fn gravar_conversa(conv: &str, conteudo: &str) -> Result<(), String> {

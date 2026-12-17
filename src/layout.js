@@ -173,7 +173,7 @@ const estreita = matchMedia('(max-width: 980px)');
 estreita.addEventListener('change', () => { st.onlineSolta = false; aplicarColunas(); renderTrilhos(); });
 // a coluna solta fica aberta até a pessoa fechar pela seta dela (clicar no meio não fecha)
 document.addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape' || !st.onlineSolta || e.defaultPrevented || document.querySelector('dialog[open], .menu-app:not(.oculto), #cartao-perfil:not(.oculto)')) return;
+  if (e.key !== 'Escape' || !st.onlineSolta || e.defaultPrevented || e.target.closest?.('input, textarea, [contenteditable="true"]') || document.querySelector('dialog[open], .menu-app:not(.oculto), #cartao-perfil:not(.oculto)')) return;
   st.onlineSolta = false; aplicarColunas(); renderTrilhos();
 });
 function renderTrilhos() {
@@ -294,6 +294,7 @@ function conhecidosValidos(c) {
     if (bolhaValida(v.eb)) o[id].eb = v.eb;
     if (bolhaPersValida(v.bp)) o[id].bp = bolhaPersValida(v.bp);
     if (idFotoValido(v.bannerId)) o[id].bannerId = v.bannerId;
+    const des = Number(v.des); if (des >= Date.UTC(2026, 9, 1) && des <= Date.now()) o[id].des = des;
     if (typeof v.pk === 'string' && v.pk.length >= 80 && v.pk.length <= 120) { o[id].pk = v.pk; o[id].pkDesde = Number(v.pkDesde) || 0; }
   }
   return o;

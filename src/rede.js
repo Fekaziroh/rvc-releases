@@ -310,7 +310,9 @@ function testemunhosParaAnunciar() {
 /** Um amigo conhecido diz desde quando me vê. */
 function lerTestemunho(d) {
   const dia = d?.vd?.[eu.id];
-  if (!Number.isInteger(dia) || !eu.conhecidos[d.id] || d.teste || d.id === eu.id) return;
+  // só de quem eu já via havia pelo menos um dia (um desconhecido que acabou de aparecer não muda a minha data)
+  const vejoDesde = eu.conhecidos[d.id]?.des;
+  if (!Number.isInteger(dia) || !(vejoDesde <= Date.now() - 864e5) || d.teste || d.id === eu.id) return;
   if (usoDesde(dia * 864e5)) { registrar('info', 'desde quando uso o RVC: data mais antiga confirmada por um amigo'); anunciar(); }
 }
 /** Mensagens antigas no histórico: provam desde quando eu e os outros usamos o app. */
@@ -740,6 +742,8 @@ const servidorDoCanal = (cid) => eu.servidores.find((e) => e.rec?.canais.some((c
 
 const cargosDe = (id, cg = recAtual()?.cg) => (cg?.membros[id] || []).map((c) => cg.cargos.find((k) => k.id === c)).filter(Boolean);
 /** Essa pessoa pode? (o dono pode tudo) */
+/** pode(), mas num servidor que não é o que está à vista. */
+function podeNoServidor(srv, perm, id = eu.id) { const v = st.srv; st.srv = srv; try { return pode(perm, id); } finally { st.srv = v; } }
 const pode = (perm, id = eu.id, cg, dono = donoServidor()) => !!id && (id === dono || cargosDe(id, cg).some((c) => c.p.includes(perm)));
 const podeGerenciar = (id = eu.id) => pode('canais', id);
 const souDono = () => eu.id === donoServidor();
@@ -935,7 +939,8 @@ async function entrarSala(id, nome, privada = false) {
   const trocando = !!st.sala;
   if (st.sala) sairSala(true);
   st.sala = id; st.salaNome = nome; st.privada = privada; st.entrouEm = Date.now();
-  st.salaSrv = !privada && !noGeral() && canaisServidor().some((c) => c.id === id) ? st.srv : undefined;
+  // o servidor do canal, não o que está à vista (entrando pelo cartão de alguém ou movido, eles podem ser outros)
+  { const s = servidorDoCanal(id); st.salaSrv = !privada && s !== 'geral' ? s : undefined; }
   // a tela da chamada privada fica no lugar do servidor: chamando do Início ou das Mensagens, ela vem para a frente
   if (privada) { st.modoMsgs = false; if (noInicio) mostrarInicio(false); }
   // o anúncio leva "há quanto tempo a chamada existe": em sala, refaz a cada 3 s (o Rust repete o último anúncio)
@@ -947,7 +952,7 @@ async function entrarSala(id, nome, privada = false) {
   await ligarMic();
   // o som vem depois de abrir o microfone: abrir o microfone mexe na saída de áudio do Windows e "engasgava" o som
   som(trocando ? 'trocar' : 'entrar'); // de uma sala para outra: uma variação do som de entrar
-  if (st.sala !== id) return; // saiu enquanto esperava o microfone
+  if (st.sala !== id) { if (!st.sala && !$('dlg-config').open) pararMic(); return; } // saiu enquanto o microfone abria: não fica aberto à toa
   anunciar();
   reconciliar();
   render();
@@ -959,7 +964,7 @@ function sairSala(trocando = false) {
   registrar('info', 'saiu da sala');
   if (transmitindo() || st.nativo) pararTela();
   desligarCamera();
-  st.ocultas.clear(); st.foco = null;
+  st.ocultas.clear(); st.assistindo.clear(); st.foco = null; // na próxima sala, cada live volta a pedir o Assistir
   for (const b of [...st.destacadas.keys()]) trazerDeVolta(b);
   for (const id of [...st.pares.keys()]) {
     enviar(st.pares.get(id), { tipo: 'tchau' });

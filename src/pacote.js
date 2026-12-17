@@ -87,7 +87,10 @@ function receberPacote(m, pres) {
     const it = itemPkValido(o);
     if (!it) continue;
     const ja = meus.get(it.id);
-    if (!ja || it.ts > ja.ts) meus.set(it.id, it);
+    if (ja && it.ts <= ja.ts) continue;
+    // trocar ou apagar o item de outra pessoa: só quem pode mexer no servidor (antes qualquer um da rede conseguia)
+    if (ja && it.por !== ja.por && !podeNoServidor(srv, 'servidor', it.por)) continue;
+    meus.set(it.id, it);
   }
   p.itens = [...meus.values()];
   arrumarPk(srv);
@@ -109,10 +112,12 @@ function garantirArquivoPk(a, fontes = [], srv = null) {
   const tarefa = (async () => {
     const t = await invoke('anexo_tem', { nome: a }).catch(() => null);
     if (t) { temAnexo.set(a, t); return true; }
+    // o tamanho anunciado na lista: quem serve o arquivo não pode mandar mais do que isso
+    const tam = Math.max(0, ...Object.values(eu.pacotes || {}).flatMap((pk) => pk?.itens || []).filter((i) => i.a === a).map((i) => i.tam || 0)) || undefined;
     const membros = srv ? [...st.presenca.values()].filter((p) => doServidor(p, srv)) : [];
     const lista = [...new Map([...fontes, ...membros].filter((p) => p?.porta && p.ip && !p.ip.includes(':')).map((p) => [p.id, p])).values()].slice(0, 6);
     for (const p of lista) {
-      try { const n = await invoke('anexo_baixar', { ip: p.ip, porta: p.porta, nome: a }); temAnexo.set(a, n); return true; } catch {}
+      try { const n = await invoke('anexo_baixar', { ip: p.ip, porta: p.porta, nome: a, maximo: tam }); temAnexo.set(a, n); return true; } catch {}
     }
     return false;
   })();

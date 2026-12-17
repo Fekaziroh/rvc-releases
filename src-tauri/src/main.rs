@@ -772,13 +772,13 @@ fn anexo_gravar(request: tauri::ipc::Request<'_>) -> Result<String, String> {
 }
 
 #[tauri::command]
-async fn anexo_baixar(app: AppHandle, ip: String, porta: u16, nome: String) -> Result<u64, String> {
+async fn anexo_baixar(app: AppHandle, ip: String, porta: u16, nome: String, maximo: Option<u64>) -> Result<u64, String> {
     let ip: Ipv4Addr = ip.parse().map_err(|_| "ip invalido".to_string())?;
     if !eh_radmin(&ip) {
         return Err("so enderecos da rede Radmin".into());
     }
     tauri::async_runtime::spawn_blocking(move || {
-        arquivos::baixar(ip, porta, &nome, |feito, total| {
+        arquivos::baixar(ip, porta, &nome, maximo, |feito, total| {
             let _ = app.emit("anexo-prog", json!({ "nome": nome, "feito": feito, "total": total }));
         })
     })
@@ -1624,8 +1624,18 @@ fn criado_perfil(estado: State<Estado>) -> u64 {
 /// navegador interno, os registros, o perfil, as conversas e os anexos). A pasta do perfil sozinha não bastava: ela pode
 /// ter sido criada depois (mudança de pasta numa atualização) e quem usa desde o começo ficava sem Fundador e Veterano.
 #[tauri::command]
-fn primeiro_uso(app: tauri::AppHandle, estado: State<Estado>) -> u64 {
-    const MINIMO: u64 = 1_759_276_800_000; // 1/10/2026: antes disso o RVC não existia (data errada no arquivo)
+async fn primeiro_uso(app: tauri::AppHandle) -> u64 {
+    // milhares de arquivos lidos: fora da linha principal, para não travar a janela
+    let pasta = app.state::<Estado>().pasta.clone();
+    let mut pastas = vec![pasta.clone()];
+    if let Ok(b) = app.path().app_local_data_dir() {
+        for n in ["", "EBWebView", "registros", "perfis"] { pastas.push(if n.is_empty() { b.clone() } else { b.join(n) }); }
+    }
+    for f in [app.path().app_data_dir(), app.path().app_config_dir()].into_iter().flatten() { pastas.push(f); }
+    tauri::async_runtime::spawn_blocking(move || primeiro_uso_nas(&pasta, &pastas)).await.unwrap_or(0)
+}
+fn primeiro_uso_nas(pasta: &std::path::Path, pastas: &[std::path::PathBuf]) -> u64 {
+    const MINIMO: u64 = 1_790_812_800_000; // 1/10/2026 (UTC): antes disso o RVC não existia (data errada no arquivo)
     let agora = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
     let mut menor = u64::MAX;
     let mut ver = |p: &std::path::Path| {
@@ -1638,16 +1648,11 @@ fn primeiro_uso(app: tauri::AppHandle, estado: State<Estado>) -> u64 {
             }
         }
     };
-    let mut pastas = vec![estado.pasta.clone()];
-    if let Ok(b) = app.path().app_local_data_dir() {
-        for n in ["", "EBWebView", "registros", "perfis"] { pastas.push(if n.is_empty() { b.clone() } else { b.join(n) }); }
-    }
-    for f in [app.path().app_data_dir(), app.path().app_config_dir()].into_iter().flatten() { pastas.push(f); }
-    for p in &pastas { ver(p); }
-    ver(&estado.pasta.join("perfil.json"));
+    for p in pastas { ver(p); }
+    ver(&pasta.join("perfil.json"));
     // conversas e anexos: arquivos soltos, só o primeiro nível (com limite, para não demorar)
     for sub in ["conversas", "anexos"] {
-        if let Ok(it) = std::fs::read_dir(estado.pasta.join(sub)) {
+        if let Ok(it) = std::fs::read_dir(pasta.join(sub)) {
             for e in it.flatten().take(3000) { ver(&e.path()); }
         }
     }

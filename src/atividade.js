@@ -68,7 +68,7 @@ function mudouColecao() {
   salvarEmBreve(); anunciar(); render();
   if ($('perfil-previa')?.isConnected && typeof renderPrevia === 'function') renderPrevia();
   const cp = $('cartao-perfil');
-  if (cp?.isConnected && (cp._pessoa?.eu || cp._pessoa?.id === eu.id)) abrirCartaoPerfil(cp._pessoa, cp._ancora, true);
+  if (cp?.isConnected && !cp.classList.contains('oculto') && (cp._pessoa?.eu || cp._pessoa?.id === eu.id)) abrirCartaoPerfil(cp._pessoa, cp._ancora, true);
 }
 /** Meu Perfil: cada capa da estante ganha fixar e tirar por cima, e dá para arrastar para trocar a ordem. */
 function editarJogoNaEstante(j, ic, n, visiveis) {
@@ -376,7 +376,7 @@ const PATENTES = [
   [90, 'Sargento', () => SIMBOLOS.divisas(3), 'prata'], [180, 'Tenente', () => SIMBOLOS.estrelas(1), 'prata'],
   [365, 'Veterano', () => SIMBOLOS.estrelas(2), 'ouro'], [730, 'Lenda', () => SIMBOLOS.louros, 'ouro'],
 ];
-const tempoTexto = (dias) => (dias >= 365 ? `${Math.floor(dias / 365)} ano${dias >= 730 ? 's' : ''}` : dias >= 30 ? `${Math.floor(dias / 30.44)} ${dias >= 61 ? 'meses' : 'mês'}` : `${dias} dia${dias === 1 ? '' : 's'}`);
+const tempoTexto = (dias) => (dias >= 365 ? `${Math.floor(dias / 365)} ano${dias >= 730 ? 's' : ''}` : dias >= 30 ? `${Math.max(1, Math.floor(dias / 30.44))} ${dias >= 61 ? 'meses' : 'mês'}` : `${dias} dia${dias === 1 ? '' : 's'}`);
 function patenteDe(desde) {
   if (!desde) return null;
   const dias = Math.floor((Date.now() - desde) / 864e5);
@@ -388,6 +388,22 @@ function patenteDe(desde) {
 }
 const nivelDe = (v, [b, p, o]) => (v >= o ? 'ouro' : v >= p ? 'prata' : v >= b ? 'bronze' : null);
 const NOME_NIVEL = { bronze: 'bronze', prata: 'prata', ouro: 'ouro' };
+// escadas das insígnias com nível: [mínimo, nome, nível, texto do mínimo]
+const ESCADAS = {
+  veterano: { titulo: 'Patentes', passos: () => PATENTES.map(([d, n, , nv]) => [d, n, nv, tempoTexto(d)]), simbolo: (i) => PATENTES[i][2](), forma: 'hexagono' },
+  streamer: { titulo: 'Streamer', passos: () => [[5, 'Streamer bronze', 'bronze', '5 h'], [25, 'Streamer prata', 'prata', '25 h'], [100, 'Streamer ouro', 'ouro', '100 h']], simbolo: () => SIMBOLOS.live, forma: 'circulo' },
+  jogador: { titulo: 'Colecionador', passos: () => [[5, 'Colecionador bronze', 'bronze', '5 jogos'], [15, 'Colecionador prata', 'prata', '15 jogos'], [30, 'Colecionador ouro', 'ouro', '30 jogos']], simbolo: () => SIMBOLOS.controle, forma: 'quadrado' },
+};
+function escadaDe(tom, valor) {
+  const e = ESCADAS[tom], passos = e.passos();
+  let atual = -1;
+  passos.forEach(([min], i) => { if (valor >= min) atual = i; });
+  return [{ rotulo: e.titulo }, ...passos.map(([, nome, nivel, req], i) => {
+    const ic = el('span', 'insignia mini ' + tom + ' ' + nivel + (i > atual ? ' falta' : ''));
+    ic.innerHTML = emblema(e.forma, tom, e.simbolo(i), nivel); // desenho nosso
+    return { icone: ic, texto: nome, dica: req, marcado: i === atual };
+  })];
+}
 function insigniasDe(p) {
   const id = p.eu ? eu.id : p.id, a = atividadeDe(p), l = [];
   // coroa só para o dono DESTE servidor (antes aparecia para quem tinha criado qualquer servidor)
@@ -409,6 +425,12 @@ function insigniasDe(p) {
     const s = el('span', 'insignia ' + tom + (nivel ? ' ' + nivel : ''));
     s.innerHTML = emblema(forma, tom, simb, nivel); // desenho nosso, sem nada vindo de outra pessoa
     s.dataset.dica = `${nome}|${sub}`; s.setAttribute('aria-label', nome);
+    const esc = ESCADAS[tom];
+    if (esc) { // clicar mostra a escada inteira (o que já tem e o que falta)
+      s.classList.add('clicavel'); s.tabIndex = 0; s.setAttribute('role', 'button');
+      const abrir = (e) => { e.stopPropagation(); UI.abrirMenu({ ancora: s }, escadaDe(tom, { veterano: desde ? Math.floor((Date.now() - desde) / 864e5) : 0, streamer: horas, jogador: jogos }[tom])); };
+      s.onclick = abrir; s.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(e); } };
+    }
     box.append(s);
   }
   return box;

@@ -1715,6 +1715,7 @@ async function trocarMic() {
   if (!g) return;
   let bruto;
   try { bruto = await abrirMicBruto(); } catch { aviso('Não foi possível abrir o microfone.', true); return; }
+  if (st.micGraph !== g) { bruto.getTracks().forEach((t) => t.stop()); return; } // o microfone fechou enquanto abria o novo
   const src = st.audioCtx.createMediaStreamSource(bruto);
   try { g.src.disconnect(); } catch {}
   src.connect(g.an); src.connect(g.ganho);

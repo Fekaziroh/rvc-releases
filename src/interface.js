@@ -450,7 +450,13 @@ function abrirCartaoPerfil(p, ancora, deNovo = false) {
   vigiarAtividadeDoCartao(c, p);
   gifDoPerfil(p.id);
   cancelarSumico(c);
+  const estavaAberto = !c.classList.contains('oculto');
   c.classList.remove('oculto');
+  if (deNovo && estavaAberto && c.style.top && !ancora?.isConnected) {
+    // refeito com o cartão aberto e a lista já redesenhada (a âncora sumiu): fica onde está, só sem passar da janela
+    c.style.top = Math.max(10, Math.min(parseFloat(c.style.top), window.innerHeight - c.offsetHeight - 10)) + 'px';
+    return;
+  }
   const r = ancora.getBoundingClientRect();
   if (ancora.closest('.barra-srv, .ini-barra')) {
     // da barra de baixo: abre para cima, sem cobrir a barra
@@ -465,14 +471,15 @@ function abrirCartaoPerfil(p, ancora, deNovo = false) {
   c.style.left = (esquerda < 10 ? Math.min(window.innerWidth - c.offsetWidth - 10, r.right + 12) : esquerda) + 'px';
 }
 /** Com o cartão aberto, a música e o jogo seguem ao vivo: quando mudam (outra música, acabou, começou a jogar), o cartão se refaz. */
-const assinaturaAtv = (p) => { const a = atividadeDe(p); return [a.jogo, a.musica, a.musArt, Math.round(a.musDur || 0), Math.round((a.musIni || 0) / 6000), !!a.capaImg].join('|'); };
+const assinaturaAtv = (p) => { const a = atividadeDe(p); return [a.jogo, a.musica, a.musArt, Math.round(a.musDur || 0), !!a.capaImg].join('|'); };
 function vigiarAtividadeDoCartao(c, p) {
   clearInterval(c._vigia);
-  c._assin = assinaturaAtv(p);
+  c._assin = assinaturaAtv(p); c._ini = atividadeDe(p).musIni || 0;
   c._vigia = setInterval(() => {
     if (c.classList.contains('oculto') || !c.isConnected || c._pessoa !== p) { clearInterval(c._vigia); return; }
-    const agora = assinaturaAtv(p);
-    if (agora !== c._assin) abrirCartaoPerfil(p, c._ancora, true);
+    // o início da música chega arredondado a cada anúncio: só conta um salto de verdade (voltou, pulou)
+    const agora = assinaturaAtv(p), ini = atividadeDe(p).musIni || 0;
+    if (agora !== c._assin || Math.abs(ini - c._ini) > 4000) abrirCartaoPerfil(p, c._ancora, true);
   }, 2000);
 }
 function abrirMeuPerfil(ancora) { abrirCartaoPerfil({ id: eu.id, eu: true, nome: eu.nome, cor: eu.cor }, ancora); }
@@ -811,8 +818,13 @@ function receberConvite(m, ip) {
   if (!sala.startsWith('p-')) return;
   const nome = st.presenca.get(m.de)?.nome || texto(m.nome, 32) || 'Alguém';
   const porta = Number(m.porta) | 0;
-  // já numa chamada, ou no status Ocupado: responde "ocupado" sem tocar nada
-  if (st.convite || ocupado()) { enviarDireto(ip, porta, { tipo: 'convite-resp', aceito: false, ocupado: true }); return; }
+  // os dois ligaram um para o outro ao mesmo tempo: um só lado atende (o de id maior entra na chamada do outro)
+  if (st.chamando?.id === m.de) {
+    if (eu.id > m.de) { st.chamando = null; clearInterval(st.toqueSaida); enviarDireto(ip, porta, { tipo: 'convite-resp', aceito: true }); entrarSala(sala, 'Chamada com ' + nome, true); st.chamadaCom = m.de; garantirDm(m.de); }
+    return;
+  }
+  // já numa chamada (ou ligando para alguém), ou no status Ocupado: responde "ocupado" sem tocar nada
+  if (st.convite || st.privada || st.chamando || ocupado()) { enviarDireto(ip, porta, { tipo: 'convite-resp', aceito: false, ocupado: true }); return; }
   st.convite = { de: m.de, ip, porta, sala, nome };
   registrar('info', 'chamada recebida');
   const pes = st.presenca.get(m.de) || { id: m.de, nome };
