@@ -397,6 +397,10 @@ function renderPessoas() {
     return;
   }
   vazio?.remove();
+  // a ordem vai mudar (alguém entrou, saiu ou trocou de status): guarda onde cada um estava, para deslizar até o lugar novo
+  const domAntes = [...ul.children].map((x) => x.dataset.id).filter(Boolean).join(' ');
+  const ondeEstava = domAntes !== pessoas.map((p) => p.id).join(' ') && !UI.semMovimento() && pessoas.length <= 60
+    ? new Map([...st.pessoaEls].map(([id, li]) => [id, li.offsetTop])) : null;
   const vistos = new Set();
   let anterior = null;
   for (const p of pessoas) {
@@ -440,6 +444,10 @@ function renderPessoas() {
     anterior = li;
   }
   for (const [id, li] of st.pessoaEls) if (!vistos.has(id)) { UI.sair(li); st.pessoaEls.delete(id); }
+  if (ondeEstava) for (const [id, y0] of ondeEstava) {
+    const li = st.pessoaEls.get(id), dy = li ? y0 - li.offsetTop : 0;
+    if (li && Math.abs(dy) > 2) UI.animar(li, [{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 420, easing: UI.MOLA, composite: 'add' });
+  }
 }
 
 /** Imagem animada atrás do nome: um quadro parado (canvas → PNG pequeno) para a lista não ficar animando sem parar. */

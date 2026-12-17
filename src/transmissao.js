@@ -589,31 +589,36 @@ function marcarSoAudio(box) {
 function ondasAudio(box, c) {
   const cv = el('canvas', 'audio-ondas'); c.append(cv);
   const g = cv.getContext('2d'), dados = new Uint8Array(32), BARRAS = 28, alt = new Float32Array(BARRAS);
-  let ultimo = 0;
+  // tamanho e cor guardados: ler a página a cada quadro (getBoundingClientRect, getComputedStyle) custava mais que desenhar
+  let W = 0, H = 0, cor = '', corEm = 0, quieto = 0;
+  const ro = new ResizeObserver(() => { const dpr = devicePixelRatio || 1; W = Math.round(cv.clientWidth * dpr); H = Math.round(cv.clientHeight * dpr); if (W && cv.width !== W) { cv.width = W; cv.height = H; } });
+  ro.observe(cv);
   const desenhar = (an) => {
-    const r = cv.getBoundingClientRect(), dpr = devicePixelRatio || 1;
-    if (!r.width) return;
-    if (cv.width !== Math.round(r.width * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+    if (!W) return false;
     if (an) an.getByteFrequencyData(dados);
-    const w = cv.width, h = cv.height, passo = w / BARRAS, larg = Math.max(2, passo * 0.55);
-    g.clearRect(0, 0, w, h);
-    g.fillStyle = getComputedStyle(cv).color;
+    const agora = performance.now();
+    if (!cor || agora - corEm > 2000) { cor = getComputedStyle(cv).color; corEm = agora; } // tema trocado aparece em até 2 s
+    const passo = W / BARRAS, larg = Math.max(2, passo * 0.55);
+    let mexeu = false;
+    g.clearRect(0, 0, W, H);
+    g.fillStyle = cor;
     for (let i = 0; i < BARRAS; i++) {
       // espelhado a partir do meio: graves no centro, agudos nas pontas
       const k = Math.abs(i - (BARRAS - 1) / 2) / (BARRAS / 2), v = an ? dados[Math.min(31, Math.floor(k * 22))] / 255 : 0.12 + 0.08 * Math.sin(i * 0.9);
-      alt[i] += (v - alt[i]) * 0.5;
-      const bh = Math.max(larg, alt[i] * h * 0.95);
-      g.beginPath(); g.roundRect(i * passo + (passo - larg) / 2, (h - bh) / 2, larg, bh, larg / 2); g.fill();
+      const d = (v - alt[i]) * 0.5; alt[i] += d; if (Math.abs(d) > .002) mexeu = true;
+      const bh = Math.max(larg, alt[i] * H * 0.95);
+      g.beginPath(); g.roundRect(i * passo + (passo - larg) / 2, (H - bh) / 2, larg, bh, larg / 2); g.fill();
     }
+    return mexeu;
   };
-  const passo = (t) => {
-    if (!cv.isConnected || !box.classList.contains('so-audio')) return;
+  const passo = () => {
+    if (!cv.isConnected || !box.classList.contains('so-audio')) { ro.disconnect(); return; }
     const an = box._visor?.analisador?.();
-    if (!an) { desenhar(null); setTimeout(() => requestAnimationFrame(passo), 500); return; } // sem som (ainda): sem relógio rápido
-    requestAnimationFrame(passo);
-    if (t - ultimo < 33) return;
-    ultimo = t;
-    desenhar(an);
+    // sem som (ainda) ou em silêncio: devagar; tocando: 30 qps
+    const mexeu = desenhar(an || null);
+    quieto = mexeu ? 0 : quieto + 1;
+    const espera = !an ? 500 : quieto > 15 ? 250 : 33;
+    setTimeout(() => requestAnimationFrame(passo), espera);
   };
   requestAnimationFrame(passo);
 }

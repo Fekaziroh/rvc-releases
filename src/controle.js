@@ -24,13 +24,25 @@ async function conferirVigem() {
   if (st.vigem === undefined) st.vigem = await (vigemPedido ||= invoke('controle_vigem').catch(() => false));
   return st.vigem;
 }
+/** Liga ou desliga os controles virtuais. Mudanças seguidas não correm juntas (a resposta antiga chegava depois
+ *  da nova e deixava o número errado): enquanto uma roda, a próxima espera e usa a lista do fim. */
+let padsAndando = null, padsDeNovo = false;
+function acertarPads() {
+  if (padsAndando) { padsDeNovo = true; return padsAndando; }
+  padsAndando = (async () => {
+    do {
+      padsDeNovo = false;
+      const n = (st.jogadores || []).filter((j) => j.pad).length;
+      try { st.padsLigados = await invoke('controle_pads', { n }); } catch (e) { registrar('erro', 'controle virtual: ' + e); st.padsLigados = 0; }
+    } while (padsDeNovo);
+  })().finally(() => { padsAndando = null; });
+  return padsAndando;
+}
 /** Mudou a lista: avisa todos, acerta os controles virtuais e redesenha. */
 async function aplicarJogadores() {
   const n = (st.jogadores || []).filter((j) => j.pad).length;
   if (n || st.padsLigados) {
-    if (await conferirVigem()) {
-      try { st.padsLigados = await invoke('controle_pads', { n }); } catch (e) { registrar('erro', 'controle virtual: ' + e); st.padsLigados = 0; }
-    }
+    if (await conferirVigem()) await acertarPads();
   }
   for (const par of st.pares.values()) enviarEstado(par);
   render();

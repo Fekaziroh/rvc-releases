@@ -350,8 +350,19 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
       const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
       trabalhador = new Worker(url);
       trabalhador.onmessage = (e) => { const p = pedidos.get(e.data.id); pedidos.delete(e.data.id); if (e.data.erro) p?.falhou(new Error(e.data.erro)); else { if (e.data.placa && !placaVista) { placaVista = true; registrar('info', 'céu desenhado por: ' + e.data.placa); } if (e.data.modo === 1) registrar('info', 'nuvens em ' + e.data.ms + ' ms'); p?.ok(URL.createObjectURL(e.data.blob)); } };
+      // o worker caiu (placa reiniciada, erro sem resposta): os pedidos falham na hora e o céu passa a ser desenhado aqui.
+      // Sem isso, o pedido ficava esperando para sempre e o céu nunca mais trocava.
+      trabalhador.onerror = (e) => { e.preventDefault?.(); desistirDoWorker('erro ' + (e.message || '')); };
     } catch (e) { registrar('aviso', 'céu sem worker: ' + e.message); trabalhador = false; }
     return trabalhador;
+  }
+  function desistirDoWorker(motivo) {
+    if (!trabalhador) return;
+    registrar('aviso', 'céu: worker parou (' + motivo + ')');
+    try { trabalhador.terminate(); } catch {}
+    trabalhador = false;
+    for (const p of pedidos.values()) p.falhou(new Error(motivo));
+    pedidos.clear();
   }
   /** modo 0: céu (larg × alt); modo 1: nuvens numa faixa de L telas, começando "desl" telas à direita. Devolve a URL da imagem. */
   async function desenhar(periodo, clima, larg, alt, modo = 0, L = 1, desl = 0) {
@@ -360,7 +371,15 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
       escT: 0, px: Math.max(1, larg / (innerWidth / 2)) };
     const w = worker();
     if (w) {
-      try { return await new Promise((ok, falhou) => { o.id = ++nPedido; pedidos.set(o.id, { ok, falhou }); w.postMessage(o); }); }
+      try {
+        return await new Promise((ok, falhou) => {
+          o.id = ++nPedido;
+          // nenhuma resposta em 25 s (placa travada): desiste do worker e segue sem ele
+          const t = setTimeout(() => { if (pedidos.has(o.id)) desistirDoWorker('sem resposta'); }, 25000);
+          pedidos.set(o.id, { ok: (v) => { clearTimeout(t); ok(v); }, falhou: (e) => { clearTimeout(t); falhou(e); } });
+          w.postMessage(o);
+        });
+      }
       catch (e) { registrar('aviso', 'céu no worker: ' + e.message); trabalhador = false; } // sem WebGL no worker: desenha aqui mesmo
     }
     const cv = document.createElement('canvas'); cv.width = Math.round(larg * L); cv.height = alt;
