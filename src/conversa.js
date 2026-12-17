@@ -889,12 +889,27 @@ function dmsValidas(o) {
   if (!o || typeof o !== 'object') return r;
   for (const [id, d] of Object.entries(o).slice(0, 100)) {
     if (id.length > 64 || !d || typeof d !== 'object') continue;
-    r[id] = { nome: texto(d.nome, 32) || 'Sem nome', cor: corValida(d.cor), ts: Number(d.ts) || 0, previa: texto(d.previa, 80), nl: Math.max(0, Number(d.nl) | 0), pend: !!d.pend };
+    r[id] = { nome: texto(d.nome, 32) || 'Sem nome', cor: corValida(d.cor), ts: Number(d.ts) || 0, previa: texto(d.previa, 80), nl: Math.max(0, Number(d.nl) | 0), pend: !!d.pend, ...(d.fixa === true && { fixa: true }) };
     if (id.startsWith('g:')) { const mb = membrosValidos(d.membros, 1); if (!mb) { delete r[id]; continue; } r[id].membros = mb; }
   }
   return r;
 }
-function dmsRecentes() { return Object.entries(eu.dms).sort((a, b) => b[1].ts - a[1].ts).slice(0, 12); }
+/** As conversas da lista: as fixadas no topo (até 5), depois as mais recentes. */
+const FIXAS_MAX = 5;
+function dmsRecentes() {
+  const l = Object.entries(eu.dms).sort((a, b) => (b[1].fixa === true) - (a[1].fixa === true) || b[1].ts - a[1].ts);
+  return l.slice(0, Math.max(12, l.filter(([, d]) => d.fixa === true).length));
+}
+/** Item "Fixar conversa" / "Desafixar conversa" do botão direito. */
+function itemFixarConv(pessoa) {
+  const d = eu.dms[pessoa];
+  if (!d) return null;
+  return { texto: d.fixa ? 'Desafixar conversa' : 'Fixar conversa', icone: icone('fixar'), acao: () => {
+    if (!d.fixa && Object.values(eu.dms).filter((x) => x.fixa).length >= FIXAS_MAX) { aviso(`Até ${FIXAS_MAX} conversas fixadas.`, true); return; }
+    if (d.fixa) delete d.fixa; else d.fixa = true;
+    salvarEmBreve(); renderConversas();
+  } };
+}
 
 function renderListaConversas() {
   const box = $('lista-conversas');
@@ -939,6 +954,7 @@ function renderListaConversas() {
       ult.append(d.previa);
     }
     const cab = el('div', 'cab'); cab.append(el('span', 'nome', d.nome));
+    if (d.fixa) { const f = el('span', 'conv-fixa'); f.append(icone('fixar')); f.dataset.dica = 'Fixada'; cab.append(f); }
     if (d.ts) { const q = el('span', 'quando', quandoLista(d.ts)); q.dataset.dica = dataCompleta(d.ts); cab.append(q); }
     info.append(cab, ult);
     item.append(w, info);
@@ -1228,6 +1244,17 @@ function montarPainel(box) {
     }
     if (!pend.length) enviarMsg(conv, t, null, resp ? { resp } : {});
   };
+  // ↑ com o campo vazio: edita a sua última mensagem
+  campo.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowUp' || campo.value || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || box._pend.length) return;
+    const c = convs.get(id());
+    const m = c?.msgs.findLast((x) => !x.cham && !x.cut && !x.apagada && x.de === eu.id && x.txt && !x.enq && !x.ev);
+    const d = m && [...box._msgs.querySelectorAll('.msg[data-id]')].find((x) => x.dataset.id === m.id);
+    if (!d) return;
+    e.preventDefault();
+    d.scrollIntoView({ block: 'nearest', behavior: UI.semMovimento() ? 'auto' : 'smooth' });
+    editarNaTela(d, id(), m);
+  });
   campo.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (box._pend.length) { e.stopPropagation(); limparPendentes(box); }
@@ -1812,9 +1839,10 @@ function editarNaTela(d, id, m) {
     if (salvar) editarMsg(id, m, campo.value);
     const c = convs.get(id); if (c) c.versao++; renderConversas();
   };
+  const caixa = d.closest('.conversa');
   campo.onkeydown = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); fim(true); }
-    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fim(false); }
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); fim(true); caixa?._campo?.focus(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fim(false); caixa?._campo?.focus(); }
   };
   campo.onblur = () => fim(true);
 }
@@ -2606,7 +2634,7 @@ function itemMarcarLida(pessoa) {
 }
 function menuGrupo(pos, k) {
   const id = k;
-  UI.abrirMenu(pos, [{ texto: 'Abrir', icone: icone('balao'), acao: () => abrirDm(k) }, itemMarcarLida(k),
+  UI.abrirMenu(pos, [{ texto: 'Abrir', icone: icone('balao'), acao: () => abrirDm(k) }, itemMarcarLida(k), itemFixarConv(k),
     { texto: 'Editar grupo', icone: icone('lapis'), acao: () => abrirGrupoConversa(k) },
     { texto: silenciada(id) ? 'Avisar mensagens' : 'Silenciar mensagens', icone: icone(silenciada(id) ? 'altoFalante' : 'somPcOff'), acao: () => alternarSilenciarConv(id) },
     { texto: 'Limpar conversa', icone: icone('lixo'), acao: () => limparConversa(id) },

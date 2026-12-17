@@ -226,7 +226,8 @@ function pontoNaImagem(box, e) {
 }
 // Gamepad (mapeamento padrão do navegador) -> botões do Xbox (6 e 7 são os gatilhos, que vão à parte)
 const GP_BOTOES = [0x1000, 0x2000, 0x4000, 0x8000, 0x0100, 0x0200, 0, 0, 0x0020, 0x0010, 0x0040, 0x0080, 0x0001, 0x0002, 0x0004, 0x0008];
-const eixo = (v) => Math.max(-32768, Math.min(32767, Math.round((v || 0) * 32767)));
+// ruído do analógico parado (abaixo de 5%) vira zero: senão mandava um relatório por quadro sem ninguém mexer
+const eixo = (v) => (Math.abs(v || 0) < 0.05 ? 0 : Math.max(-32768, Math.min(32767, Math.round(v * 32767))));
 /** Leitura do controle de quem assiste -> relatório do Xbox. */
 function relatorioControle(g) {
   let b = 0;
@@ -241,7 +242,7 @@ function lerControle() {
   if (g) {
     const r = relatorioControle(g), k = JSON.stringify(r);
     if (k !== jogo.gp) { jogo.gp = k; mandarJogo(r); }
-  }
+  } else if (jogo.gp) { jogo.gp = ''; mandarJogo({ t: 'gp', b: 0, lt: 0, rt: 0, lx: 0, ly: 0, rx: 0, ry: 0 }); } // desconectou: solta tudo (senão o analógico ficava preso)
   jogo.laco = requestAnimationFrame(lerControle); // só existe jogando com o controle liberado
 }
 /** O dono da live mudou o que você pode usar: liga/desliga a leitura do controle e mostra o número do jogador. */

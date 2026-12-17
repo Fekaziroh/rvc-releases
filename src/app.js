@@ -90,15 +90,15 @@ function menuPessoa(pos, id, ancora) {
   const p = st.presenca.get(id) || (par && { id, nome: par.nome, cor: corValida(par.cor) });
   if (!p) {
     const c = eu.conhecidos[id];
-    if (!c && eu.dms[id]) return UI.abrirMenu(pos, [{ texto: 'Mensagem', icone: icone('balao'), acao: () => abrirDm(id) }, itemMarcarLida(id),
+    if (!c && eu.dms[id]) return UI.abrirMenu(pos, [{ texto: 'Mensagem', icone: icone('balao'), acao: () => abrirDm(id) }, itemMarcarLida(id), itemFixarConv(id),
       { texto: 'Limpar conversa', icone: icone('lixo'), acao: () => limparConversa(convDm(id)) },
       '-', { texto: 'Remover da lista', icone: icone('fechar'), perigo: true, acao: () => removerDaConversas(id) }]);
-    if (c) UI.abrirMenu(pos, [{ texto: 'Mensagem', icone: icone('balao'), acao: () => abrirDm(id) }, itemMarcarLida(id), { texto: 'Ver perfil', icone: icone('pessoa'), acao: () => abrirCartaoPerfil({ id, ...c, offline: true }, ancora) },
+    if (c) UI.abrirMenu(pos, [{ texto: 'Mensagem', icone: icone('balao'), acao: () => abrirDm(id) }, itemMarcarLida(id), itemFixarConv(id), { texto: 'Ver perfil', icone: icone('pessoa'), acao: () => abrirCartaoPerfil({ id, ...c, offline: true }, ancora) },
       eu.dms[id] && { texto: 'Limpar conversa', icone: icone('lixo'), acao: () => limparConversa(convDm(id)) },
       '-', { texto: 'Remover da lista', icone: icone('fechar'), perigo: true, acao: () => removerConhecido(id) }]);
     return;
   }
-  const itens = [{ texto: 'Mensagem', icone: icone('balao'), acao: () => abrirDm(id) }, itemMarcarLida(id), { texto: 'Ver perfil', icone: icone('pessoa'), acao: () => abrirCartaoPerfil(p, ancora) }].filter(Boolean);
+  const itens = [{ texto: 'Mensagem', icone: icone('balao'), acao: () => abrirDm(id) }, itemMarcarLida(id), itemFixarConv(id), { texto: 'Ver perfil', icone: icone('pessoa'), acao: () => abrirCartaoPerfil(p, ancora) }].filter(Boolean);
   if (tagDe(id)) itens.push({ texto: 'Copiar nome de usuário', icone: icone('copiar'), acao: () => navigator.clipboard.writeText('@' + tagDe(id)).then(() => aviso('Copiado.', 'ok')).catch(() => {}) });
   if (p.porta && chaveGiphy()) itens.push({ texto: 'Enviar chave do GIF', icone: icone('figurinha'), acao: () => enviarChaveGif(p) });
   if (eu.dms[id]) itens.push({ texto: 'Limpar conversa', icone: icone('lixo'), acao: () => limparConversa(convDm(id)) });
