@@ -225,18 +225,27 @@ static PADS: Mutex<Vec<Pad>> = Mutex::new(Vec::new());
 pub fn vigem() -> bool { vigem_client::Client::connect().is_ok() }
 
 /// Deixa `n` controles virtuais ligados (no máximo 7) e todos soltos (a ordem pode ter mudado).
+/// Ligar um controle espera o driver: isso é feito fora da trava (os comandos dos controles já ligados não esperam).
 pub fn pads(n: usize) -> Result<usize, String> {
-    let mut v = PADS.lock().unwrap();
     let n = n.min(7);
-    while v.len() > n {
-        if let Some(mut p) = v.pop() { let _ = p.0.unplug(); }
-    }
-    while v.len() < n {
+    let falta = {
+        let mut v = PADS.lock().unwrap();
+        while v.len() > n {
+            if let Some(mut p) = v.pop() { let _ = p.0.unplug(); }
+        }
+        n - v.len()
+    };
+    let mut novos = Vec::new();
+    for _ in 0..falta {
         let c = vigem_client::Client::connect().map_err(|e| format!("ViGEmBus: {e:?}"))?;
         let mut p = vigem_client::Xbox360Wired::new(c, vigem_client::TargetId::XBOX360_WIRED);
         p.plugin().map_err(|e| format!("ViGEmBus: {e:?}"))?;
         let _ = p.wait_ready();
-        v.push(Pad(p));
+        novos.push(Pad(p));
+    }
+    let mut v = PADS.lock().unwrap();
+    for p in novos {
+        if v.len() < n { v.push(p) } else { let mut p = p; let _ = p.0.unplug(); } // outro pedido mudou o número nesse meio tempo
     }
     for p in v.iter_mut() { let _ = p.0.update(&vigem_client::XGamepad::default()); }
     Ok(v.len())

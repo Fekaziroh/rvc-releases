@@ -267,8 +267,8 @@ function lembrarPessoa(p) {
     // o resto do perfil também fica quando a pessoa sai: coleção de jogos, insígnias (tempo de RVC!, horas ao vivo, tester)
     ...(p.col?.length ? { col: p.col.slice(0, COL_ANUNCIO).map((x) => [x[0], x[1]]) } : {}), ...(p.nj ? { nj: p.nj } : {}), ...(p.tst ? { tst: 1 } : {}), ...(p.dg ? { dg: p.dg } : {}), ...(p.hl ? { hl: p.hl } : {}), ...(c?.pk ? { pk: c.pk, pkDesde: c.pkDesde } : {}), ...(desdeQueVejo(c) ? { des: desdeQueVejo(c) } : {}) };
   if (typeof lembrarChave === 'function') lembrarChave(p.id, p.pk, eu.conhecidos[p.id]);
-  // nome novo salva logo; o "visto" só de vez em quando
-  if (novo || Date.now() - salvarConhecidos > 120000) { salvarConhecidos = Date.now(); podarConhecidos(); salvarEmBreve(); }
+  // nome novo salva logo; o "visto" só de vez em quando (o perfil inteiro vai para o disco: a cada 2 min era muito)
+  if (novo || Date.now() - salvarConhecidos > 900000) { salvarConhecidos = Date.now(); podarConhecidos(); salvarEmBreve(); }
 }
 /** Desde quando eu vejo a pessoa: o mais antigo entre o que já estava guardado, a chave dela e agora (Fundador e patente). */
 function desdeQueVejo(c) {

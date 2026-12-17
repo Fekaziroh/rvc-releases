@@ -271,6 +271,7 @@ function aoClicarBandeja(id) {
   else if (id === 'audio') alternarSurdo();
   else if (id?.startsWith('st-')) definirStatus(id.slice(3));
   else if (id === 'sair-chamada' && st.sala) sairSala();
+  else if (id === 'sair') { clearTimeout(salvarDepois); if (st.sala) sairSala(); salvarPerfil().catch(() => {}); return; }
   sincronizarBandeja(); // o menu marca sozinho ao clicar; volta para o estado real
 }
 

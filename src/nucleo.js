@@ -146,7 +146,7 @@ const eu = {
   // 1.3.1: gravados, mas não voltavam ao abrir o app (só o que está aqui é lido do perfil): a chave do GIPHY sumia a cada atualização
   giphy: null, desde: 0, patenteVista: '', horasLive: 0, pacotes: {}, volSoundboard: 70, conexao: 'auto', codigos: [], vistos6: {}, previaLinks: true, atalhosNum: true, sobrepor: null, fundoCor: null, temaCor: null, molduraCor: null, tocVideo: true, tocVol: 60, atalhos: {},
   // gravados pelo chat e pelas listas (sem estar aqui, sumiam ao reabrir o app)
-  rascunhos: {}, lembretes: [], agendadas: [], reacRec: [], silAte: {}, avisarOnline: [], statusAte: 0, divSalas: null, volPes: {}, volTela: {},
+  rascunhos: {}, lembretes: [], agendadas: [], eventosVou: [], reacRec: [], silAte: {}, avisarOnline: [], statusAte: 0, divSalas: null, volPes: {}, volTela: {},
 };
 const st = {
   srv: 'geral', salaSrv: undefined, // servidor aberto; servidor da sala em que estou (undefined = Geral)
@@ -295,9 +295,11 @@ function formatoDe(p) {
   return formatoValido(p.formato ?? st.presenca.get(p.id)?.formato ?? eu.conhecidos?.[p.id]?.formato);
 }
 /** Foto de perfil válida: JPEG ou WebP (transparente), como texto "data:". */
-const fotoValida = (s) => typeof s === 'string' && s.length < 200000 && /^data:image\/(jpeg|webp|gif);base64,/.test(s);
+/** "data:" de imagem inteiro conferido (só base64 depois da vírgula): vai para dentro de url("...") no CSS. */
+const IMG_B64 = { jwg: /^data:image\/(jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/, png: /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/, jpg: /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/ };
+const fotoValida = (s) => typeof s === 'string' && s.length < 200000 && IMG_B64.jwg.test(s);
 /** Banner do perfil: JPEG, WebP ou GIF (animado), um pouco maior que a foto. */
-const bannerValido = (s) => typeof s === 'string' && s.length < 360000 && /^data:image\/(jpeg|webp|gif);base64,/.test(s);
+const bannerValido = (s) => typeof s === 'string' && s.length < 360000 && IMG_B64.jwg.test(s);
 const MOLDURAS = [['', 'Simples'], ['msn', 'Folha'], ['vidro', 'Vidro'], ['cromo', 'Cromo'], ['neon', 'Neon'], ['bolha', 'Bolha'], ['orvalho', 'Orvalho']]; // "msn" fica como chave: versões antigas mandam assim
 const FONTES_NOME = [['', 'Padrão', ''], ['trebuchet', 'Trebuchet', '"Trebuchet MS", sans-serif'], ['tahoma', 'Tahoma', 'Tahoma, sans-serif'], ['franklin', 'Franklin', '"Franklin Gothic Medium", sans-serif'],
   ['georgia', 'Georgia', 'Georgia, serif'], ['script', 'Script', '"Segoe Script", cursive'], ['print', 'Segoe Print', '"Segoe Print", cursive'], ['comic', 'Comic', '"Comic Sans MS", cursive'],

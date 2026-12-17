@@ -357,6 +357,8 @@ function duracao(ms) {
   return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
 }
 function atualizarTempos() {
+  // janela escondida ou minimizada: o relógio para (volta sozinho quando ela aparece)
+  if (document.hidden) { if (relogioSalas) { clearInterval(relogioSalas); relogioSalas = null; } return; }
   let algum = false;
   for (const li of st.salaEls.values()) {
     if (!li._tempo) continue;
@@ -367,6 +369,8 @@ function atualizarTempos() {
   if (algum && !relogioSalas) relogioSalas = setInterval(atualizarTempos, 1000);
   else if (!algum && relogioSalas) { clearInterval(relogioSalas); relogioSalas = null; }
 }
+
+document.addEventListener('visibilitychange', () => { if (!document.hidden) atualizarTempos(); });
 
 function renderPessoas() {
   const ul = $('lista-pessoas');
@@ -496,7 +500,11 @@ function abrirCartaoPerfil(p, ancora, deNovo = false) {
   const c = $('cartao-perfil');
   c._pessoa = p; c._ancora = ancora;
   if (!deNovo && !p.eu && !p.offline) pedirAmigosEmComum(st.presenca.get(p.id));
+  // refeito com o cartão aberto (música, jogo, ícones): o que estava escrito no "Conversar com…" fica
+  const v0 = deNovo && c.querySelector('.perfil-conversar'), txt = v0?.value, foco = v0 && document.activeElement === v0, pos = v0?.selectionStart;
   c.replaceChildren(montarCartao(p, true));
+  const v1 = txt && c.querySelector('.perfil-conversar');
+  if (v1) { v1.value = txt; if (foco) { v1.focus({ preventScroll: true }); v1.setSelectionRange(pos, pos); } }
   vigiarAtividadeDoCartao(c, p);
   gifDoPerfil(p.id);
   cancelarSumico(c);
@@ -507,6 +515,8 @@ function abrirCartaoPerfil(p, ancora, deNovo = false) {
     c.style.top = Math.max(10, Math.min(parseFloat(c.style.top), window.innerHeight - c.offsetHeight - 10)) + 'px';
     return;
   }
+  // aberto por um menu: a linha pode ter sido redesenhada nesse meio tempo (o cartão ia para o canto da tela)
+  if (ancora && !ancora.isConnected) ancora = document.querySelector(`.sala-membros li[data-id="${CSS.escape(p.id)}"], .pessoa[data-id="${CSS.escape(p.id)}"]`) || ancora;
   const r = ancora.getBoundingClientRect();
   if (ancora.closest('.barra-srv, .ini-barra')) {
     // da barra de baixo: abre para cima, sem cobrir a barra
@@ -729,7 +739,8 @@ function renderMembros() {
     }
     preencherAvatar(c._avatar, m);
     definirPonto(c._ponto, m.eu ? statusAtual() : st.presenca.get(m.id)?.status);
-    c._nome.textContent = m.nome;
+    // texto igual não é reescrito: mesmo igual, trocar o texto refaz o layout (isso rodava a cada segundo na chamada)
+    if (c._nome.textContent !== m.nome) c._nome.textContent = m.nome;
     let det = '', alerta = false, ping = '', dicaMs = '';
     const pres = st.presenca.get(m.id);
     const par = st.pares.get(m.id);
@@ -754,7 +765,7 @@ function renderMembros() {
       else det = 'conectado';
       if (par?.remoto.transmitindo) det += ' · ao vivo';
     }
-    c._det.textContent = det;
+    if (c._det.textContent !== det) c._det.textContent = det;
     c._det.classList.toggle('relay', alerta);
     // Ping: só o número muda de cor (verde, amarelo se alto ou oscilando, vermelho acima de 150 ms)
     if (c._det.dataset.ping !== ping) c._det.dataset.ping = ping;
@@ -797,8 +808,9 @@ function renderLive() {
   const n = numerosLive();
   const li = $('live-info');
   if (li._n !== n.assistindo) { li._n = n.assistindo; li.replaceChildren(icone('olho'), el('span', '', String(n.assistindo))); }
-  $('btn-live-qual').textContent = (QUALIDADES[eu.qualidade] || QUALIDADES['1080']).nome;
-  $('btn-live-fps').textContent = `${eu.fps} qps`;
+  const qn = (QUALIDADES[eu.qualidade] || QUALIDADES['1080']).nome, fn = `${eu.fps} qps`;
+  if ($('btn-live-qual').textContent !== qn) $('btn-live-qual').textContent = qn;
+  if ($('btn-live-fps').textContent !== fn) $('btn-live-fps').textContent = fn;
   const bs = $('btn-live-som');
   const chave = String(!!st.somPc);
   if (bs._chave !== chave) { bs._chave = chave; bs.replaceChildren(icone(st.somPc ? 'somPc' : 'somPcOff')); }
@@ -977,18 +989,19 @@ function renderOpcoesTela() {
 
 // mostra na prévia a resolução e os quadros que estão chegando de verdade
 let quadrosPrevia = 0;
+let relogioPrevia = null; // só existe com a prévia aberta (antes rodava desde que o app abria)
 function contarQuadrosPrevia() {
   quadrosPrevia++;
   $('previa').requestVideoFrameCallback(contarQuadrosPrevia);
+  relogioPrevia ||= setInterval(() => {
+    const info = $('previa-info');
+    const v = st.previa?.getVideoTracks()[0];
+    if (!v) { quadrosPrevia = 0; clearInterval(relogioPrevia); relogioPrevia = null; return; } // (a prévia nativa é atualizada no tique)
+    const s = v.getSettings();
+    info.textContent = `${s.width}×${s.height} · ${quadrosPrevia} qps`;
+    quadrosPrevia = 0;
+  }, 1000);
 }
-setInterval(() => {
-  const info = $('previa-info');
-  const v = st.previa?.getVideoTracks()[0];
-  if (!v) { quadrosPrevia = 0; return; } // (a prévia nativa é atualizada no tique)
-  const s = v.getSettings();
-  info.textContent = `${s.width}×${s.height} · ${quadrosPrevia} qps`;
-  quadrosPrevia = 0;
-}, 1000);
 
 /** Na barra, o nome da sala mostra só a primeira palavra (com …); o resto anda ao passar o mouse. */
 function larguraPrimeiraPalavra(alvo, nome) {

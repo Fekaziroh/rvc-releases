@@ -413,7 +413,7 @@ function previaDe(p) {
   return c?.img || null;
 }
 function receberPrevia(m) {
-  if (!/^[a-z0-9]{6,12}$/.test(m.id || '') || typeof m.img !== 'string' || m.img.length > 90000 || !m.img.startsWith('data:image/jpeg;base64,')) return;
+  if (!/^[a-z0-9]{6,12}$/.test(m.id || '') || typeof m.img !== 'string' || m.img.length > 90000 || !IMG_B64.jpg.test(m.img)) return;
   (st.previas ||= new Map()).set(m.de, { id: m.id, img: m.img, pedida: Date.now() });
   if (noInicio) renderInicioTela();
   if (st.previaHover?.id === m.de) st.previaHover.mostrar();

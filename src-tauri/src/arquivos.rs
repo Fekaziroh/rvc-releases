@@ -19,6 +19,38 @@ fn tamanho_pasta(p: &Path) -> u64 {
 }
 const MAX_CONVERSA: usize = 8 * 1024 * 1024;
 
+// ---------------- fila do disco ----------------
+// Conversas e perfil são lidos e gravados numa linha só, fora da janela: antes cada gravação (DPAPI + disco) rodava
+// na linha da interface e o app engasgava com conversa grande ou antivírus olhando. Na fila a ordem fica garantida:
+// uma leitura sempre vê a gravação que veio antes dela.
+
+type Tarefa = Box<dyn FnOnce() + Send>;
+static FILA: OnceLock<std::sync::Mutex<std::sync::mpsc::Sender<Tarefa>>> = OnceLock::new();
+
+/// Põe no fim da fila e volta na hora.
+pub fn na_fila(t: impl FnOnce() + Send + 'static) {
+    let tx = FILA.get_or_init(|| {
+        let (tx, rx) = std::sync::mpsc::channel::<Tarefa>();
+        std::thread::Builder::new().name("disco".into()).spawn(move || for t in rx { t() }).expect("linha do disco");
+        std::sync::Mutex::new(tx)
+    });
+    let _ = tx.lock().unwrap_or_else(|e| e.into_inner()).send(Box::new(t));
+}
+
+/// Põe no fim da fila e espera o resultado (sem segurar quem chamou: async).
+pub async fn pela_fila<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    na_fila(move || { let _ = tx.send(f()); });
+    tauri::async_runtime::spawn_blocking(move || rx.recv().map_err(|_| "fila do disco parou".to_string())).await.map_err(|e| e.to_string())?
+}
+
+/// Espera tudo o que já estava na fila (para apagar o perfil sem uma gravação atrasada recriar o arquivo).
+pub fn esperar_fila() {
+    let (tx, rx) = std::sync::mpsc::channel();
+    na_fila(move || { let _ = tx.send(()); });
+    let _ = rx.recv_timeout(Duration::from_secs(10));
+}
+
 pub fn iniciar(pasta: &Path) {
     let _ = std::fs::create_dir_all(pasta.join("anexos"));
     // downloads que ficaram pela metade (app fechado no meio)
@@ -329,12 +361,23 @@ pub fn podar_fotos(max: usize) {
     if max == 0 { return; } // 0 = sem limite
     let max = max.clamp(10, 500);
     let Ok(p) = pasta("fotos") else { return };
+    // o limite é de pessoas: foto e banner ("<id>-b") contam como uma só e saem juntos
     if let Ok(lista) = std::fs::read_dir(p) {
-        let mut v: Vec<_> = lista.flatten().filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path()))).collect();
-        if v.len() > max {
-            v.sort();
-            for (_, velho) in v.iter().take(v.len() - max) {
-                let _ = std::fs::remove_file(velho);
+        let mut por: std::collections::HashMap<String, (std::time::SystemTime, Vec<PathBuf>)> = std::collections::HashMap::new();
+        for e in lista.flatten() {
+            let Some(t) = e.metadata().ok().and_then(|m| m.modified().ok()) else { continue };
+            let nome = e.file_name().to_string_lossy().to_string();
+            let id = nome.strip_suffix(".txt").unwrap_or(&nome);
+            let x = por.entry(id.strip_suffix("-b").unwrap_or(id).to_string()).or_insert((t, Vec::new()));
+            x.0 = x.0.max(t);
+            x.1.push(e.path());
+        }
+        if por.len() > max {
+            let mut v: Vec<_> = por.into_values().collect();
+            v.sort_by_key(|x| x.0);
+            let sobra = v.len() - max;
+            for (_, arqs) in v.into_iter().take(sobra) {
+                for a in arqs { let _ = std::fs::remove_file(a); }
             }
         }
     }
@@ -403,10 +446,15 @@ pub fn ler_conversa(conv: &str) -> Result<String, String> {
     ler_cifrado_r(&arquivo_conversa(conv)?)
 }
 
-pub fn gravar_conversa(conv: &str, conteudo: &str) -> Result<(), String> {
+pub fn conferir_conversa(conv: &str, conteudo: &str) -> Result<(), String> {
     if conteudo.len() > MAX_CONVERSA {
         return Err("conversa grande demais".into());
     }
+    arquivo_conversa(conv).map(|_| ())
+}
+
+pub fn gravar_conversa(conv: &str, conteudo: &str) -> Result<(), String> {
+    conferir_conversa(conv, conteudo)?;
     gravar_cifrado(&arquivo_conversa(conv)?, conteudo)
 }
 
@@ -420,11 +468,13 @@ pub fn apagar_conversa(conv: &str) -> Result<u64, String> {
         let nome = e.file_name().to_string_lossy().to_string();
         let Some(stem) = nome.strip_suffix(".json") else { continue };
         let minha = stem == prefixo || stem.strip_prefix(&prefixo).and_then(|r| r.strip_prefix("-arq")).is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit()));
-        if minha { dela.push(e.path()) } else { outras.push_str(&ler_cifrado(&e.path())) }
+        // conversa que não abriu agora (antivírus, OneDrive): para tudo, em vez de achar que ela não cita nada
+        if minha { dela.push(e.path()) } else { outras.push_str(&ler_cifrado_r(&e.path())?) }
     }
+    outras.push_str(&perfil_texto()); // figurinhas e emojis/sons de servidor que eu subi não ficam numa conversa
     let mut livre = 0u64;
     for p in dela {
-        let t = ler_cifrado(&p);
+        let t = ler_cifrado_r(&p)?;
         // anexos citados nessa conversa ("nome":"<32 hex>.ext") que nenhuma outra conversa cita
         for parte in t.split("\"nome\":\"").skip(1) {
             let n = parte.split('"').next().unwrap_or_default();
@@ -443,6 +493,11 @@ pub fn apagar_conversa(conv: &str) -> Result<u64, String> {
 
 // ---------------- armazenamento (Configurações > Aplicativo) ----------------
 
+/// O perfil como texto (para achar os nomes de anexo que ele usa: figurinhas, emojis e sons de servidor).
+fn perfil_texto() -> String {
+    PASTA.get().and_then(|p| std::fs::read_to_string(p.join("perfil.json")).ok()).unwrap_or_default()
+}
+
 /// Quanto cada parte ocupa, em bytes.
 pub fn uso() -> serde_json::Value {
     let t = |s: &str| pasta(s).map(|p| tamanho_pasta(&p)).unwrap_or(0);
@@ -454,7 +509,8 @@ pub fn uso() -> serde_json::Value {
 pub fn apagar_anexos(eu: &str) -> Result<u64, String> {
     let mut meus = std::collections::HashSet::new();
     for e in std::fs::read_dir(pasta("conversas")?).map_err(|e| e.to_string())?.flatten() {
-        let t = ler_cifrado(&e.path());
+        if e.path().extension().and_then(|x| x.to_str()) != Some("json") { continue; }
+        let t = ler_cifrado_r(&e.path())?; // não abriu agora: para (antes contava como vazia e apagava os seus)
         let Ok(v) = serde_json::from_str::<serde_json::Value>(&t) else { continue };
         for m in v.get("msgs").and_then(|m| m.as_array()).into_iter().flatten() {
             if m.get("de").and_then(|d| d.as_str()) == Some(eu) {
@@ -462,10 +518,12 @@ pub fn apagar_anexos(eu: &str) -> Result<u64, String> {
             }
         }
     }
+    // figurinhas e emojis/sons de servidor que eu subi: os outros baixam de mim
+    let perfil = perfil_texto();
     let mut livre = 0;
     for e in std::fs::read_dir(pasta("anexos")?).map_err(|e| e.to_string())?.flatten() {
         let nome = e.file_name().to_string_lossy().to_string();
-        if !nome_valido(&nome) || meus.contains(&nome) { continue; }
+        if !nome_valido(&nome) || meus.contains(&nome) || perfil.contains(&nome) { continue; }
         livre += e.metadata().map(|m| m.len()).unwrap_or(0);
         let _ = std::fs::remove_file(e.path());
     }
@@ -487,12 +545,14 @@ pub fn lista_anexos(eu: &str) -> Result<serde_json::Value, String> {
             info.insert(n.to_string(), (a.get("original").cloned(), a.get("mime").cloned(), m.get("de").and_then(|d| d.as_str()) == Some(eu)));
         }
     }
+    let perfil = perfil_texto();
     let mut v = Vec::new();
     for e in std::fs::read_dir(pasta("anexos")?).map_err(|e| e.to_string())?.flatten() {
         let nome = e.file_name().to_string_lossy().to_string();
         let Ok(m) = e.metadata() else { continue };
         if !nome_valido(&nome) || !m.is_file() { continue; }
         let (original, mime, meu) = info.remove(&nome).unwrap_or((None, None, false));
+        let meu = meu || perfil.contains(&nome);
         v.push(serde_json::json!({ "nome": nome, "tam": m.len(), "ts": ms(&m), "original": original, "mime": mime, "meu": meu }));
     }
     v.sort_by_key(|x| std::cmp::Reverse(x["ts"].as_u64().unwrap_or(0)));

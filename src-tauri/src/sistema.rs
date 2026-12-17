@@ -104,7 +104,17 @@ pub fn pasta_logs() -> Option<PathBuf> {
 pub fn ultimas_linhas(n: usize) -> String {
     let Some(l) = LOG.get() else { return String::new() };
     let Ok(l) = l.lock() else { return String::new() };
-    let t = fs::read_to_string(&l.arquivo).unwrap_or_default();
+    // só o fim do arquivo (o registro cresce enquanto o app fica aberto na bandeja por dias)
+    let t = {
+        use std::io::{Read, Seek, SeekFrom};
+        let mut b = Vec::new();
+        if let Ok(mut f) = fs::File::open(&l.arquivo) {
+            let tam = f.metadata().map(|m| m.len()).unwrap_or(0);
+            let _ = f.seek(SeekFrom::Start(tam.saturating_sub(256 * 1024)));
+            let _ = f.read_to_end(&mut b);
+        }
+        String::from_utf8_lossy(&b).into_owned()
+    };
     let linhas: Vec<&str> = t.lines().collect();
     linhas[linhas.len().saturating_sub(n)..].join("\n")
 }

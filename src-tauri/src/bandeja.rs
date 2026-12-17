@@ -47,7 +47,13 @@ pub fn criar(app: &AppHandle) -> tauri::Result<Bandeja> {
         "abrir" => mostrar(app),
         "sair" => {
             crate::sistema::registrar("info", "saiu pela bandeja");
-            app.exit(0);
+            // a interface grava o perfil (tempo de jogo, visto) antes de fechar
+            let _ = app.emit("bandeja", "sair".to_string());
+            let app = app.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(700));
+                app.exit(0);
+            });
         }
         outro => {
             let _ = app.emit("bandeja", outro.to_string());

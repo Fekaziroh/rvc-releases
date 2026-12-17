@@ -159,7 +159,8 @@ function botoesServidores(cls, marcar, clsMais) {
     b.addEventListener('pointerdown', (e) => {
       if (e.button) return;
       segurou = false; arrastando = false; x0 = e.clientX;
-      tSegurar = setTimeout(() => { segurou = true; const r = b.getBoundingClientRect(); menuListaServidores({ x: r.left, y: r.top - 8 }); }, 450);
+      srvSegurando = true;
+      tSegurar = setTimeout(() => { if (!b.isConnected) return; segurou = true; const r = b.getBoundingClientRect(); menuListaServidores({ x: r.left, y: r.top - 8 }); }, 450);
       b.setPointerCapture(e.pointerId);
     });
     b.addEventListener('pointermove', (e) => {
@@ -179,8 +180,8 @@ function botoesServidores(cls, marcar, clsMais) {
         som('soltar'); salvarEmBreve();
       }
     });
-    const soltar = () => { clearTimeout(tSegurar); if (arrastando) { b.classList.remove('arrastando-srv'); b.style.translate = ''; segurou = true; setTimeout(() => { segurou = false; }, 0); } };
-    for (const ev of ['pointerup', 'pointercancel']) b.addEventListener(ev, soltar);
+    const soltar = () => { clearTimeout(tSegurar); srvSegurando = false; if (arrastando) { b.classList.remove('arrastando-srv'); b.style.translate = ''; segurou = true; setTimeout(() => { segurou = false; }, 0); } };
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, soltar);
     b.onclick = (e) => {
       if (segurou) { e.preventDefault(); return; }
       // na chamada privada: o servidor aparece com as colunas, e a chamada segue no meio
@@ -386,7 +387,8 @@ function gradeIni(d, grade = el('div', 'ini-grade')) {
   }
   return grade;
 }
-function redesenharGrade(grade) { gradeIni(dadosInicio(), grade); }
+// a grade aberta no menu pode ter sido refeita nesse meio tempo: aí redesenha a da tela
+function redesenharGrade(grade) { if (!grade?.isConnected) return forcarInicio(); gradeIni(dadosInicio(), grade); }
 function tirarCartao(grade, id) {
   const e = grade.querySelector(`[data-id="${id}"]`);
   const fim = () => flipIni(grade, () => { cfgInicio().cards = cfgInicio().cards.filter((c) => c.id !== id); redesenharGrade(grade); salvarInicio(); });
@@ -406,14 +408,16 @@ function soltarGradeIni(grade) { const m = grade.parentNode; m.style.paddingTop 
 function pegarIni(e, grade, card, c) {
   if (e.button !== 0 || e.target.closest('button')) return;
   card.getAnimations().forEach((a) => a.cancel()); // uma animação de antes (FLIP) passaria por cima do arraste
+  iniMexendo = true; // desde o toque: uma atualização antes dos 6 px trocava a grade e o arraste ficava num cartão fantasma
   // a partir do lugar do cartão na grade (offset), não do desenho na tela, e com o tamanho que ele tem na tela
   const { g, passo, alt } = medidaGrade(grade), dx0 = e.clientX - g.left - card.offsetLeft, dy0 = e.clientY - g.top - card.offsetTop;
   const tela = $('tela-inicio');
   const vista = card._lugar || c, { w } = dimIni(vista);
   let vaga = null, alvo = { x: c.x, y: c.y };
   const mover = (ev) => {
+    if (!card.isConnected) return soltar();
     if (!vaga && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 6) return;
-    if (!vaga) { iniMexendo = true; congelarIni(grade); UI.esconderDica(); som('pegar'); vaga = el('div', 'vaga'); grade.append(vaga); card.classList.add('pego'); }
+    if (!vaga) { congelarIni(grade); UI.esconderDica(); som('pegar'); vaga = el('div', 'vaga'); grade.append(vaga); card.classList.add('pego'); }
     // perto da borda de cima ou de baixo, a tela rola junto (antes, com a tela rolada, o cartão não chegava às linhas de cima)
     const r = tela?.getBoundingClientRect();
     if (r) { const borda = 56, v = ev.clientY < r.top + borda ? ev.clientY - r.top - borda : ev.clientY > r.bottom - borda ? ev.clientY - r.bottom + borda : 0; if (v) tela.scrollTop += Math.round(v / 3); }
@@ -424,7 +428,7 @@ function pegarIni(e, grade, card, c) {
   };
   const soltar = () => {
     removeEventListener('pointermove', mover); removeEventListener('pointerup', soltar); removeEventListener('pointercancel', soltar); removeEventListener('blur', soltar);
-    if (!vaga) return;
+    if (!vaga) { iniMexendo = false; return; }
     vaga.remove(); card.classList.remove('pego'); card.style.transform = ''; iniMexendo = false; som('soltar');
     flipIni(grade, () => { soltarGradeIni(grade); c.x = alvo.x; c.y = c.y0 = alvo.y; acomodarIni(c); redesenharGrade(grade); salvarInicio(); });
   };
@@ -555,7 +559,9 @@ function marcasServidor(srv, n, id = st.srv) {
   else if (av.nl) srv.append(el('span', 'ponto-aviso'));
 }
 // Dentro do servidor fica a mesma barra do início: você (com microfone, fone e configurações), a pílula e a hora com o logo.
+let srvSegurando = false; // segurando ou arrastando um servidor da barra: ela não se refaz no meio
 function renderDocaServidor() {
+  if (srvSegurando) return;
   document.documentElement.classList.add('doca-fixa');
   let barra = $('barra-srv');
   if (!barra) {

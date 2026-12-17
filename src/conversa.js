@@ -74,7 +74,7 @@ async function carregarConv(id) {
       try { t = await invoke('conversa_ler', { conv: id }); break; }
       catch (e) {
         if (i < 2) { await new Promise((r) => setTimeout(r, 700)); continue; }
-        registrar('aviso', 'ler conversa (fica sem gravar até abrir de novo): ' + e); c.carregando = null; return;
+        registrar('aviso', 'ler conversa (fica sem gravar até abrir de novo): ' + e); c.carregando = null; c.falhouEm = Date.now(); return;
       }
     }
     try {
@@ -92,6 +92,8 @@ async function carregarConv(id) {
   await c.carregando;
   return c;
 }
+/** Não conseguiu ler o arquivo agora há pouco: espera antes de tentar de novo (antes tentava sem parar). */
+const falhouHaPouco = (c) => Date.now() - (c?.falhouEm || 0) < 30000;
 let gravarT = new Map();
 function gravarConv(c) {
   c.versao++;
@@ -136,13 +138,15 @@ function juntar(c, lista, fonte = null) {
         juntarHorasRecibo(ja, m);
         if (m.reac && (m.rts || 0) > (ja.rts || 0)) { ja.reac = m.reac; ja.rts = m.rts; mudou = true; }
         if ((m.fts || 0) > (ja.fts || 0)) { ja.fts = m.fts; ja.fix = m.fix || 0; mudou = true; }
+        // edição/apagar repassados: só com a assinatura do autor (já conferida), que cobre texto, edição e apagada
+        if (m.sig && pkDe(m.de) && (m.ed || 0) > (ja.ed || 0)) { ja.ed = m.ed; ja.txt = m.txt; ja.apagada = !!m.apagada; ja.sig = m.sig; if (m.apagada) delete ja.anexo; mudou = true; }
         continue;
       }
       // recibos: só somam
       for (const k of ['entr', 'vist']) if (m[k]?.length) ja[k] = [...new Set([...(ja[k] || []), ...m[k]])];
       juntarHorasRecibo(ja, m);
       // edição/apagada e reações: vale a mais recente
-      if ((m.ed || 0) > (ja.ed || 0)) { ja.ed = m.ed; ja.txt = m.txt; ja.apagada = !!m.apagada; if (m.apagada) delete ja.anexo; mudou = true; }
+      if ((m.ed || 0) > (ja.ed || 0)) { ja.ed = m.ed; ja.txt = m.txt; ja.apagada = !!m.apagada; if (m.sig) ja.sig = m.sig; if (m.apagada) delete ja.anexo; mudou = true; }
       if (m.reac && (m.rts || 0) > (ja.rts || 0)) { ja.reac = m.reac; ja.rts = m.rts; mudou = true; }
       if ((m.fts || 0) > (ja.fts || 0)) { ja.fts = m.fts; ja.fix = m.fix || 0; mudou = true; }
       continue;
@@ -204,12 +208,14 @@ function juntarVistosPend(de, conv, ids) {
   pend[conv] = [...(pend[conv] || []), ...ids.map((x) => [x, agora])].slice(-200); salvarEmBreve();
 }
 
+/** Horário de reação/fixar: nunca no futuro (um valor enorme travava o fixar e voltava votos de enquete). */
+const ateAgora = (t) => Math.max(0, Math.min(Number(t) || 0, Date.now() + 60000));
 function msgValida(m) {
   if (!m || typeof m !== 'object' || typeof m.id !== 'string' || m.id.length > 40 || typeof m.de !== 'string' || m.de.length > 64) return null;
   const ts = Number(m.ts);
-  if (!Number.isFinite(ts)) return null;
+  if (!(ts > 1e12 && ts < 1e14)) return null; // fora disso a data nem formata (e quebrava o painel da sala)
   const v = { id: m.id, de: m.de, nome: texto(m.nome, 32) || 'Sem nome', cor: corValida(m.cor), ts: Math.min(ts, Date.now() + 60000), txt: texto(m.txt, MAX_TEXTO) };
-  if (m.de === '' && m.cham && Number.isFinite(Number(m.cham.ini))) {
+  if (m.de === '' && m.cham && Number(m.cham.ini) > 1e12 && Number(m.cham.ini) < 1e14) {
     v.cham = { ini: Number(m.cham.ini) };
     if (Number.isFinite(Number(m.cham.fim))) v.cham.fim = Number(m.cham.fim);
     if (Number.isFinite(Number(m.cham.ate))) v.cham.ate = Number(m.cham.ate);
@@ -228,7 +234,7 @@ function msgValida(m) {
     if (ops.length >= 2) v.enq = { perg: texto(q.perg, 200).trim() || 'Enquete', ops };
   }
   const e = m.ev;
-  if (e && typeof e === 'object' && Number.isFinite(Number(e.quando))) {
+  if (e && typeof e === 'object' && Number(e.quando) > 1e12 && Number(e.quando) < 1e14) {
     v.ev = { titulo: texto(e.titulo, 100).trim() || 'Evento', quando: Number(e.quando) };
     if (typeof e.sala === 'string' && e.sala.length <= 64) v.ev.sala = e.sala;
   }
@@ -240,12 +246,12 @@ function msgValida(m) {
   if (m.apagada) { v.apagada = true; v.txt = ''; delete v.anexo; }
   if (!v.txt && !v.anexo && !v.apagada && !v.enq && !v.ev) return null;
   const reac = reacoesValidas(m.reac);
-  if (reac) { v.reac = reac; v.rts = Number(m.rts) || 0; }
+  if (reac) { v.reac = reac; v.rts = ateAgora(m.rts); }
   const r = m.resp;
   if (r && typeof r.id === 'string' && r.id.length <= 40) v.resp = { id: r.id, nome: texto(r.nome, 32) || '?', txt: texto(r.txt, 120) };
   if (m.enc) v.enc = true;
   if (v.anexo && /^[a-z0-9]{6,16}$/.test(m.gal || '')) v.gal = m.gal; // várias fotos mandadas juntas: uma grade só
-  const fts = Number(m.fts) || 0;
+  const fts = ateAgora(m.fts);
   if (fts) { v.fts = fts; if (Number(m.fix)) v.fix = Number(m.fix); }
   for (const k of ['para', 'entr', 'vist', 'mudPend']) if (Array.isArray(m[k])) v[k] = m[k].filter((x) => typeof x === 'string' && x.length <= 64).slice(0, 32);
   // hora de entrega e de leitura de cada pessoa (só no seu PC, como os recibos)
@@ -276,7 +282,10 @@ function convDoPacote(m) {
     const g = 'g:' + m.grupoId;
     return typeof m.grupoId === 'string' && eu.dms[g]?.membros?.includes(m.de) ? g : null;
   }
-  return typeof m.salaId === 'string' && m.salaId.length <= 64 ? convSala(m.salaId) : convDm(m.de);
+  if (typeof m.salaId !== 'string' || m.salaId.length > 64) return convDm(m.de);
+  // canal de servidor: banido ou expulso não escreve, não reage nem fixa
+  const p = st.presenca.get(m.de);
+  return p && doServidor(p, servidorDoCanal(m.salaId)) ? convSala(m.salaId) : null;
 }
 function destinatarios(id) {
   if (id.startsWith('p:')) { const p = st.presenca.get(id.slice(2)); return p?.porta ? [p] : []; }
@@ -536,10 +545,11 @@ async function receberReacao(m) {
   const e = texto(m.emoji, 16);
   if (!x || !e) return;
   x.reac ||= {};
+  if (!x.reac[e] && Object.keys(x.reac).length >= 20) return;
   const l = x.reac[e] || [];
   x.reac[e] = m.on ? [...new Set([...l, m.de])] : l.filter((y) => y !== m.de);
   if (!x.reac[e].length) delete x.reac[e];
-  x.rts = Math.max(x.rts || 0, Number(m.rts) || Date.now());
+  x.rts = Math.max(x.rts || 0, ateAgora(m.rts) || Date.now());
   gravarConv(convs.get(id));
   if (m.on) reacaoNova = { msg: x.id, emoji: e, t: performance.now(), minha: false };
   renderConversas();
@@ -559,7 +569,7 @@ async function receberFixar(m) {
   const id = convDoPacote(m);
   if (!id) return;
   const x = (await convDoDisco(id))?.msgs.find((y) => y.id === m.id);
-  const fts = Number(m.fts) || 0;
+  const fts = ateAgora(m.fts);
   if (!x || fts <= (x.fts || 0)) return;
   x.fts = fts; x.fix = Number(m.fix) || 0;
   gravarConv(convs.get(id));
@@ -624,7 +634,7 @@ function menuEnviarDepois(ancora, conv, campo, limpar) {
   if (minhas.length) {
     if (itens.length) itens.push('-');
     itens.push({ rotulo: 'Agendadas' }, ...minhas.map((a) => ({ texto: hora(a.ate) + ' · ' + a.txt.slice(0, 40), icone: icone('fechar'),
-      acao: () => { eu.agendadas = agendadasValidas().filter((x) => x.id !== a.id); salvarEmBreve(); marcarAgendadas(); if (!campo.value) { campo.value = a.txt; campo.dispatchEvent(new Event('input')); } aviso('Agendamento cancelado.'); } })));
+      acao: () => { eu.agendadas = agendadasValidas().filter((x) => x.id !== a.id); salvarEmBreve(); marcarAgendadas(); campo.value = campo.value ? campo.value + '\n' + a.txt : a.txt; campo.dispatchEvent(new Event('input')); aviso('Agendamento cancelado.'); } })));
   }
   if (!itens.length) itens.push({ rotulo: 'Escreva algo para enviar mais tarde' });
   UI.abrirMenu({ ancora }, itens);
@@ -644,9 +654,12 @@ function verAgendadas() {
     // o app estava fechado na hora: não manda atrasado; volta para o rascunho da conversa
     if (agora - a.ate > 10 * 60e3) {
       guardarRascunho(a.conv, [rascunho(a.conv), a.txt].filter(Boolean).join('\n'));
+      // conversa aberta: o campo mostra o rascunho novo (senão a próxima tecla gravava o antigo por cima)
+      for (const box of document.querySelectorAll('.conversa')) if (box._conv === a.conv && box._campo) { box._campo.value = rascunho(a.conv); box._campo.dispatchEvent(new Event('input')); }
       aviso(eu.idioma === 'en' ? 'A scheduled message was not sent (the app was closed). It is back in the draft.' : 'Uma mensagem agendada não foi enviada (o app estava fechado). Ela voltou para o rascunho.');
       continue;
     }
+    if (a.conv.startsWith('g:') && !eu.dms[a.conv]) continue; // saiu do grupo
     enviarMsg(a.conv, a.txt).catch((e) => registrar('aviso', 'agendada: ' + e));
   }
 }
@@ -660,6 +673,9 @@ function verLembretes() {
   eu.lembretes = l.filter((x) => x.ate > agora);
   salvarEmBreve();
   for (const x of venceu) {
+    // a mensagem foi apagada (para todos ou só aqui): o lembrete não mostra o texto dela
+    const c = convs.get(x.conv), alvo = c?.carregada && c.msgs.find((y) => y.id === x.id);
+    if (alvo?.apagada || c?.ocultas.has(x.id)) continue;
     const quem = x.de === eu.id ? { nome: eu.nome, cor: eu.cor } : st.presenca.get(x.de) || eu.conhecidos[x.de] || {};
     som('chegou');
     aviso('Lembrete: ' + (x.txt || 'mensagem'), 'ok');
@@ -1013,6 +1029,8 @@ async function responderHistorico(m, ip) {
   if (typeof m.salaId !== 'string' || m.salaId.length > 64) return;
   const p = st.presenca.get(m.de);
   if (!p?.porta || !doServidor(p, servidorDoCanal(m.salaId))) return; // canal de servidor criado: só para quem é dele
+  // sala escondida (privada): só para quem está nela; e só salas que eu conheço (nada de ler do disco por id inventado)
+  if (m.salaId === st.sala ? st.privada && p.sala !== st.sala && !st.pares.has(p.id) : !salaConhecida(m.salaId)) return;
   const c = await carregarConv(convSala(m.salaId));
   const desde = Number(m.desde) || 0;
   let msgs = c.msgs.filter((x) => Math.max(x.ts, x.ed || 0, x.rts || 0) > desde).slice(-200).map(campos);
@@ -1025,6 +1043,7 @@ async function receberHistorico(m) {
   const p = st.presenca.get(m.de);
   if (!p || (p.teste && !souCopiaTeste())) return;
   if (m.salaId !== st.sala && !salaConhecida(m.salaId)) return;
+  if (!doServidor(p, servidorDoCanal(m.salaId))) return;
   const id = convSala(m.salaId);
   let lista = m.msgs.slice(0, 200).map(msgValida).filter((x) => x?.de); // sem autor (registro de chamada) só existe localmente
   // mensagens de outras pessoas, repassadas por quem respondeu: só ficam as que conferem com a assinatura do autor
@@ -1032,7 +1051,8 @@ async function receberHistorico(m) {
   for (const x of lista) { x.fonte = m.de; x.lida = convVisivel() === id; }
   const c = await carregarConv(id);
   const novas = juntar(c, lista, m.de);
-  if (novas.length) { gravarConv(c); renderConversas(); if (typeof provasDoHistorico === 'function') provasDoHistorico(novas); }
+  if (novas.length || novas.mudou) { gravarConv(c); renderConversas(); }
+  if (novas.length && typeof provasDoHistorico === 'function') provasDoHistorico(novas);
 }
 
 // ------------------------------------------------------------ digitando
@@ -1111,7 +1131,7 @@ function renderListaConversas() {
   box._aberto = aberto;
   const lista = dmsRecentes();
   $('topo-conversas').classList.toggle('oculto', !lista.length && !Object.keys(eu.conhecidos).length);
-  const ultimaMinha = (id) => { const c = convs.get(convDm(id)); if (!c?.carregada) { carregarConv(convDm(id)).then(() => renderListaConversas()); return null; } const m = c.msgs.findLast((x) => !x.cham && !x.cut); return m?.de === eu.id && !m.apagada ? m : null; };
+  const ultimaMinha = (id) => { const c = convs.get(convDm(id)); if (!c?.carregada) { if (!falhouHaPouco(c)) carregarConv(convDm(id)).then(() => renderListaConversas()); return null; } const m = c.msgs.findLast((x) => !x.cham && !x.cut); return m?.de === eu.id && !m.apagada ? m : null; };
   const recibos = lista.map(([id]) => { const m = ultimaMinha(id); return m ? estadoRecibo(m, convDm(id)) : ''; });
   const rascDe = (id) => (st.dm === id ? '' : rascunho(convDm(id)).replace(/\s+/g, ' ').trim().slice(0, 80));
   const chave = JSON.stringify([lista, st.dm, lista.map(([id]) => rascDe(id)), st.fotos.size, [...st.presenca.keys()].filter((k) => eu.dms[k]), recibos, new Date().toDateString()]);
@@ -1170,7 +1190,7 @@ function itensConversasTrilho() {
 // ------------------------------------------------------------ abrir conversas
 /** A conversa com a pessoa aparece em "Conversas" (mesmo sem mensagem nenhuma ainda). */
 function garantirDm(pessoa) {
-  if (eu.dms[pessoa]) return;
+  if (eu.dms[pessoa] || pessoa.startsWith('g:')) return; // grupo só existe pelo convite (saiu dele: não volta vazio)
   const p = st.presenca.get(pessoa) || eu.conhecidos[pessoa] || {};
   eu.dms[pessoa] = { nome: p.nome || eu.amizade?.nomes[pessoa] || 'Sem nome', cor: corValida(p.cor), ts: Date.now(), previa: '', nl: 0, pend: false };
   salvarEmBreve();
@@ -1232,6 +1252,7 @@ function desenharChamada(m, conv) {
 
 async function abrirDm(pessoa) {
   if (pessoa === eu.id) return;
+  if (pessoa.startsWith('g:') && !eu.dms[pessoa]) { aviso('Você não está mais nesse grupo.'); return; }
   if (st.privada && convDaSala() === convDm(pessoa)) {
     st.dm = null; st.verSala = null; st.meioFechado = false;
     if (!eu.conversaAberta) { eu.conversaAberta = true; salvarEmBreve(); }
@@ -1647,21 +1668,30 @@ async function criarEvento(id) {
   enviarMsg(id, `Evento: ${ev.titulo}, ${quandoEvento(ev.quando)} · Atualize o RVC! para confirmar presença.`, null, { ev }); // o texto é só para versão antiga
 }
 /** Eventos que eu marquei "Vou": aviso no canto 15 min antes. Chamado a cada minuto. */
-const eventosAvisados = new Set();
+// guardados no perfil: o canal não precisa estar aberto e reabrir o app não avisa de novo
 function lembrarEventos() {
-  const agora = Date.now();
+  const agora = Date.now(), vale = (e) => e && typeof e.id === 'string' && typeof e.conv === 'string' && Number.isFinite(e.quando) && e.quando > agora - 3 * 3600e3;
+  const antes = Array.isArray(eu.eventosVou) ? eu.eventosVou : [];
+  const porId = new Map(antes.filter(vale).map((e) => [e.id, e]));
+  let mudou = porId.size !== antes.length;
   for (const c of convs.values()) {
     if (!c.carregada) continue;
     for (const m of c.msgs) {
-      if (!m.ev || m.apagada || eventosAvisados.has(m.id)) continue;
-      const falta = m.ev.quando - agora;
-      if (falta > 0 && falta <= 15 * 60000 && votosDe(m, '§vou').includes(eu.id)) {
-        eventosAvisados.add(m.id);
-        som('chegou');
-        avisoMsn({ pessoa: { nome: m.ev.titulo, cor: '#e5484d' }, titulo: 'Evento', texto: `Começa em ${Math.max(1, Math.round(falta / 60000))} min`, alvo: c.id });
-      }
+      if (!m.ev) continue;
+      const vou = !m.apagada && votosDe(m, '§vou').includes(eu.id) && m.ev.quando > agora - 3 * 3600e3, e = porId.get(m.id);
+      if (vou && !e) { porId.set(m.id, { conv: c.id, id: m.id, quando: m.ev.quando, titulo: String(m.ev.titulo).slice(0, 100), av: false }); mudou = true; }
+      else if (!vou && e) { porId.delete(m.id); mudou = true; }
+      else if (e && e.quando !== m.ev.quando) { e.quando = m.ev.quando; e.av = false; mudou = true; }
     }
   }
+  for (const e of porId.values()) {
+    const falta = e.quando - agora;
+    if (e.av || falta <= 0 || falta > 15 * 60000) continue;
+    e.av = true; mudou = true;
+    som('chegou');
+    avisoMsn({ pessoa: { nome: e.titulo || 'Evento', cor: '#e5484d' }, titulo: 'Evento', texto: `Começa em ${Math.max(1, Math.round(falta / 60000))} min`, alvo: e.conv });
+  }
+  if (mudou) { eu.eventosVou = [...porId.values()].slice(-50); salvarEmBreve(); }
 }
 /** Evento da sala que começa na próxima hora (ou começou há pouco): para a faixa no topo da sala. */
 function eventoDaSala(sala) {
@@ -1854,7 +1884,7 @@ function desenharPainel(box, id) {
   }
   const c = convs.get(id);
   if (!c?.carregada) {
-    carregarConv(id).then(() => renderConversas());
+    if (!falhouHaPouco(convs.get(id))) carregarConv(id).then(() => renderConversas());
     // esqueleto enquanto lê do disco (conversa longa demora um instante)
     if (trocou) box._msgs.replaceChildren(...[62, 40, 75, 52].map((w, i) => { const s = el('div', 'msg-esqueleto' + (i % 2 ? ' cont' : '')); s.style.setProperty('--w', w + '%'); return s; }));
     return;
@@ -1898,7 +1928,11 @@ function desenharPainel(box, id) {
     const fim = !prox || !!prox.cham || !!prox.cut || prox.de !== m.de || prox.ts - m.ts >= 5 * 60000 || rotuloDia(prox.ts) !== dia;
     const ass = assinaturaMsg(m, cont, id, prox) + '|' + fim + (id.startsWith('s:') ? '|' + nomeNoServidor(m.de, '') + corDoCargo(m.de) : '');
     const velha = foto ? null : antes.get(m.id); // a galeria é refeita (as outras fotos entram nela)
-    const d = velha && velha.ass === ass ? velha.el : desenharMsg(m, cont, id, prox, fim);
+    // editando essa mensagem: fica a que está na tela (o "Visto" chegando apagava a edição no meio)
+    const d = velha && (velha.ass === ass || velha.el.querySelector('.editar-msg')) ? velha.el : desenharMsg(m, cont, id, prox, fim);
+    // áudio tocando: o player continua (antes, o novo aparecia parado e o velho tocava sem controle)
+    const pa = velha && d !== velha.el && velha.el.querySelector('.player-audio');
+    if (pa?._au && !pa._au.paused) d.querySelector('.player-audio')?.replaceWith(pa);
     if (trocou && d === velha?.el) d.classList.remove('chegou');
     if (foto) {
       const img = d.querySelector('.anexo-img, .anexo-card');
@@ -1918,7 +1952,10 @@ function desenharPainel(box, id) {
   while (box._caches.size > 4) box._caches.delete(box._caches.keys().next().value);
   // refazer a lista zera a rolagem: quem estava lendo mais acima voltava para o topo a cada prévia, anexo ou mensagem
   const topo = lista.scrollTop;
+  const foco = document.activeElement?.classList.contains('editar-msg') && lista.contains(document.activeElement) ? document.activeElement : null;
+  const sel = foco && [foco.selectionStart, foco.selectionEnd];
   lista.replaceChildren(...frag);
+  if (foco?.isConnected) { foco.focus({ preventScroll: true }); foco.setSelectionRange(...sel); }
   lista.scrollTop = noFim ? lista.scrollHeight : topo;
   box._colar = noFim;
   // a linha das novas aparece pela primeira vez: a conversa abre nela (se estiver acima do que se vê)
@@ -2715,7 +2752,8 @@ async function baixarAnexo(m) {
   bump();
   for (const p of fontes) {
     try {
-      const t = await invoke('anexo_baixar', { ip: p.ip, porta: p.porta, nome: a.nome });
+      // o tamanho que veio na mensagem (assinado) é o teto: ninguém manda 200 MB dizendo que era 1 KB
+      const t = await invoke('anexo_baixar', { ip: p.ip, porta: p.porta, nome: a.nome, maximo: a.tam > 0 ? Math.ceil(a.tam * 1.05) + 65536 : undefined });
       temAnexo.set(a.nome, t); st.baixando.delete(a.nome); bump();
       return;
     } catch (e) { registrar('aviso', 'baixar anexo: ' + e); }

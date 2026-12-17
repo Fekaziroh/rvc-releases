@@ -507,7 +507,9 @@ fn soltar_controle() { controle::soltar(); }
 fn controle_vigem() -> bool { controle::vigem() }
 #[cfg(windows)]
 #[tauri::command]
-fn controle_pads(n: usize) -> Result<usize, String> { controle::pads(n) }
+async fn controle_pads(n: usize) -> Result<usize, String> {
+    tauri::async_runtime::spawn_blocking(move || controle::pads(n)).await.map_err(|e| e.to_string())?
+}
 #[cfg(windows)]
 #[tauri::command]
 fn controle_pad(i: usize, g: controle::Gp) { controle::pad(i, &g) }
@@ -826,12 +828,17 @@ fn tremer_janela(app: AppHandle) {
 
 /// Recebe os bytes de um arquivo escolhido na conversa (corpo cru, cabeçalho "x-ext" com a extensão).
 #[tauri::command]
-fn anexo_gravar(request: tauri::ipc::Request<'_>) -> Result<String, String> {
+async fn anexo_gravar(request: tauri::ipc::Request<'_>) -> Result<String, String> {
     let tauri::ipc::InvokeBody::Raw(dados) = request.body() else {
         return Err("sem dados".into());
     };
-    let ext = request.headers().get("x-ext").and_then(|v| v.to_str().ok()).unwrap_or("");
-    arquivos::gravar(ext, dados)
+    if dados.len() as u64 > arquivos::MAX_ANEXO {
+        return Err("arquivo grande demais".into());
+    }
+    let ext = request.headers().get("x-ext").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    let dados = dados.to_vec();
+    // até 200 MB no disco: fora da linha da janela
+    tauri::async_runtime::spawn_blocking(move || arquivos::gravar(&ext, &dados)).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -869,7 +876,10 @@ fn anexo_abrir(nome: String, pasta: bool) -> Result<(), String> {
 
 /// Copia o anexo para Downloads com o nome original e mostra na pasta.
 #[tauri::command]
-fn anexo_salvar(app: AppHandle, nome: String, original: String) -> Result<String, String> {
+async fn anexo_salvar(app: AppHandle, nome: String, original: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || anexo_salvar_agora(app, nome, original)).await.map_err(|e| e.to_string())?
+}
+fn anexo_salvar_agora(app: AppHandle, nome: String, original: String) -> Result<String, String> {
     let p = arquivos::caminho(&nome)?;
     let limpo: String = original.chars().filter(|c| !"\\/:*?\"<>|".contains(*c) && !c.is_control()).take(120).collect();
     let limpo = if limpo.trim().is_empty() { nome.clone() } else { limpo.trim().to_string() };
@@ -912,28 +922,35 @@ fn foto_ler(dono: String) -> Value {
 }
 
 #[tauri::command]
-fn conversa_ler(conv: String) -> Result<String, String> {
-    arquivos::ler_conversa(&conv)
+async fn conversa_ler(conv: String) -> Result<String, String> {
+    arquivos::pela_fila(move || arquivos::ler_conversa(&conv)).await?
 }
 
+/// Volta na hora (a fila grava na ordem em que chegou); só recusa o que nem cabe.
 #[tauri::command]
 fn conversa_gravar(conv: String, conteudo: String) -> Result<(), String> {
-    arquivos::gravar_conversa(&conv, &conteudo)
+    arquivos::conferir_conversa(&conv, &conteudo)?;
+    arquivos::na_fila(move || {
+        if let Err(e) = arquivos::gravar_conversa(&conv, &conteudo) {
+            log("aviso", &format!("gravar conversa: {e}"));
+        }
+    });
+    Ok(())
 }
 
 #[tauri::command]
-fn armazenamento_uso() -> Value {
-    arquivos::uso()
+async fn armazenamento_uso() -> Value {
+    arquivos::pela_fila(arquivos::uso).await.unwrap_or(Value::Null)
 }
 
 #[tauri::command]
-fn armazenamento_apagar_anexos(eu: String) -> Result<u64, String> {
-    arquivos::apagar_anexos(&eu)
+async fn armazenamento_apagar_anexos(eu: String) -> Result<u64, String> {
+    arquivos::pela_fila(move || arquivos::apagar_anexos(&eu)).await?
 }
 
 #[tauri::command]
-fn armazenamento_lista(eu: String) -> Result<Value, String> {
-    arquivos::lista_anexos(&eu)
+async fn armazenamento_lista(eu: String) -> Result<Value, String> {
+    arquivos::pela_fila(move || arquivos::lista_anexos(&eu)).await?
 }
 
 #[tauri::command]
@@ -952,8 +969,8 @@ fn perfil_guardado_apagar(id: String) -> Result<u64, String> {
 }
 
 #[tauri::command]
-fn conversa_apagar(conv: String) -> Result<u64, String> {
-    arquivos::apagar_conversa(&conv)
+async fn conversa_apagar(conv: String) -> Result<u64, String> {
+    arquivos::pela_fila(move || arquivos::apagar_conversa(&conv)).await?
 }
 
 /// Clima (opcional): procurar a cidade e o tempo agora. Fora da janela para não travar.
@@ -1049,18 +1066,24 @@ async fn repassar_live(estado: State<'_, Estado>, ip: String, porta: u16, chave:
 
 #[cfg(windows)]
 #[tauri::command]
-fn parar_repasse() {
-    if let Some((_, srv, parar)) = REPASSE.lock().unwrap().take() {
-        parar.store(true, std::sync::atomic::Ordering::SeqCst);
-        srv.fechar();
-    }
+async fn parar_repasse() {
+    // o repasse pode estar ligando (STUN, DNS) com a trava presa: espera fora da linha da janela
+    let _ = tauri::async_runtime::spawn_blocking(|| {
+        if let Some((_, srv, parar)) = REPASSE.lock().unwrap().take() {
+            parar.store(true, std::sync::atomic::Ordering::SeqCst);
+            srv.fechar();
+        }
+    })
+    .await;
 }
 
 /// Quem está assistindo pelo repasse deste PC (para quem transmite contar todo mundo).
 #[cfg(windows)]
 #[tauri::command]
 fn info_repasse() -> Value {
-    match REPASSE.lock().unwrap().as_ref() {
+    // ligando agora (a trava está presa): responde vazio em vez de segurar a janela
+    let Ok(g) = REPASSE.try_lock() else { return Value::Null };
+    match g.as_ref() {
         Some((_, srv, _)) => json!({ "ips": srv.ips(), "porta": srv.porta, "chave": srv.chave }),
         None => Value::Null,
     }
@@ -1075,7 +1098,16 @@ async fn baixar_gif(url: String) -> Result<Vec<u8>, String> {
     }
     tauri::async_runtime::spawn_blocking(move || {
         use std::io::Read;
-        let ag = ureq::AgentBuilder::new().timeout(std::time::Duration::from_secs(20)).user_agent("RVC/1 (gif)").build();
+        // redirecionamento só para endereço público (nada de roteador ou rede local)
+        let ag = ureq::AgentBuilder::new()
+            .timeout(std::time::Duration::from_secs(20))
+            .user_agent("RVC/1 (gif)")
+            .resolver(|end: &str| -> std::io::Result<Vec<std::net::SocketAddr>> {
+                use std::net::ToSocketAddrs;
+                let v: Vec<std::net::SocketAddr> = end.to_socket_addrs()?.filter(|a| previa::publico(&a.ip())).collect();
+                if v.is_empty() { Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "endereço local")) } else { Ok(v) }
+            })
+            .build();
         let resp = ag.get(&url).call().map_err(|e| e.to_string())?;
         let mut v = Vec::new();
         resp.into_reader().take(10 * 1024 * 1024 + 1).read_to_end(&mut v).map_err(|e| e.to_string())?;
@@ -1631,7 +1663,11 @@ fn relatorio_pendente(estado: State<Estado>) -> Value {
 /// Texto para colar num relato de problema: versão, perfil, rede e o fim do registro.
 #[tauri::command]
 fn relatorio(app: AppHandle, estado: State<Estado>, extra: String) -> String {
-    let r = estado.rede.lock().unwrap();
+    // só o estado da rede com a trava; o registro é lido depois (não segura a rede enquanto lê o disco)
+    let radmin = {
+        let r = estado.rede.lock().unwrap();
+        if r.ip.is_some() { "conectado".to_string() } else { r.erro.clone().unwrap_or_else(|| "não conectado".into()) }
+    };
     #[cfg(windows)]
     let linhas = sistema::ultimas_linhas(300);
     #[cfg(not(windows))]
@@ -1640,7 +1676,7 @@ fn relatorio(app: AppHandle, estado: State<Estado>, extra: String) -> String {
         "RVC! {}\nperfil: {}\nRadmin: {}\n{}\n\n--- registro ---\n{}",
         app.package_info().version,
         estado.perfil,
-        if r.ip.is_some() { "conectado" } else { r.erro.as_deref().unwrap_or("não conectado") },
+        radmin,
         extra.chars().take(4000).collect::<String>(),
         linhas
     )
@@ -1669,6 +1705,7 @@ fn abrir_link(url: String) -> Result<(), String> {
 #[tauri::command]
 fn apagar_dados(app: AppHandle, estado: State<Estado>) -> Result<(), String> {
     log("info", "apagando os dados do perfil");
+    arquivos::esperar_fila(); // uma gravação do perfil ainda na fila recriaria o arquivo
     let p = estado.pasta.join("perfil.json");
     if p.exists() {
         std::fs::remove_file(&p).map_err(|e| e.to_string())?;
@@ -1767,8 +1804,18 @@ fn primeiro_uso_nas(pasta: &std::path::Path, pastas: &[std::path::PathBuf]) -> u
 #[tauri::command]
 fn salvar_perfil(estado: State<Estado>, dados: Value) -> Result<(), String> {
     let t = serde_json::to_string_pretty(&dados).map_err(|e| e.to_string())?;
+    // o disco (com o fsync) fica na fila, fora da janela; a ordem das gravações é a da chegada
+    let pasta = estado.pasta.clone();
+    arquivos::na_fila(move || {
+        if let Err(e) = gravar_perfil(&pasta, &t) {
+            log("aviso", &format!("salvar perfil: {e}"));
+        }
+    });
+    Ok(())
+}
+fn gravar_perfil(pasta: &std::path::Path, t: &str) -> Result<(), String> {
     // grava ao lado e troca de uma vez: morrer no meio deixa o arquivo antigo inteiro
-    let (json, tmp, bak) = (estado.pasta.join("perfil.json"), estado.pasta.join("perfil.json.tmp"), estado.pasta.join("perfil.json.bak"));
+    let (json, tmp, bak) = (pasta.join("perfil.json"), pasta.join("perfil.json.tmp"), pasta.join("perfil.json.bak"));
     {
         use std::io::Write;
         let mut f = std::fs::File::create(&tmp).map_err(|e| e.to_string())?;

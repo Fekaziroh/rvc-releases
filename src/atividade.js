@@ -14,8 +14,8 @@ function jogosValidos(o) {
   return r;
 }
 
-const icValido = (x) => typeof x === 'string' && x.length < 24000 && x.startsWith('data:image/png;base64,');
-const cpValido = (x) => typeof x === 'string' && x.length < 30000 && x.startsWith('data:image/jpeg;base64,'); // capa da Steam
+const icValido = (x) => typeof x === 'string' && x.length < 24000 && IMG_B64.png.test(x);
+const cpValido = (x) => typeof x === 'string' && x.length < 30000 && IMG_B64.jpg.test(x); // capa da Steam
 
 async function lerAtividade() {
   if (eu.mostrarAtv === false) { if (st.atv.jogo || st.atv.musica) { st.atv = { jogo: null, desde: 0, musica: null }; anunciar(); render(); } return; }
@@ -30,7 +30,7 @@ async function lerAtividade() {
     const c = eu.jogos[jogo] || (eu.jogos[jogo] = { s: 0, u: 0 });
     const antes = c.s;
     c.s += Math.round(Math.min(agora - (st.atv.ult || agora), ATV_MS * 1.5) / 1000); c.u = agora;
-    if (Math.floor(c.s / 60) !== Math.floor(antes / 60)) salvarEmBreve(); // grava o tempo uma vez por minuto, não a cada leitura
+    if (Math.floor(c.s / 300) !== Math.floor(antes / 300)) salvarEmBreve(); // grava o tempo a cada 5 min (o perfil inteiro vai junto), não a cada leitura
   }
   const mudou = jogo !== st.atv.jogo || musica !== st.atv.musica || m?.artista !== st.atv.mus?.artista;
   const capa = !m?.capa ? null : !mudou && st.atv.mus?.capa ? st.atv.mus.capa : { id: agora.toString(36), img: m.capa };
@@ -206,7 +206,9 @@ function iconesDe(p) {
   iconesGuardados(p.id); // o que ficou no disco aparece na hora; o que faltar é pedido
   const c = st.icones.get(p.id);
   const nomes = [...(p.col || []).map((x) => x[0]), p.jogo].filter(Boolean);
-  if (p.porta && nomes.some((n) => !c.l.has(n)) && Date.now() - c.pedida > 60000) { c.pedida = Date.now(); enviarDireto(p.ip, p.porta, { tipo: 'pedir-icones' }); }
+  // pede de novo só se faltar outro jogo: jogo sem imagem nenhuma nunca chega (antes, pedia tudo a cada minuto)
+  const faltam = nomes.filter((n) => !c.l.has(n)).sort().join('|');
+  if (p.porta && faltam && faltam !== c.faltou && Date.now() - c.pedida > 60000) { c.pedida = Date.now(); c.faltou = faltam; enviarDireto(p.ip, p.porta, { tipo: 'pedir-icones' }); }
   return c.l;
 }
 /** Ícones e capas guardados no disco (pessoa offline, ou recém-chegada antes de responder). Lê uma vez por pessoa. */
@@ -234,7 +236,13 @@ function enviarIcones(ip, porta) {
 function receberIcones(m) {
   if (!Array.isArray(m.l)) return;
   const c = (st.icones ||= new Map()).get(m.de) || { l: new Map(), pedida: Date.now() };
-  for (const x of m.l.slice(0, COL_ANUNCIO + 1)) if (Array.isArray(x) && texto(x[0], 48).trim() && (icValido(x[1]) || cpValido(x[2]))) c.l.set(texto(x[0], 48).trim(), { ic: icValido(x[1]) ? x[1] : null, cp: cpValido(x[2]) ? x[2] : null });
+  let novo = false;
+  for (const x of m.l.slice(0, COL_ANUNCIO + 1)) {
+    const n = Array.isArray(x) && texto(x[0], 48).trim();
+    if (!n || !(icValido(x[1]) || cpValido(x[2]))) continue;
+    const v = { ic: icValido(x[1]) ? x[1] : null, cp: cpValido(x[2]) ? x[2] : null }, ja = c.l.get(n);
+    if (!ja || ja.ic !== v.ic || ja.cp !== v.cp) { c.l.set(n, v); novo = true; }
+  }
   while (c.l.size > 40) c.l.delete(c.l.keys().next().value); // lista de outro PC não cresce sem fim
   st.icones.set(m.de, c);
   // guarda no disco: o perfil continua com a coleção quando a pessoa sair
@@ -243,7 +251,7 @@ function receberIcones(m) {
     if (c.salvo !== assin) { c.salvo = assin; invoke('jogos_guardar', { dono: m.de, l }).catch(() => {}); }
   }
   const cp = $('cartao-perfil');
-  if (cp?._pessoa?.id === m.de && cp.isConnected && !cp.classList.contains('oculto') && cp.querySelector('.perfil-atv')) abrirCartaoPerfil(cp._pessoa, cp._ancora, true);
+  if (novo && cp?._pessoa?.id === m.de && cp.isConnected && !cp.classList.contains('oculto') && cp.querySelector('.perfil-atv')) abrirCartaoPerfil(cp._pessoa, cp._ancora, true);
 }
 /** Na coleção a capa da Steam vem primeiro; no Jogando, o ícone (para os dois ficarem diferentes). */
 const imagemJogo = (a, nome, iconePrimeiro) => { const j = a.icones?.get(nome); return !j ? null : iconePrimeiro ? (j.ic ? ['ic', j.ic] : j.cp && ['cp', j.cp]) : j.cp ? ['cp', j.cp] : j.ic && ['ic', j.ic]; };
@@ -280,7 +288,7 @@ function capaDe(p) {
   return c?.id === p.musCapa ? c.img : null;
 }
 function receberCapa(m) {
-  if (!/^[a-z0-9]{6,12}$/.test(m.id || '') || typeof m.img !== 'string' || m.img.length > 40000 || !m.img.startsWith('data:image/jpeg;base64,')) return;
+  if (!/^[a-z0-9]{6,12}$/.test(m.id || '') || typeof m.img !== 'string' || m.img.length > 40000 || !IMG_B64.jpg.test(m.img)) return;
   (st.capas ||= new Map()).set(m.de, { id: m.id, img: m.img, pedida: Date.now() });
   const c = $('cartao-perfil');
   if (c?._pessoa?.id === m.de && !c.classList.contains('oculto') && c.querySelector('.atv-capa:not(:has(img))')) abrirCartaoPerfil(c._pessoa, c._ancora, true);
@@ -318,7 +326,7 @@ function blocoAtividade(p) {
       const pintar = () => { const s = Math.min(a.musDur, (Date.now() - a.musIni) / 1000); ini.textContent = relogioMus(s); cheio.style.width = (100 * s / a.musDur).toFixed(1) + '%'; };
       pintar();
       // só enquanto o cartão está aberto
-      const v = setInterval(() => (barra.isConnected ? pintar() : clearInterval(v)), 1000);
+      const v = setInterval(() => (barra.isConnected && barra.offsetParent ? pintar() : clearInterval(v)), 1000); // fechado (escondido) também para
     }
   }
   const minha = p.eu || p.id === eu.id, editar = minha && p.editar && eu.mostrarAtv !== false;

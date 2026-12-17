@@ -266,7 +266,7 @@ setInterval(() => { if (Date.now() - st.ultimaBusca > eu.atualizar.horas * 36000
 // Menus, cartões, emojis, diálogos e imagens fecham com o Esc deles (este não faz nada quando um deles está aberto).
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || e.defaultPrevented) return;
-  if (e.shiftKey && !document.querySelector('dialog[open], .menu-app:not(.oculto)')) { e.preventDefault(); marcarTudoLido(); return; }
+  if (e.shiftKey && !e.target.closest?.('input, textarea, [contenteditable="true"]') && !document.querySelector('dialog[open], .menu-app:not(.oculto)')) { e.preventDefault(); marcarTudoLido(); return; }
   // live em tela cheia: o Esc sai da tela cheia (a janela em tela cheia segurava o Esc)
   if (document.fullscreenElement) { e.preventDefault(); document.exitFullscreen().catch(() => {}); return; }
   const aberto = document.querySelector('dialog[open], .menu-app:not(.oculto), #cartao-perfil:not(.oculto), .painel-emoji, .ver-imagem, .dlg-recorte')
