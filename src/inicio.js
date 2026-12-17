@@ -43,6 +43,7 @@ function mostrarInicio(sim, animar = true) {
     cols.forEach((c, i) => UI.animar(c, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(16px)' }], { duration: 220, delay: 20 * i, easing: 'ease-in', fill: 'forwards' }));
     UI.animar(tela, [{ opacity: 0, transform: 'scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: 200, easing: suave, fill: 'backwards' })
       .finished.then(fim);
+    ondaEntrada(tela.querySelectorAll('.ini-grade > .cart'), 220);
     setTimeout(fim, 560);
   }
 }
@@ -66,9 +67,22 @@ async function abrirMensagens(id) {
 }
 function sairMensagens() { st.modoMsgs = false; st.dm = null; st.verSala = null; render(); renderDocaServidor(); trocarPagina(); }
 /** Servidor <-> mensagens: as colunas entram de novo, uma depois da outra. */
-function trocarPagina() {
+/** dir: 1 ou -1 ao trocar de servidor (as colunas chegam deslizando do lado do servidor escolhido na barra). */
+function trocarPagina(dir = 0) {
   ['coluna-salas', 'palco', 'coluna-online'].map((x) => $(x)).filter((c) => c?.offsetParent && !(st.modoMsgs && c.id === 'coluna-online')).forEach((c, i) =>
-    UI.animar(c, [{ opacity: 0, transform: 'translateY(12px) scale(.99)' }, { opacity: 1, transform: 'none' }], { duration: 340, delay: 50 * i, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
+    UI.animar(c, dir
+      ? [{ opacity: 0, transform: `translateX(${34 * dir}px) scale(.985)`, filter: 'blur(5px)' }, { opacity: 1, filter: 'blur(0)', offset: .65 }, { opacity: 1, transform: 'none', filter: 'none' }]
+      : [{ opacity: 0, transform: 'translateY(12px) scale(.99)' }, { opacity: 1, transform: 'none' }],
+    { duration: dir ? 440 : 340, delay: (dir ? 35 : 50) * (dir < 0 ? 2 - i : i), easing: UI.SUAVE, fill: 'backwards' }));
+}
+/** Entrada em onda: os itens chegam um depois do outro (de cima para baixo, da esquerda para a direita). */
+function ondaEntrada(itens, atraso = 0, passo = 40, leve = false) {
+  if (UI.semMovimento()) return;
+  if (leve) { [...itens].filter((x) => x.offsetParent).slice(0, 16).forEach((x, i) => UI.animar(x, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: atraso + i * passo, easing: UI.SUAVE, fill: 'backwards' })); return; }
+  const lista = [...itens].filter((x) => x.offsetParent).map((x) => [x, x.getBoundingClientRect()]).sort((a, b) => (a[1].top - b[1].top) || (a[1].left - b[1].left));
+  const topo = lista[0]?.[1].top || 0;
+  lista.slice(0, 24).forEach(([x, r], i) => UI.animar(x, [{ opacity: 0, transform: 'translateY(18px) scale(.95)' }, { opacity: 1, transform: 'none' }],
+    { duration: 520, delay: atraso + Math.min(i, 12) * passo + Math.min(240, (r.top - topo) * .15), easing: UI.MOLA, fill: 'backwards' }));
 }
 
 
@@ -487,10 +501,12 @@ function renderInicioTela() {
     d.salas.map((s) => [s.id, s.membros.map((m) => [m.id, m.fotoId, m.nome])]), d.conversas, d.naoLidas, new Date().getHours(), climaAgora?.temp, st.fotos.size]);
   renderDocaServidor();
   if (tela._chave === chave) return;
+  const primeira = !tela._chave;
   tela._chave = chave;
   const meio = el('div', 'ini-meio');
   meio.append(gradeIni(d));
   tela.replaceChildren(meio, el('div', 'ini-espaco')); // a barra de baixo é a #barra-srv, fixa por cima
+  if (primeira) requestAnimationFrame(() => ondaEntrada(tela.querySelectorAll('.ini-grade > .cart'), 120));
 }
 /** O número ao lado do logo: a versão instalada, ou a nova (acesa) quando houver. */
 function pintarVersaoLogo() {

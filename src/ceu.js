@@ -14,6 +14,7 @@ const CeuFundo = (() => {
   let nuvens = null, desl = 0, px = 0, tMexe = null, base = null;
   let brilhoCv = null, estrelasCv = null, tBrilho = null, tEstrelas = null, cintilantes = [];
   let forma = 0, vooCv = null, arcoCv = null, nevoaCv = null, tVoo = null, tNevoa = null, climaAntes = null, vidro = [];
+  let astrosDiv = null, solCv = null, luaCv = null, luaFeita = '', solFeito = '';
 
   // ------------------------------------------------------------ o desenho (GLSL)
   const VERT = 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }';
@@ -70,29 +71,6 @@ float dens(vec3 p, bool detalhe){
 }
 float hg(float c, float g){ float g2 = g * g; return (1. - g2) / pow(1. + g2 - 2. * g * c, 1.5) / 12.566; }
 vec3 raio(vec2 s, float asp){ return normalize(vec3((s.x - .5) * asp, s.y * .8 + .03, 1.2)); }
-// relevo da lua: mares (manchas largas e lisas) e crateras com borda; m vai de -1 a 1 no disco
-float relevoLua(vec2 m){
-  float h = -.05 * smoothstep(.42, .62, fbm(m * 1.1 + 3.7));
-  vec2 c = floor(m * 3.);
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-    vec2 cel = c + vec2(x, y);
-    vec2 o = (cel + .2 + .6 * vec2(h1(cel + 5.1), h1(cel + 8.3))) / 3.;
-    float rr = .05 + .12 * h1(cel + 2.9) * h1(cel + 6.7), d = length(m - o) / rr;
-    float fundo = .03 * rr / .17 * step(.45, h1(cel + 1.3)); // só algumas células têm cratera
-    h += -fundo * (1. - smoothstep(0., 1., d)) + fundo * .55 * exp(-pow((d - 1.) * 3.5, 2.));
-  }
-  return h + .006 * ruido(m * 22.);
-}
-vec3 corLua(vec2 m){
-  float e = .012, h = relevoLua(m);
-  vec3 n = normalize(vec3((relevoLua(m + vec2(e, 0.)) - h) / e, (relevoLua(m + vec2(0., e)) - h) / e, 1.) * vec3(-1., -1., 1.) + vec3(0., 0., 0.));
-  vec3 L = normalize(vec3(-.45, .35, 1.));
-  float luz = clamp(dot(n, L), 0., 1.);
-  float mar = smoothstep(.42, .62, fbm(m * 1.1 + 3.7));
-  vec3 base = mix(vec3(.96, .95, .9), vec3(.56, .58, .63), mar * .85);
-  float borda = 1. - dot(m, m) * .22;                      // escurece de leve na beira
-  return base * (.45 + .6 * luz) * borda;
-}
 vec4 volume(vec2 u, float asp){
   vec3 dir = raio(u, asp);
   if (dir.y < .004) return vec4(0.);
@@ -152,16 +130,9 @@ void main(){
       float faixa = exp(-pow(rv.y * 3.2 + .15 * fbm(rv * 3. + 2.), 2.) * 3.) * (.55 + .45 * fbm(rv * vec2(6., 18.) + 7.));
       ceu += vec3(.42, .46, .62) * faixa * .07 * noite * aberto() * smoothstep(.05, .5, h);
     }
-    if (lua > .01) {
-      float dl = length((uv - luaXY) * vec2(asp, 1.));
-      if (dl < .034) { // manchas e borda um pouco mais escura: lua, não um disco
-        vec2 m = (uv - luaXY) * vec2(asp, 1.) / .032;
-        float km = smoothstep(.032, .03, dl) * aberto() * lua;
-        ceu = mix(ceu, corLua(m), km); disco = max(disco, km);
-      }
-      ceu += vec3(.45, .52, .7) * exp(-dl * 6.) * .3 * aberto() * lua;
-    }
-    if (altoSol > .01) { float ks = smoothstep(.024, .02, ds) * aberto() * altoSol; ceu = mix(ceu, solCor * 1.3 + .25, ks); disco = max(disco, ks * .75); }
+    // o disco do sol e a lua ficam numa camada própria (ceu.js, astros): andam sem redesenhar o céu e sem "sol fantasma" no fade
+    if (lua > .01) { float dl = length((uv - luaXY) * vec2(asp, 1.)); ceu += vec3(.45, .52, .7) * exp(-dl * 6.) * .3 * aberto() * lua; }
+    if (altoSol > .01) ceu += solCor * .35 * exp(-ds * 40.) * aberto() * altoSol; // halo em volta do disco
     // com o céu fechado, o fundo atrás das nuvens já é cinza (as nuvens que deslizam tampam o resto)
     ceu = mix(ceu, mix(nEscura, nClara, .45), smoothstep(.85, 1.1, cob) * .7);
     ceu = mix(ceu, corVeu, hz);
@@ -195,26 +166,96 @@ void main(){
     dia: { zen: '#2f7fd6', hor: '#bcdcf5', sol: '#fff4d6', nClara: '#ffffff', nEscura: '#cfdcec', solXY: [.74, .82], luaXY: [.82, .82], noite: 0, lua: 0, alto: 1 },
     tarde: { zen: '#3b4d8f', hor: '#ff9e5e', sol: '#ffc070', nClara: '#ffd8b8', nEscura: '#7e5677', solXY: [.8, .12], luaXY: [.42, .8], noite: 0, lua: 0, alto: .25 },
     noite: { zen: '#060a18', hor: '#1d2a4c', sol: '#9fb2e0', nClara: '#4a5675', nEscura: '#10152a', solXY: [.82, .04], luaXY: [.42, .8], noite: 1, lua: 1, alto: 0 },
+    // hora dourada (logo depois de nascer e antes de se pôr), pôr do sol rosado e hora azul (logo antes de nascer e depois de se pôr)
+    dourada: { zen: '#4a86cf', hor: '#ffd59a', sol: '#ffd27a', nClara: '#fff0d8', nEscura: '#b39a8c', solXY: [.5, .3], luaXY: [.5, .5], noite: 0, lua: 0, alto: .6 },
+    rosa: { zen: '#3e4c92', hor: '#ff8f9a', sol: '#ffae72', nClara: '#ffcdc4', nEscura: '#7a4f78', solXY: [.9, .03], luaXY: [.5, .5], noite: .15, lua: 0, alto: .1 },
+    azul: { zen: '#162a66', hor: '#6a82c2', sol: '#b6c3ff', nClara: '#8696c8', nEscura: '#27325e', solXY: [.94, -.05], luaXY: [.5, .5], noite: .45, lua: .5, alto: 0 },
   };
-  // a hora do dia (em minutos) passa por estes pontos; entre eles, as cores se misturam aos poucos
-  const ROTEIRO = [[0, 'madrugada'], [270, 'madrugada'], [345, 'amanhecer'], [420, 'dia'], [1005, 'dia'], [1080, 'tarde'], [1150, 'noite'], [1380, 'noite'], [1440, 'madrugada']];
   const numerica = (P) => ({ zen: c(P.zen), hor: c(P.hor), sol: c(P.sol), nClara: c(P.nClara), nEscura: c(P.nEscura), solXY: P.solXY, luaXY: P.luaXY, noite: P.noite, lua: P.lua, alto: P.alto });
   const misturar = (A, B, k) => {
     const m = (x, y) => (Array.isArray(x) ? x.map((v, i) => v + (y[i] - v) * k) : x + (y - x) * k);
     return Object.fromEntries(Object.keys(A).map((n) => [n, m(A[n], B[n])]));
   };
-  /** Paleta da hora: dentro de uma passagem (amanhecer, entardecer...), muda em 12 passos (~5 min cada). */
+  // ------------------------------------------------------------ sol e lua de verdade
+  // O nascer e o pôr do sol vêm da cidade do clima (Open-Meteo); sem ela, são calculados pela data e pela posição
+  // (sem cidade: região de Americana, SP). O dia passa por hora azul, nascer, hora dourada, dia, hora dourada,
+  // pôr do sol rosado, hora azul e noite, nos horários de hoje.
+  const LAT0 = -22.74, LON0 = -47.33;
+  const RAD = Math.PI / 180;
+  const posicao = () => (eu.clima?.lat != null ? [Number(eu.clima.lat), Number(eu.clima.lon)] : [LAT0, LON0]);
+  const dataLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const minutoDe = (iso, d) => { const m = /^(\d{4}-\d\d-\d\d)T(\d\d):(\d\d)/.exec(typeof iso === 'string' ? iso : ''); return m && m[1] === dataLocal(d) ? +m[2] * 60 + +m[3] : null; };
+  function solCalculado(d, lat, lon) {
+    const dia = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5);
+    const g = (2 * Math.PI / 365) * (dia - 1);
+    const eq = 229.18 * (.000075 + .001868 * Math.cos(g) - .032077 * Math.sin(g) - .014615 * Math.cos(2 * g) - .040849 * Math.sin(2 * g));
+    const dec = .006918 - .399912 * Math.cos(g) + .070257 * Math.sin(g) - .006758 * Math.cos(2 * g) + .000907 * Math.sin(2 * g) - .002697 * Math.cos(3 * g) + .00148 * Math.sin(3 * g);
+    const cosH = Math.cos(90.833 * RAD) / (Math.cos(lat * RAD) * Math.cos(dec)) - Math.tan(lat * RAD) * Math.tan(dec);
+    const H = Math.acos(Math.max(-1, Math.min(1, cosH))) / RAD;
+    const fuso = -d.getTimezoneOffset();
+    return { nasc: 720 - 4 * (lon + H) - eq + fuso, por: 720 - 4 * (lon - H) - eq + fuso, dec };
+  }
+  function horasDoSol(d) {
+    const [lat, lon] = posicao();
+    const calc = solCalculado(d, lat, lon);
+    const ca = typeof climaAgora !== 'undefined' && eu.clima?.ligado ? climaAgora : null;
+    const n = minutoDe(ca?.nascer, d), p = minutoDe(ca?.por, d);
+    return { nasc: n ?? calc.nasc, por: p ?? calc.por, lat, dec: calc.dec };
+  }
+  /** Pontos do dia de hoje (minutos): entre eles, as cores se misturam aos poucos. */
+  function roteiroDoDia(n, p) {
+    const r = [[0, 'madrugada'], [n - 95, 'madrugada'], [n - 35, 'azul'], [n + 5, 'amanhecer'], [n + 45, 'dourada'], [n + 110, 'dia'],
+      [p - 110, 'dia'], [p - 45, 'dourada'], [p + 3, 'rosa'], [p + 32, 'azul'], [p + 85, 'noite'], [1400, 'noite'], [1440, 'madrugada']];
+    for (let i = 1; i < r.length; i++) r[i][0] = Math.min(1440 - (r.length - 1 - i), Math.max(r[i][0], r[i - 1][0] + 1)); // sempre em ordem
+    return r;
+  }
+  /** Fase da lua hoje: 0 = nova, .5 = cheia (lua nova de referência: 6/1/2000 18:14 UTC). */
+  const faseDaLua = (d) => { const f = ((d.getTime() - Date.UTC(2000, 0, 6, 18, 14)) / 864e5 / 29.530588853) % 1; return f < 0 ? f + 1 : f; };
+  /** Onde estão o sol e a lua agora (fração da tela, y = 0 no horizonte) e quanto aparecem. */
+  function astros(d) {
+    const { nasc, por, lat, dec } = horasDoSol(d);
+    const min = d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
+    const meioDia = 90 - Math.abs(lat * RAD - dec) / RAD;                 // altura do sol ao meio-dia (graus)
+    const topo = .3 + .52 * Math.min(1, Math.max(0, meioDia / 90));         // no verão o arco sobe mais
+    const t = (min - nasc) / (por - nasc);
+    let solXY, alto;
+    if (t >= 0 && t <= 1) {
+      const s = Math.sin(Math.PI * t);
+      solXY = [.06 + .88 * t, .015 + topo * Math.pow(s, .85)]; alto = Math.min(1, s * 1.5);
+    } else { // abaixo do horizonte: perto da hora, só o brilho aparece por baixo
+      const longe = t < 0 ? (nasc - min + 1440) % 1440 : (min - por + 1440) % 1440;
+      solXY = [t < 0 ? .06 : .94, -.02 - Math.min(.6, longe / 160)]; alto = 0;
+    }
+    // lua: passa no alto ~12 h depois do sol na cheia e junto com ele na nova; fica 12 h no céu
+    const fase = faseDaLua(d), passa = (720 + fase * 1440) % 1440;
+    let dl = min - passa; if (dl > 720) dl -= 1440; if (dl < -720) dl += 1440;
+    const sl = (dl + 360) / 720, iluminada = (1 - Math.cos(2 * Math.PI * fase)) / 2;
+    const acima = sl > 0 && sl < 1;
+    const luaXY = acima ? [.06 + .88 * sl, .04 + .66 * Math.pow(Math.sin(Math.PI * sl), .85)] : [.5, -.5];
+    return { solXY, alto, luaXY, luaAcima: acima && iluminada > .03, fase, iluminada, sul: lat < 0, nasc, por };
+  }
+  /** Sol e lua parados onde a paleta manda (Hora do dia desligada e testes). */
+  const astrosFixos = (P) => ({ solXY: P.solXY, alto: P.alto, luaXY: P.luaXY, luaAcima: P.lua > 0, fase: .5, iluminada: 1, sul: posicao()[0] < 0 });
+  /** Paleta da hora: dentro de uma passagem (amanhecer, entardecer...), muda em 12 passos.
+   *  O brilho do sol anda em passos de 4% da tela (o disco e a lua ficam numa camada própria, que anda sem redesenhar o céu). */
   function paletaAgora(d, doFundo) {
-    if (doFundo && eu.horaDia === false) return { P: numerica(PERIODOS.dia), nome: 'dia', chave: 'dia' }; // "Hora do dia" desligada: sempre de dia
+    if (doFundo && eu.horaDia === false) return { P: numerica(PERIODOS.dia), nome: 'dia', chave: 'dia', A: astrosFixos(PERIODOS.dia) }; // "Hora do dia" desligada: sempre de dia
     d = d || new Date();
     const min = d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
+    const A = astros(d), ROT = roteiroDoDia(A.nasc, A.por);
     let i = 0;
-    while (i < ROTEIRO.length - 2 && min >= ROTEIRO[i + 1][0]) i++;
-    const [m0, p0] = ROTEIRO[i], [m1, p1] = ROTEIRO[i + 1];
+    while (i < ROT.length - 2 && min >= ROT[i + 1][0]) i++;
+    const [m0, p0] = ROT[i], [m1, p1] = ROT[i + 1];
     let k = p0 === p1 ? 0 : Math.max(0, Math.min(1, (min - m0) / (m1 - m0)));
     k = Math.round(k * 12) / 12;
     const suave = k * k * (3 - 2 * k);
-    return { P: misturar(numerica(PERIODOS[p0]), numerica(PERIODOS[p1]), suave), nome: k < .5 ? p0 : p1, chave: p0 + '>' + p1 + ':' + k };
+    const P = misturar(numerica(PERIODOS[p0]), numerica(PERIODOS[p1]), suave);
+    // posição do brilho do sol em passos (cada passo redesenha o céu com fade; o disco anda à parte)
+    const q = (v) => Math.round(v * 25) / 25;
+    P.solXY = [q(A.solXY[0]), q(Math.max(-.62, A.solXY[1]))]; P.alto = Math.round(A.alto * 10) / 10;
+    P.luaXY = A.luaAcima ? [q(A.luaXY[0]), q(A.luaXY[1])] : [.5, -.5];
+    P.lua = A.luaAcima ? Math.round(P.noite * A.iluminada * 10) / 10 : 0;
+    return { P, nome: k < .5 ? p0 : p1, chave: p0 + '>' + p1 + ':' + k + ';' + P.solXY + ';' + P.luaXY + ';' + P.lua, A };
   }
   function periodoAgora(d) { return paletaAgora(d).nome; }
   const CLIMAS = {
@@ -327,7 +368,9 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
     vooCv = el('canvas', 'ceu-voo');           // passarinhos e avião (atrás das nuvens)
     arcoCv = el('canvas', 'ceu-arco');         // arco-íris depois da chuva
     nevoaCv = el('canvas', 'ceu-nevoa');       // névoa passando embaixo
-    caixa.append(imagem, estrelasCv, arcoCv, vooCv, nuvens, nevoaCv, brilhoCv, raioCv, clarao, chuvaCv);
+    astrosDiv = el('div', 'ceu-astros');       // disco do sol e a lua (com fase), por cima do céu e atrás das nuvens
+    solCv = el('canvas', 'ceu-sol'); luaCv = el('canvas', 'ceu-lua'); astrosDiv.append(solCv, luaCv);
+    caixa.append(imagem, estrelasCv, astrosDiv, arcoCv, vooCv, nuvens, nevoaCv, brilhoCv, raioCv, clarao, chuvaCv);
     document.body.prepend(caixa);
   }
 
@@ -358,21 +401,94 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
       let url = null;
       try { url = await desenhar(pal.P, clima, larg, alt); } catch (e) { registrar('aviso', 'céu: ' + e.message); }
       if (!url) { desligarTudo(); return; }
-      // só a janela mudou de tamanho: troca na hora (com fade, apareceriam duas luas); hora ou clima: fade de 6 s
+      // só a janela mudou de tamanho: troca na hora; hora ou clima: fade de 6 s
       const soTamanho = base && chaveAtual.split('|')[0] === pal.chave && base.clima === clima && (base.larg !== larg || base.alt !== alt);
+      // só o brilho do sol ou da lua andou: refaz o céu e deixa as nuvens (que são o desenho pesado)
+      const soAstros = !forcar && base && !soTamanho && chaveAtual.split('|')[0].split(';')[0] === pal.chave.split(';')[0] && base.clima === clima && base.larg === larg && base.alt === alt;
       chaveAtual = chave;
       base = { periodo: pal.P, clima, ...tam };
-      const nuv = await desenharNuvens(desl); // as nuvens continuam no mesmo lugar
+      const nuv = soAstros ? null : await desenharNuvens(desl); // as nuvens continuam no mesmo lugar
       await trocar(imagem, url, 'ceu-img', null, !soTamanho);
       if (nuv) await trocarNuvens(nuv.url, nuv.d, !soTamanho);
       fazerFosco();
       mexer();
     }
+    posicionarAstros(pal.A, clima);
     if (climaAntes !== clima) arcoCv.getAnimations().forEach((a) => a.cancel()); // o tempo mudou de novo: o arco some
     if (climaAntes && CLIMAS[climaAntes].chuva && !CLIMAS[clima].chuva && pal.P.alto > .3) arcoIris();
     climaAntes = clima;
     // estrelas, chuva e névoa só recomeçam quando algo mudou (senão, a cada minuto, pulavam de lugar)
     if (mudou) { ligarChuva(CLIMAS[clima].chuva, !!CLIMAS[clima].raios); ligarEfeitos(); }
+  }
+
+  // ------------------------------------------------------------ sol e lua (camada própria)
+  /** O disco do sol: núcleo claro, borda quente e um halo curto. Desenhado uma vez por tamanho e cor. */
+  function pintarSol(R, cor) {
+    const k = Math.min(2, devicePixelRatio || 1), L = Math.ceil(R * 6);
+    solCv.width = solCv.height = Math.ceil(L * k); solCv.style.width = solCv.style.height = L + 'px';
+    const g = solCv.getContext('2d'); g.scale(k, k);
+    const m = L / 2, [r, gg, b] = cor.map((v) => Math.round(Math.min(1, v * 1.15 + .12) * 255));
+    let gr = g.createRadialGradient(m, m, R * .9, m, m, m);
+    gr.addColorStop(0, `rgba(${r},${gg},${b},.5)`); gr.addColorStop(.25, `rgba(${r},${gg},${b},.14)`); gr.addColorStop(1, `rgba(${r},${gg},${b},0)`);
+    g.fillStyle = gr; g.fillRect(0, 0, L, L);
+    gr = g.createRadialGradient(m - R * .2, m - R * .25, 0, m, m, R);
+    gr.addColorStop(0, '#fffdf5'); gr.addColorStop(.6, `rgb(${Math.min(255, r + 20)},${Math.min(255, gg + 20)},${Math.min(255, b + 20)})`); gr.addColorStop(1, `rgb(${r},${gg},${b})`);
+    g.fillStyle = gr; g.beginPath(); g.arc(m, m, R, 0, Math.PI * 2); g.fill();
+  }
+  /** A lua com a fase de hoje: mares e crateras fixos, a parte apagada quase sumindo (luz da Terra).
+   *  No hemisfério sul a lua crescente aparece acesa do lado esquerdo. */
+  function pintarLua(R, fase, sul) {
+    const k = Math.min(2, devicePixelRatio || 1), L = Math.ceil(R * 2 + 4), m = L / 2;
+    luaCv.width = luaCv.height = Math.ceil(L * k); luaCv.style.width = luaCv.style.height = L + 'px';
+    const g = luaCv.getContext('2d'); g.scale(k, k);
+    // a lua inteira, com relevo
+    const cheia = document.createElement('canvas'); cheia.width = cheia.height = Math.ceil(L * k);
+    const c = cheia.getContext('2d'); c.scale(k, k);
+    let gr = c.createRadialGradient(m - R * .3, m - R * .3, R * .1, m, m, R);
+    gr.addColorStop(0, '#fbfaf4'); gr.addColorStop(.75, '#e6e4dc'); gr.addColorStop(1, '#c9c8c4');
+    c.fillStyle = gr; c.beginPath(); c.arc(m, m, R, 0, Math.PI * 2); c.fill();
+    c.save(); c.clip();
+    const MARES = [[-.25, -.2, .38], [.2, -.32, .26], [.12, .1, .3], [-.32, .28, .2], [.38, .3, .16]];
+    for (const [x, y, r] of MARES) { gr = c.createRadialGradient(m + x * R, m + y * R, 0, m + x * R, m + y * R, r * R); gr.addColorStop(0, 'rgba(120,124,134,.42)'); gr.addColorStop(1, 'rgba(120,124,134,0)'); c.fillStyle = gr; c.fillRect(0, 0, L, L); }
+    const CRAT = [[-.5, .5, .09], [.45, -.5, .07], [.1, .62, .08], [-.05, -.58, .06], [.6, .05, .06], [-.62, -.05, .05]];
+    for (const [x, y, r] of CRAT) { c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = Math.max(.6, R * .025); c.beginPath(); c.arc(m + x * R, m + y * R, r * R, Math.PI * .9, Math.PI * 1.9); c.stroke(); c.fillStyle = 'rgba(110,112,120,.25)'; c.beginPath(); c.arc(m + x * R + r * R * .15, m + y * R + r * R * .15, r * R * .8, 0, Math.PI * 2); c.fill(); }
+    c.restore();
+    // parte apagada: a mesma lua bem fraca
+    g.globalAlpha = .1; g.drawImage(cheia, 0, 0, L, L); g.globalAlpha = 1;
+    // parte acesa: metade de um lado + a elipse do terminador
+    const ilum = (1 - Math.cos(2 * Math.PI * fase)) / 2;
+    if (ilum < .02) return;
+    let direita = fase < .5; if (sul) direita = !direita;
+    const kx = Math.cos(2 * Math.PI * fase); // 1 na nova, -1 na cheia
+    g.save(); g.translate(m, m); if (!direita) g.scale(-1, 1);
+    g.beginPath(); g.arc(0, 0, R + .5, -Math.PI / 2, Math.PI / 2, false);
+    g.ellipse(0, 0, Math.abs(kx) * (R + .5), R + .5, 0, Math.PI / 2, -Math.PI / 2, kx > 0);
+    g.closePath(); g.restore();
+    g.save(); g.clip(); g.drawImage(cheia, 0, 0, L, L); g.restore();
+    g.save(); g.globalCompositeOperation = 'destination-over';
+    gr = g.createRadialGradient(m, m, R * .9, m, m, m); gr.addColorStop(0, `rgba(210,225,255,${(.18 * ilum).toFixed(3)})`); gr.addColorStop(1, 'rgba(210,225,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, L, L); g.restore();
+  }
+  /** Põe o sol e a lua no lugar (a cada minuto; um passo de 1 px, sem animação contínua). */
+  function posicionarAstros(A, clima) {
+    if (!astrosDiv) return;
+    const P = base?.periodo, aberto = Math.max(0, Math.min(1, 1 - (CLIMAS[clima]?.cob ?? .3)));
+    const H = innerHeight, W = innerWidth;
+    if (!A || !P) { solCv.style.opacity = luaCv.style.opacity = '0'; return; }
+    // sol: aparece com ele acima do horizonte (e some aos poucos com nuvens)
+    const Rs = Math.max(6, H * .022), corSol = P.sol;
+    const chS = Rs.toFixed(1) + corSol.map((v) => v.toFixed(2)).join();
+    if (chS !== solFeito) { solFeito = chS; pintarSol(Rs, corSol); }
+    const ls = solCv.offsetWidth || Rs * 6;
+    solCv.style.translate = `${(A.solXY[0] * W - ls / 2).toFixed(1)}px ${((1 - A.solXY[1]) * H - ls / 2).toFixed(1)}px`;
+    solCv.style.opacity = (Math.min(1, Math.max(0, (A.solXY[1] + .01) / .03)) * aberto * (A.alto > 0 || A.solXY[1] > -.01 ? 1 : 0)).toFixed(2);
+    // lua: de noite inteira; de dia, bem clarinha
+    const Rl = Math.max(7, H * .032), chL = Rl.toFixed(1) + '|' + Math.round(A.fase * 60) + '|' + A.sul;
+    if (chL !== luaFeita) { luaFeita = chL; pintarLua(Rl, A.fase, A.sul); }
+    const ll = luaCv.offsetWidth || Rl * 2 + 4;
+    luaCv.style.translate = `${(A.luaXY[0] * W - ll / 2).toFixed(1)}px ${((1 - A.luaXY[1]) * H - ll / 2).toFixed(1)}px`;
+    const vis = A.luaAcima ? (.32 + .68 * Math.min(1, P.noite * 1.6)) * Math.min(1, A.luaXY[1] / .05) : 0;
+    luaCv.style.opacity = (vis * aberto).toFixed(2);
   }
 
   /** Vidro fosco dos temas "vivos": o céu e as nuvens de agora, pequenos e borrados, viram o fundo dos painéis (CSS). */
@@ -706,7 +822,7 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
     tMouse = performance.now();
     const mx = e.clientX / innerWidth - .5, my = e.clientY / innerHeight - .5;
     nuvens.style.transform = `translate(${-mx * 36}px, ${-my * 12}px) scale(1.09)`; // perto: mexe mais (e sobra borda para a deriva)
-    for (const c of [estrelasCv, vooCv, arcoCv]) c.style.transform = `translate(${-mx * 10}px, ${-my * 4}px) scale(1.02)`; // longe
+    for (const c of [estrelasCv, astrosDiv, vooCv, arcoCv]) if (c) c.style.transform = `translate(${-mx * 10}px, ${-my * 4}px) scale(1.02)`; // longe
   }, { passive: true });
 
   // ------------------------------------------------------------ chuva e raios
@@ -817,7 +933,7 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
   function desligarTudo() {
     clearTimeout(tChuva); clearTimeout(tRaio); clearTimeout(tMexe); clearTimeout(tBrilho); clearTimeout(tEstrelas); cancelAnimationFrame(tEstrelas);
     clearTimeout(tVoo); clearTimeout(tNevoa); clearInterval(tDeriva);
-    gotas = []; vidro = []; base = null; desl = 0; px = 0; climaAntes = null; nuvens = vooCv = arcoCv = nevoaCv = null;
+    gotas = []; vidro = []; base = null; desl = 0; px = 0; climaAntes = null; nuvens = vooCv = arcoCv = nevoaCv = null; astrosDiv = solCv = luaCv = null; luaFeita = solFeito = '';
     for (const a of imagem?.children || []) URL.revokeObjectURL(a._url);
     for (const a of nuvens?.children || []) a._bmp?.close();
     caixa?.remove(); caixa = null; chaveAtual = '';
@@ -849,13 +965,14 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
     /** testes: força um período (nome ou hora "HH:MM") e um clima, com o mesmo fade de verdade */
     async _forcar(periodo, clima) {
       montar(); const tam = tamanhos(), { larg, alt } = tam;
-      const P = /^\d\d:\d\d$/.test(periodo) ? paletaAgora(new Date(`2026-01-01T${periodo}:00`)).P : numerica(PERIODOS[periodo]);
+      const pal = /^\d\d:\d\d$/.test(periodo) ? paletaAgora(new Date(`2026-01-01T${periodo}:00`)) : { P: numerica(PERIODOS[periodo]), A: astrosFixos(PERIODOS[periodo]) }, P = pal.P;
       caixa.dataset.clima = clima; chaveAtual = 'forçado';
       const mesmo = base && base.larg === larg;
       base = { periodo: P, clima, ...tam };
       const nuv = await desenharNuvens(mesmo ? desl : 0);
       await trocar(imagem, await desenhar(P, clima, larg, alt), 'ceu-img');
       if (nuv) await trocarNuvens(nuv.url, nuv.d);
+      posicionarAstros(pal.A, clima);
       fazerFosco(); mexer();
       ligarChuva(CLIMAS[clima].chuva, !!CLIMAS[clima].raios); ligarEfeitos(); return 1;
     },

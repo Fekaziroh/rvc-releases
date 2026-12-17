@@ -28,7 +28,7 @@ pub fn buscar_cidade(nome: &str) -> Value {
     json!({ "nome": c["name"], "regiao": c["admin1"], "pais": c["country"], "lat": c["latitude"], "lon": c["longitude"] })
 }
 
-/// O tempo agora numa posição: temperatura, sensação, código do tempo (WMO), dia/noite, máxima e mínima.
+/// O tempo agora numa posição: temperatura, sensação, código do tempo (WMO), dia/noite, máxima, mínima, nascer e pôr do sol.
 pub fn agora(lat: f64, lon: f64) -> Value {
     if !(-90.0..=90.0).contains(&lat) || !(-180.0..=180.0).contains(&lon) {
         return Value::Null;
@@ -38,7 +38,7 @@ pub fn agora(lat: f64, lon: f64) -> Value {
         .query("latitude", &format!("{lat:.3}"))
         .query("longitude", &format!("{lon:.3}"))
         .query("current", "temperature_2m,apparent_temperature,weather_code,is_day")
-        .query("daily", "temperature_2m_max,temperature_2m_min")
+        .query("daily", "temperature_2m_max,temperature_2m_min,sunrise,sunset")
         .query("timezone", "auto")
         .query("forecast_days", "1")
         .call()
@@ -50,5 +50,6 @@ pub fn agora(lat: f64, lon: f64) -> Value {
     json!({
         "temp": c["temperature_2m"], "sensacao": c["apparent_temperature"], "codigo": c["weather_code"], "dia": c["is_day"],
         "max": v["daily"]["temperature_2m_max"].get(0), "min": v["daily"]["temperature_2m_min"].get(0),
+        "nascer": v["daily"]["sunrise"].get(0), "por": v["daily"]["sunset"].get(0),
     })
 }

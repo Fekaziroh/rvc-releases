@@ -940,9 +940,15 @@ function medirVolumes() {
     // 'falou' segura 1,5 s depois de parar: a voz liga e desliga entre as palavras, e a fotinha sobre a live piscava
     if (falando) { clearTimeout(card._tFalou); card._tFalou = null; card.classList.add('falou'); }
     else if (card.classList.contains('falou') && !card._tFalou) card._tFalou = setTimeout(() => { card._tFalou = null; card.classList.remove('falou'); }, 1500);
-    document.querySelector(`.sala-membros li[data-id="${CSS.escape(id)}"] .avatar`)?.classList.toggle('falando', falando);
+    // aura em todo lugar onde a pessoa aparece (lista de salas, online, Início...), só quando muda
+    if (card._falando !== falando) {
+      card._falando = falando;
+      for (const a of document.querySelectorAll(`.avatar[data-fala="${CSS.escape(id)}"]`)) if (a !== card._avatar) a.classList.toggle('falando', falando);
+    }
     sobreporFalando(id, falando);
   }
+  // fora de sala (ou sem ninguém medindo): nenhuma aura fica acesa
+  if (!st.sala) for (const a of document.querySelectorAll('.avatar.falando[data-fala]')) a.classList.remove('falando');
 }
 
 // ------------------------------------------------------------ estatísticas

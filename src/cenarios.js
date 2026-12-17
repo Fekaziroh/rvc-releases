@@ -170,13 +170,13 @@ void main(){
     const um = { P: { zen: [1, 1, 1], hor: [1, 1, 1], sol: [1, 1, 1], nClara: [1, 1, 1], noite: 0, alto: 1 }, chave: 'dia' };
     const pal = typeof CeuFundo !== 'undefined' ? CeuFundo.paleta(true) : um, dia = typeof CeuFundo !== 'undefined' ? CeuFundo.dia() : um.P;
     const k = (a, b) => a.map((v, i) => v / Math.max(.01, b[i]));
-    chaveHora = pal.chave;
+    chaveHora = pal.chave.split(';')[0]; // só as cores (o sol andando não redesenha a colina)
     p.gl.uniform3fv(p.u('kZen'), k(pal.P.zen, dia.zen)); p.gl.uniform3fv(p.u('kHor'), k(pal.P.hor, dia.hor));
     p.gl.uniform3fv(p.u('kSol'), k(pal.P.sol, dia.sol)); p.gl.uniform3fv(p.u('nC'), pal.P.nClara);
     p.gl.uniform1f(p.u('noite'), pal.P.noite); p.gl.uniform1f(p.u('alto'), pal.P.alto);
   }
   /** chamado a cada minuto: a hora mudou de passo (amanhecer, fim de tarde...)? redesenha a colina */
-  function hora() { if (tipo === 'colina' && typeof CeuFundo !== 'undefined' && CeuFundo.paleta(true).chave !== chaveHora) { tipo = null; ligar('colina'); } }
+  function hora() { if (tipo === 'colina' && typeof CeuFundo !== 'undefined' && CeuFundo.paleta(true).chave.split(';')[0] !== chaveHora) { tipo = null; ligar('colina'); } }
   function colina() {
     const [g, W, H] = tamanho(1);
     try {

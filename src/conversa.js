@@ -411,7 +411,27 @@ function reagir(id, m, emoji) {
   m.rts = Date.now();
   gravarConv(convs.get(id));
   for (const p of destinatarios(id)) enviarDireto(p.ip, p.porta, { tipo: 'msg-reagir', ...marcaConv(id), id: m.id, emoji, on, rts: m.rts });
+  if (on) reacaoNova = { msg: m.id, emoji, t: performance.now(), minha: true };
   renderConversas();
+}
+/** A reação que acabou de entrar pula e solta umas faíscas (só ela, uma vez). */
+let reacaoNova = null;
+function festejarReacao(b, minha) {
+  if (UI.semMovimento()) return;
+  UI.animar(b, [{ transform: 'scale(.4)', opacity: 0 }, { transform: 'scale(1.25)', opacity: 1, offset: .45 }, { transform: 'scale(.92)', offset: .72 }, { transform: 'none' }], { duration: 560, easing: 'cubic-bezier(.3,.7,.4,1)' });
+  if (!minha) return;
+  requestAnimationFrame(() => {
+    const r = b.getBoundingClientRect();
+    if (!r.width) return;
+    const cores = ['var(--acento)', 'var(--verde)', 'var(--ambar)', '#ff7aa8', '#7fd4ff'];
+    for (let i = 0; i < 9; i++) {
+      const f = el('i', 'faisca'), ang = (i / 9) * Math.PI * 2 + Math.random() * .5, dist = 18 + Math.random() * 16;
+      f.style.cssText = `left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px;background:${cores[i % cores.length]}`;
+      document.body.append(f);
+      f.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${Math.cos(ang) * dist}px), calc(-50% + ${Math.sin(ang) * dist - 6}px)) scale(.2)`, opacity: 0 }],
+        { duration: 520 + Math.random() * 200, easing: 'cubic-bezier(.2,.7,.3,1)' }).finished.then(() => f.remove(), () => f.remove());
+    }
+  });
 }
 function receberMudanca(m) {
   const id = convDoPacote(m);
@@ -440,6 +460,7 @@ function receberReacao(m) {
   if (!x.reac[e].length) delete x.reac[e];
   x.rts = Math.max(x.rts || 0, Number(m.rts) || Date.now());
   gravarConv(convs.get(id));
+  if (m.on) reacaoNova = { msg: x.id, emoji: e, t: performance.now(), minha: false };
   renderConversas();
   if (m.on && x.de === eu.id && !ocupado() && !janelaAtiva()) {
     avisoMsn({ pessoa: st.presenca.get(m.de) || { id: m.de, nome: 'Alguém' }, titulo: 'Reação', texto: `Reagiu com ${e} à sua mensagem`, alvo: id });
@@ -848,7 +869,7 @@ function renderListaConversas() {
     if (d.ts) { const q = el('span', 'quando', quandoLista(d.ts)); q.dataset.dica = dataCompleta(d.ts); cab.append(q); }
     info.append(cab, ult);
     item.append(w, info);
-    if (d.nl) item.append(el('span', 'naolidas', d.nl > 99 ? '99+' : String(d.nl)));
+    { const c = contador('dm:' + id, d.nl || 0); if (c) item.append(c); }
     item.onclick = () => abrirDm(id);
     item.onkeydown = (e) => { if (e.key === 'Enter') abrirDm(id); };
     return item;
@@ -862,7 +883,7 @@ function itensConversasTrilho() {
     t.dataset.id = id;
     const w = el('span', 'av-wrap'); w.append(id.startsWith('g:') ? avatarGrupo(d, 'p') : avatar({ id, nome: d.nome, cor: d.cor, fotoId: on?.fotoId || eu.conhecidos[id]?.fotoId }, 'p'));
     t.append(w);
-    if (d.nl) t.append(el('span', 'naolidas', String(d.nl)));
+    { const c = contador('t:' + id, d.nl || 0, 'naolidas', String(d.nl)); if (c) t.append(c); }
     t.title = d.nome; t.onclick = () => abrirDm(id);
     return t;
   });
@@ -989,7 +1010,7 @@ function renderConversas() {
   if (b._chave !== chaveB) {
     b._chave = chaveB;
     b.replaceChildren(icone('balao'));
-    if (nl && !aberta) b.append(el('span', 'naolidas', String(nl)));
+    { const c = contador('cv-priv', nl && !aberta ? nl : 0, 'naolidas', String(nl)); if (c) b.append(c); }
     b.classList.toggle('ligada', aberta);
   }
   // com o chat aberto, a sala é só o chat; live ou câmera aparecem em cima dele (o CSS mostra a parte de cima quando
@@ -1682,6 +1703,7 @@ function desenharReacoes(id, m) {
     b.title = `${ids.map(nomeDe).join(', ')} reagiu com ${e}`;
     b.onclick = () => reagir(id, m, e);
     box.append(b);
+    if (reacaoNova && reacaoNova.msg === m.id && reacaoNova.emoji === e && performance.now() - reacaoNova.t < 1500) { const r = reacaoNova; reacaoNova = null; requestAnimationFrame(() => b.isConnected && festejarReacao(b, r.minha)); }
   }
   return box;
 }

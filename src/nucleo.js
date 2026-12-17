@@ -59,7 +59,7 @@ const STATUS = { disp: 'Disponível', aus: 'Ausente', ocup: 'Ocupado', inv: 'Inv
 const AUSENTE_MIN = 10; // minutos sem mexer no PC até virar "Ausente" sozinho
 const REPO = 'https://github.com/Fekaziroh/rvc-releases';
 
-const TEMAS = [['aero', 'Aero'], ['claro', 'Claro'], ['escuro', 'Escuro'], ['ceu', 'Céu automático'], ['automatico', 'Automático'], ['cor', 'Cor']];
+const TEMAS = [['aero', 'Aero'], ['aqua', 'Aqua'], ['claro', 'Claro'], ['escuro', 'Escuro'], ['ceu', 'Céu automático'], ['automatico', 'Automático'], ['cor', 'Cor']];
 /** O Céu automático só aparece com o fundo de céu ligado (ou se já for o tema escolhido). */
 const temasVisiveis = () => TEMAS.filter(([k]) => k !== 'ceu' || eu.ceu || eu.tema === 'ceu');
 const ICONES_APP = [['auto', 'Automático'], ['azul', 'Azul'], ['branco', 'Branco'], ['preto', 'Preto']];
@@ -73,7 +73,7 @@ function opcoesMeio() {
   }
   return eu.meio;
 }
-const ICONE_DO_TEMA = { aero: 'azul', claro: 'preto', escuro: 'branco', ceu: 'azul', automatico: 'azul', cor: 'azul', pers: 'azul' };
+const ICONE_DO_TEMA = { aero: 'azul', aqua: 'azul', claro: 'preto', escuro: 'branco', ceu: 'azul', automatico: 'azul', cor: 'azul', pers: 'azul' };
 // (os temas que mudam sozinhos usam o ícone da base em uso agora: Aero, Claro ou Escuro)
 const iconeAtual = () => (eu.icone === 'auto' ? ICONE_DO_TEMA[document.documentElement.dataset.tema || eu.tema] || 'azul' : eu.icone);
 function icone(nome, cls = '', titulo = '') {
@@ -82,15 +82,41 @@ function icone(nome, cls = '', titulo = '') {
   s.setAttribute('class', 'icone-svg ' + cls + (nome.endsWith('Off') ? ' off' : ''));
   s.dataset.ic = nome; // cada ícone tem o seu jeitinho ao passar o mouse (style.css)
   s.innerHTML = ICONES[nome];
+  if (nome.endsWith('Off')) s.querySelector('path[d^="M3 3l18 18"]')?.classList.add('risco'); // o risco do "desligado" (pode ser desenhado)
   if (titulo) { const t = document.createElementNS('http://www.w3.org/2000/svg', 'title'); t.textContent = titulo; s.prepend(t); }
   return s;
+}
+/** Contador (não lidas e afins): quando o número muda, ele rola para cima ou para baixo; quando aparece, dá um pulinho.
+ *  chave: qual contador é (o mesmo em cada redesenho). Devolve o elemento, ou null com n = 0. */
+const contadoresVistos = new Map();
+function contador(chave, n, cls = 'naolidas', txt) {
+  const antes = contadoresVistos.get(chave) || 0;
+  contadoresVistos.set(chave, n);
+  if (!n) return null;
+  const s = el('span', cls, txt ?? (n > 99 ? '99+' : String(n)));
+  if (performance.now() > 4000 && antes !== n) s.classList.add(!antes ? 'conta-entra' : n > antes ? 'rola-sobe' : 'rola-desce');
+  return s;
+}
+/** Troca um número na tela rolando (sobe se aumentou, desce se diminuiu). */
+function rolarNumero(e, n) {
+  const t = String(n);
+  if (!e || e.textContent === t) return;
+  const antes = Number(e.textContent);
+  e.textContent = t;
+  if (!Number.isFinite(antes) || performance.now() < 4000) return;
+  e.classList.remove('rola-sobe', 'rola-desce'); void e.offsetWidth; e.classList.add(n > antes ? 'rola-sobe' : 'rola-desce');
 }
 /** Estado vazio: bolha de vidro com ícone e uma linha curta. */
 function estadoVazio(nomeIcone, texto, cls = '') {
   const v = el('div', 'estado-vazio ' + cls);
   const o = el('span', 'orbe-vazio');
   o.append(icone(nomeIcone));
-  v.append(o, el('span', '', texto));
+  // ilustração: bolhinhas subindo em volta da orbe e, nos grandes, uma folha
+  const fig = el('span', 'vazio-fig'); fig.setAttribute('aria-hidden', 'true');
+  for (let i = 1; i <= (cls.includes('pequeno') ? 2 : 4); i++) fig.append(el('i', 'vb vb' + i));
+  if (!cls.includes('pequeno')) fig.append(el('i', 'vfolha'));
+  const caixa = el('span', 'vazio-caixa'); caixa.append(fig, o);
+  v.append(caixa, el('span', '', texto));
   return v;
 }
 const QUALIDADES = {
@@ -209,9 +235,9 @@ function aviso(msg, tipo = false) {
     clearTimeout(a._fim);
     if (UI.semMovimento()) { a.remove(); return; }
     a.classList.add('saindo');
-    UI.animar(a, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(10px) scale(.96)' }], { duration: 200, easing: 'ease-in', fill: 'forwards' }).finished.then(() => a.remove(), () => a.remove());
+    UI.animar(a, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(14px) scale(.9, .86)' }], { duration: 220, easing: 'cubic-bezier(.4,0,.9,.6)', fill: 'forwards' }).finished.then(() => a.remove(), () => a.remove());
   };
-  const tempo = (a) => { clearTimeout(a._fim); a._fim = setTimeout(() => fechar(a), 5000); a.style.setProperty('--dur', '5s'); a.classList.remove('corre'); void a.offsetWidth; a.classList.add('corre'); };
+  const tempo = (a, ms = 5000) => { clearTimeout(a._fim); a._fim = setTimeout(() => fechar(a), ms); a.style.setProperty('--dur', ms / 1000 + 's'); a.classList.remove('corre'); void a.offsetWidth; a.classList.add('corre'); };
   // o mesmo aviso de novo não empilha: o que já está na tela fica mais um tempo e pula
   const igual = [...box.children].find((x) => x._msg === msg && !x.classList.contains('saindo'));
   if (igual) { tempo(igual); UI.animar(igual, [{ transform: 'scale(1.05)' }, { transform: 'none' }], { duration: 260, easing: UI.MOLA }); return; }
@@ -222,10 +248,10 @@ function aviso(msg, tipo = false) {
   const anel = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); anel.setAttribute('viewBox', '0 0 36 36'); anel.classList.add('aviso-anel');
   const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); c.setAttribute('cx', '18'); c.setAttribute('cy', '18'); c.setAttribute('r', '16.5'); c.setAttribute('pathLength', '100');
   anel.append(c); orbe.append(anel);
-  a.append(orbe, el('span', 'aviso-txt', msg));
+  a.append(orbe, el('span', 'aviso-txt', msg), el('span', 'aviso-tempo'));
   a.onclick = () => fechar(a);
   a.onmouseenter = () => clearTimeout(a._fim); // parado em cima: fica
-  a.onmouseleave = () => { a._fim = setTimeout(() => fechar(a), 2500); };
+  a.onmouseleave = () => tempo(a, 2500); // a barra recomeça com o tempo que sobra
   // um aviso por vez: o novo toma o lugar do anterior (empilhados, de tamanhos diferentes, ficava bagunçado)
   for (const x of [...box.children]) if (!x.classList.contains('saindo')) fechar(x);
   box.append(a);
@@ -246,8 +272,13 @@ function fotoDe(p) {
 function avatar(p, cls = '') {
   const a = el('div', 'avatar ' + cls);
   preencherAvatar(a, p);
+  // aura de fala: só acende para quem está na mesma sala que você (transmissao.js acende e apaga pelo data-fala)
+  const id = p?.eu ? eu.id : p?.id;
+  if (id) { a.dataset.fala = id; if (falandoNaSala(id)) a.classList.add('falando'); }
   return a;
 }
+/** A pessoa está falando agora, na sala em que você está? (fora da sua sala, nunca) */
+const falandoNaSala = (id) => !!st.sala && !!st.membros?.get(id)?._falando;
 /** Formato da foto (cada um escolhe no perfil; todos veem). */
 const formatoValido = (f) => (f === 'redondo' ? f : '');
 function formatoDe(p) {
@@ -338,7 +369,7 @@ function preencherAvatar(a, p) {
   const chave = (foto ? 'f' + (p.fotoId || eu.fotoId) : 'l' + (p.nome || '?').charAt(0)) + (p.cor || '') + fmt + (sem ? 's' : '') + (semBorda ? 'b' : '') + (gp ? gp.join() : '') + mo;
   if (a._chave === chave) return;
   a._chave = chave;
-  a.style.removeProperty('background');
+  a.style.removeProperty('background'); a.style.removeProperty('--cor-foto');
   a.style.setProperty('--cor', p.cor || CORES[0]);
   a.classList.toggle('redondo', fmt === 'redondo');
   a.classList.toggle('sem-cor', sem);
@@ -351,9 +382,38 @@ function preencherAvatar(a, p) {
     img.onload = () => { parado.width = img.naturalWidth; parado.height = img.naturalHeight; parado.getContext('2d').drawImage(img, 0, 0); };
     img.src = foto;
     a.append(parado, img);
-  } else if (foto) { const img = el('img'); img.src = foto; img.alt = ''; a.append(img); }
+    corDaFoto(p.fotoId || eu.fotoId || foto.length, img, a);
+  } else if (foto) { const img = el('img'); img.src = foto; img.alt = ''; a.append(img); corDaFoto(p.fotoId || eu.fotoId || foto.length, img, a); }
   else a.textContent = (p.nome || '?').trim().charAt(0).toUpperCase() || '?';
+  a.classList.toggle('carregando', !foto && !p.eu && p.id !== eu.id && !(p.nome || '').trim()); // ainda sem o perfil: contorno brilhando no lugar do "?"
   if (!foto && !sem && gp) a.style.background = gradCss(gp, 160); // gradiente do perfil no lugar da cor
+}
+
+/** A cor que mais aparece na foto (média puxando para as cores vivas): vira a sombra colorida da foto (--cor-foto).
+ *  Calculada uma vez por foto, numa miniatura de 8×8. */
+const corDasFotos = new Map();
+function corDaFoto(chave, img, a) {
+  const pronta = corDasFotos.get(chave);
+  if (pronta) { a.style.setProperty('--cor-foto', pronta); return; }
+  const fazer = () => {
+    try {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 8;
+      const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, 8, 8);
+      const d = g.getImageData(0, 0, 8, 8).data;
+      let r = 0, v = 0, b = 0, w = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
+        const peso = ((mx - mn) / 255 + .06) * (d[i + 3] / 255) * (mx > 30 ? 1 : .2);
+        r += d[i] * peso; v += d[i + 1] * peso; b += d[i + 2] * peso; w += peso;
+      }
+      if (!w) return;
+      const cor = `rgb(${Math.round(r / w)} ${Math.round(v / w)} ${Math.round(b / w)})`;
+      if (corDasFotos.size > 300) corDasFotos.clear();
+      corDasFotos.set(chave, cor);
+      a.style.setProperty('--cor-foto', cor);
+    } catch {}
+  };
+  if (img.complete && img.naturalWidth) fazer(); else img.addEventListener('load', fazer, { once: true });
 }
 
 /** Cópia de teste (perfis de uma letra: a, b, c...). O perfil "dono" (a build nova que o dono usa no dia a dia) conta como app de verdade. */

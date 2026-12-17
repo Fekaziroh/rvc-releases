@@ -35,7 +35,7 @@ function ligarMenuProprio() {
 }
 
 /** Botão direito no fundo: uma paletinha visual (tema, bolhas, botões, ícone, calmo). Fica aberta enquanto você mexe. */
-const CORES_TEMA = { aero: ['#bfe3fb', '#eef8ff', '#1b8be0'], claro: ['#e9edf2', '#ffffff', '#8a95a3'], escuro: ['#030303', '#2a2b30', '#9b9ca3'], ceu: ['#2f7fd6', '#ff9e5e', '#1d2a4c'], automatico: ['#f3f6fa', '#15171d', '#8a95a3'], cor: ['#1a2446', '#2e3a66', '#8fb4ff'], pers: ['#8b6cf0', '#12a4c8', '#ffc857'] };
+const CORES_TEMA = { aero: ['#bfe3fb', '#eef8ff', '#1b8be0'], aqua: ['#7fd3f0', '#e6fbff', '#0a9fd8'], claro: ['#e9edf2', '#ffffff', '#8a95a3'], escuro: ['#0a141a', '#1b323d', '#6cc4e0'], ceu: ['#2f7fd6', '#ff9e5e', '#1d2a4c'], automatico: ['#f3f6fa', '#15171d', '#8a95a3'], cor: ['#1a2446', '#2e3a66', '#8fb4ff'], pers: ['#8b6cf0', '#12a4c8', '#ffc857'] };
 // os que mudam sozinhos mostram o que fazem: o céu do dia à noite, claro/escuro, várias cores
 function menuFundo(pos) {
   const p = el('div', 'paleta');

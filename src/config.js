@@ -368,9 +368,21 @@ function marcarAba(sec) {
   const b = document.querySelector(`#dlg-config .config-aba[data-sec="${sec}"]`);
   const m = $('config-marcador');
   if (!b || !b.offsetHeight) return;
-  m.style.height = b.offsetHeight + 'px';
-  m.style.transform = `translateY(${b.offsetTop}px)`;
+  const y = b.offsetTop, h = b.offsetHeight, y0 = m._y, h0 = m._h;
+  m._y = y; m._h = h;
+  m.style.height = h + 'px';
+  m.style.transform = `translateY(${y}px)`;
   m.style.opacity = 1;
+  // marcador em gota: estica até a aba nova (a ponta da frente vai na frente) e encolhe nela, com um balanço no fim
+  if (y0 == null || y0 === y || !m.isConnected) return;
+  const desce = y > y0, topo = Math.min(y, y0), alto = Math.max(y + h, y0 + h0) - topo;
+  UI.animar(m, [
+    { transform: `translateY(${y0}px)`, height: h0 + 'px' },
+    { transform: `translateY(${desce ? y0 : topo}px)`, height: alto + 'px', offset: .38 },
+    { transform: `translateY(${y}px) scaleX(.94)`, height: h + 'px', offset: .72 },
+    { transform: `translateY(${y}px) scaleX(1.02)`, height: h + 'px', offset: .86 },
+    { transform: `translateY(${y}px)`, height: h + 'px' },
+  ], { duration: 480, easing: 'cubic-bezier(.3,.6,.35,1)' });
 }
 
 /** Seu código fica escondido até clicar no olho (alguém olhando a tela ou numa live não vê). Volta a esconder ao abrir de novo. */
@@ -454,7 +466,8 @@ function mostrarSecao(sec) {
   for (const b of document.querySelectorAll('#dlg-config .config-aba')) b.classList.toggle('sel', b.dataset.sec === sec);
   for (const s of document.querySelectorAll('#dlg-config .config-sec')) {
     const mostrar = s.dataset.sec === sec;
-    if (mostrar && s.classList.contains('oculto')) UI.animar(s, [{ opacity: 0, transform: `translateY(${14 * dir}px)` }, { opacity: 1, transform: 'none' }], { duration: 300, easing: UI.SUAVE });
+    if (mostrar && s.classList.contains('oculto')) requestAnimationFrame(() => ondaEntrada(s.querySelectorAll(':scope > :not(h2)'), 40, 45, true));
+    if (mostrar && s.classList.contains('oculto')) UI.animar(s, [{ opacity: 0, transform: `translateY(${18 * dir}px) scale(.985)`, filter: 'blur(3px)' }, { opacity: 1, filter: 'blur(0)', offset: .6 }, { opacity: 1, transform: 'none', filter: 'none' }], { duration: 380, easing: UI.SUAVE });
     s.classList.toggle('oculto', !mostrar);
   }
   marcarAba(sec);
@@ -596,6 +609,13 @@ function renderAparencia() {
     t.append(b);
   }
   renderPers();
+  // destaque da hora: só nos temas de cor fixa (os vivos já tiram o destaque de outro lugar)
+  const ac = $('cfg-sw-acento-ceu');
+  if (ac) {
+    $('grp-acento-ceu').classList.toggle('oculto', ['ceu', 'cor', 'pers'].includes(eu.tema));
+    chave(ac, !!eu.acentoCeu);
+    ac.onclick = () => { eu.acentoCeu = !eu.acentoCeu; chave(ac, eu.acentoCeu); aplicarAparencia(); salvarEmBreve(); };
+  }
   renderGradeBolhas();
   const i = $('grp-icone');
   i.replaceChildren();

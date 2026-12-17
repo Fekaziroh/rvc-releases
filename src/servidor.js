@@ -26,7 +26,8 @@ function menuServidor(pos, id = st.srv) {
 /** Abre outro servidor (vai para a barra no lugar do último, se não estava). */
 function trocarServidor(id) {
   if (id !== 'geral' && !srvExtra(id)) id = 'geral';
-  const mudou = st.srv !== id;
+  const mudou = st.srv !== id, vinhaDoInicio = noInicio || st.modoMsgs;
+  const antes = servidoresDaBarra(), de = antes.indexOf(st.srv), para = antes.indexOf(id);
   st.srv = id; eu.srvAtual = id;
   const barra = servidoresDaBarra();
   if (!barra.includes(id)) { barra[barra.length - 1] = id; }
@@ -36,7 +37,7 @@ function trocarServidor(id) {
   renderGrupo();
   entrarNoServidor();
   render();
-  if (mudou) trocarPagina();
+  if (mudou) trocarPagina(vinhaDoInicio ? 0 : para < 0 || de < 0 ? 1 : Math.sign(para - de) || 1);
 }
 const hex = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, '0')).join('');
 async function criarServidor(nome, rede, foto, fotoId) {

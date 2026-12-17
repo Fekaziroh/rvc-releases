@@ -102,7 +102,10 @@ function renderEu() {
   const chaveMic = `${!!micDesligado}${st.avisoMic && !st.mudo}${tecla}`;
   if (bm._chave !== chaveMic) {
     bm._chave = chaveMic;
-    bm.replaceChildren(icone(micDesligado ? 'micOff' : 'mic'));
+    const ic = icone(micDesligado ? 'micOff' : 'mic');
+    bm.replaceChildren(ic);
+    if (bm._des != null && bm._des !== !!micDesligado) trocaDeEstado(ic, !!micDesligado);
+    bm._des = !!micDesligado;
     if (st.avisoMic && !st.mudo) {
       const b = el('span', 'badge-alerta', '!');
       b.dataset.dica = 'Microfone sem som|Botão direito para testar'; b.dataset.dicaTipo = 'alerta';
@@ -116,7 +119,12 @@ function renderEu() {
   bm.setAttribute('aria-keyshortcuts', 'Control+Shift+M');
   bm.classList.toggle('desligado', !!micDesligado);
   const bf = $('btn-fone');
-  bf.replaceChildren(icone(st.surdo ? 'foneOff' : 'fone'));
+  if (bf._des !== !!st.surdo) {
+    const ic = icone(st.surdo ? 'foneOff' : 'fone');
+    bf.replaceChildren(ic);
+    if (bf._des != null) trocaDeEstado(ic, !!st.surdo);
+    bf._des = !!st.surdo;
+  }
   bf.title = (st.surdo ? 'Ativar áudio' : 'Silenciar áudio') + ' · Ctrl+Shift+D';
   bf.setAttribute('aria-label', st.surdo ? 'Ativar áudio' : 'Silenciar áudio');
   bf.setAttribute('aria-keyshortcuts', 'Control+Shift+D');
@@ -241,6 +249,12 @@ function renderAgora() {
 }
 
 /** Lista de salas. Os itens são reaproveitados para as transições (salas viram "subtópicos") funcionarem. */
+/** Mudo/surdo trocou: desligando, o risco se desenha por cima do ícone; ligando, o ícone volta com um pulinho. */
+function trocaDeEstado(ic, desligou) {
+  if (UI.semMovimento()) return;
+  if (desligou) ic.classList.add('risca');
+  else UI.animar(ic, [{ transform: 'scale(.6) rotate(-12deg)', opacity: .4 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: UI.MOLA });
+}
 function renderSalas() {
   const ul = $('lista-salas');
   ul.classList.toggle('dentro', !!st.sala && !st.privada);
@@ -261,9 +275,8 @@ function renderSalas() {
     li.dataset.sala = s.id;
     li.classList.toggle('atual', s.id === st.sala);
     li.classList.toggle('ocupada', s.membros.length > 0);
-    const falandoEu = st.medidores.get('eu')?.falando && !st.mudo;
     const nl = st.naoLidasSala?.get('s:' + s.id) || 0, men = st.mencoesSala?.get('s:' + s.id) || 0;
-    const chave = JSON.stringify([s.nome, falandoEu, nl, men, st.verSala?.id === s.id, s.membros.map((m) => [m.id, m.nome, m.cor, m.eu ? eu.fotoId : m.fotoId, !!fotoDe(m), m.transmitindo, m.mudo, m.surdo, st.silenciados.has(m.id)])]);
+    const chave = JSON.stringify([s.nome, nl, men, st.verSala?.id === s.id, s.membros.map((m) => [m.id, m.nome, m.cor, m.eu ? eu.fotoId : m.fotoId, !!fotoDe(m), m.transmitindo, m.mudo, m.surdo, st.silenciados.has(m.id)])]);
     if (li._chave !== chave) {
       li._chave = chave;
       const cab = el('div', 'sala-cab');
@@ -273,9 +286,12 @@ function renderSalas() {
       const bc = el('button', 'chat-sala' + (nl ? ' tem' : '') + (st.verSala?.id === s.id ? ' aberta' : ''));
       bc.type = 'button'; bc.title = 'Conversa'; bc.setAttribute('aria-label', `Conversa do ${s.nome}`);
       bc.append(icone('balao'));
-      if (nl) bc.append(el('span', 'naolidas' + (men ? ' arroba' : ''), men ? '@' : nl > 99 ? '99+' : String(nl)));
+      { const c = contador('sala:' + s.id, nl, 'naolidas' + (men ? ' arroba' : ''), men ? '@' : undefined); if (c) bc.append(c); }
       bc.onclick = (e) => { e.stopPropagation(); abrirChatSala(s); };
       cab.append(bc);
+      // quem saiu da sala desliza para fora da lista (o resto da lista sobe junto)
+      const subAntes = li.querySelector(':scope > .sala-membros'), novos = new Set(s.membros.map((m) => m.id));
+      const saindo = subAntes ? [...subAntes.children].filter((x) => x.dataset.id && !novos.has(x.dataset.id) && !x._saindo).map((x) => [x, [...subAntes.children].indexOf(x)]) : [];
       li.replaceChildren(cab);
       if (s.membros.length) {
         const sub = el('ul', 'sala-membros');
@@ -284,7 +300,6 @@ function renderSalas() {
           i.dataset.id = m.id;
           if (li._ids && !li._ids.has(m.id)) i.classList.add('chegou-membro'); // só quem acabou de entrar desliza
           const av = avatar(m, 'mini');
-          if (m.eu && falandoEu) av.classList.add('falando');
           i.append(av, pintarNome(el('span', 'n' + (m.eu ? ' voce' : ''), nomeNoServidor(m.id, m.nome)), m, true));
           if (m.transmitindo) {
             const tv = el('span', 'tag-vivo', 'AO VIVO');
@@ -298,6 +313,11 @@ function renderSalas() {
           sub.append(i);
         }
         li.append(sub);
+      }
+      if (saindo.length && !UI.semMovimento()) {
+        let sub = li.querySelector(':scope > .sala-membros');
+        if (!sub) { sub = el('ul', 'sala-membros'); li.append(sub); setTimeout(() => { if (!sub.children.length) sub.remove(); }, 380); }
+        for (const [x, i] of saindo) { sub.insertBefore(x, sub.children[i] || null); UI.sair(x, -8); }
       }
       li._ids = new Set(s.membros.map((m) => m.id));
     }
@@ -337,7 +357,7 @@ function renderPessoas() {
   renderListaAmigos();
   // invisível não aparece na lista (a não ser que esteja numa sala com você)
   const pessoas = comigo(pessoasVisiveis().filter((p) => doServidor(p)));
-  $('contagem-online').textContent = String(pessoas.length);
+  rolarNumero($('contagem-online'), pessoas.length);
   renderAvisoGrupo();
   renderAvisoRede();
   renderTocador();
@@ -390,7 +410,7 @@ function renderPessoas() {
     if ((anterior ? anterior.nextSibling : ul.firstChild) !== li) ul.insertBefore(li, anterior ? anterior.nextSibling : ul.firstChild);
     anterior = li;
   }
-  for (const [id, li] of st.pessoaEls) if (!vistos.has(id)) { li.remove(); st.pessoaEls.delete(id); }
+  for (const [id, li] of st.pessoaEls) if (!vistos.has(id)) { UI.sair(li); st.pessoaEls.delete(id); }
 }
 
 /** Você também aparece na lista (em ordem alfabética com os outros). Para você, até invisível. */
@@ -663,6 +683,7 @@ function renderMembros() {
   for (const [id, c] of st.membros) {
     if (vistos.has(id)) continue;
     st.membros.delete(id);
+    if (c._falando) for (const a of document.querySelectorAll(`.avatar.falando[data-fala="${CSS.escape(id)}"]`)) a.classList.remove('falando');
     if (st.sala && id !== eu.id && Date.now() - st.entrouEm > 2500) {
       som('saiu');
       UI.animar(c, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.9)' }], { duration: 200, easing: 'ease-in' }).finished.then(() => c.remove());

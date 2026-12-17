@@ -927,6 +927,7 @@ function sairSala(trocando = false) {
   // trocando de canal o microfone segue aberto (fechar e abrir piscava o ícone e cortava a voz)
   if (!$('dlg-config').open && !trocando) pararMic(); // nas configurações o teste de microfone continua
   fecharRegistroChamada();
+  for (const a of document.querySelectorAll('.avatar.falando[data-fala]')) a.classList.remove('falando'); // saiu: a aura apaga em todo lugar
   st.sala = null; st.salaNome = ''; st.privada = false; st.salaSrv = undefined; st.chamando = null; st.chInicio = 0; st.chamadaCom = null;
   sairTocador();
   clearInterval(st.relAnuncio); st.relAnuncio = null;

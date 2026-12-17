@@ -11,6 +11,21 @@ const UI = (() => {
     if (!el || semMovimento() || !el.animate) return parado;
     return el.animate(quadros, op);
   }
+  /** Tira um item de uma lista sem sumir seco: encolhe a altura e some de lado, depois sai do DOM. */
+  function sair(no, lado = 10) {
+    if (!no?.isConnected || no._saindo) return;
+    if (semMovimento() || !no.offsetHeight) { no.remove(); return; }
+    no._saindo = true;
+    const cs = getComputedStyle(no), h = no.offsetHeight;
+    no.style.overflow = 'hidden'; no.style.pointerEvents = 'none';
+    const a = no.animate([
+      { opacity: 1, transform: 'none', height: h + 'px', marginTop: cs.marginTop, marginBottom: cs.marginBottom, paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom },
+      { opacity: 0, transform: `translateX(${lado}px) scale(.96)`, offset: .55 },
+      { opacity: 0, transform: `translateX(${lado}px) scale(.96)`, height: '0px', marginTop: '0px', marginBottom: '0px', paddingTop: '0px', paddingBottom: '0px' },
+    ], { duration: 320, easing: SUAVE, fill: 'forwards' });
+    const fim = () => no.remove();
+    a.finished.then(fim, fim);
+  }
   function novo(tag, cls, texto) {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -83,6 +98,53 @@ const UI = (() => {
     if (!b || semMovimento()) return;
     b.classList.remove('clique-mola'); void b.offsetWidth; b.classList.add('clique-mola');
     b.addEventListener('animationend', () => b.classList.remove('clique-mola'), { once: true });
+  });
+  // onda de água: no clique dos botões principais, um anel claro abre a partir do dedo e some
+  document.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || semMovimento()) return;
+    const b = e.target.closest?.('.btn:not(.fantasma):not([disabled]), .gota, .orbe, .cart-vivo .assistir');
+    if (!b) return;
+    const r = b.getBoundingClientRect(), raio = Math.hypot(Math.max(e.clientX - r.left, r.right - e.clientX), Math.max(e.clientY - r.top, r.bottom - e.clientY));
+    const caixa = novo('span', 'onda-caixa'), o = novo('span', 'onda-clique');
+    o.style.cssText = `left:${e.clientX - r.left - raio}px;top:${e.clientY - r.top - raio}px;width:${raio * 2}px;height:${raio * 2}px`;
+    caixa.append(o); b.append(caixa);
+    o.animate([{ transform: 'scale(.08)', opacity: .6 }, { opacity: .38, offset: .45 }, { transform: 'scale(1)', opacity: 0 }], { duration: 640, easing: SUAVE }).finished.then(() => caixa.remove(), () => caixa.remove());
+  }, { passive: true });
+  // luz que segue o mouse: um reflexo de vidro sob o ponteiro e a borda acesa do lado dele (só com o mouse em cima e mexendo)
+  const LUZ_ALVOS = '.cart, .btn:not(.fantasma):not(.pequeno), .cartao-sala, .membro.vidro, .ini-pilula .srv, .ini-pilula .ic, .dlg-config .tema-opcao, .cartao-cfg, .gota:not(.desligado)';
+  let luzAlvo = null, luzQuadro = 0, luzX = 0, luzY = 0;
+  document.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || semMovimento()) return;
+    luzX = e.clientX; luzY = e.clientY;
+    const alvo = e.target.closest?.(LUZ_ALVOS);
+    if (alvo !== luzAlvo) { luzAlvo?.classList.remove('luz-on'); luzAlvo = alvo; }
+    if (!alvo || luzQuadro) return;
+    luzQuadro = requestAnimationFrame(() => {
+      luzQuadro = 0;
+      const a = luzAlvo;
+      if (!a?.isConnected) return;
+      if (!a._luz?.isConnected) {
+        if (getComputedStyle(a).position === 'static') a.style.position = 'relative';
+        a._luz = novo('span', 'luz-mouse'); a.append(a._luz);
+      }
+      const r = a.getBoundingClientRect(), x = luzX - r.left, y = luzY - r.top;
+      a.style.setProperty('--mx', x.toFixed(0) + 'px'); a.style.setProperty('--my', y.toFixed(0) + 'px');
+      a.style.setProperty('--mr', Math.max(r.width, r.height).toFixed(0) + 'px');
+      a.classList.add('luz-on');
+    });
+  }, { passive: true });
+  document.documentElement.addEventListener('mouseleave', () => { luzAlvo?.classList.remove('luz-on'); luzAlvo = null; });
+  // chave (liga/desliga): a bolinha estica para o lado em que vai e volta com mola; ligando, um brilho sai em volta
+  document.addEventListener('click', (e) => {
+    const sw = e.target.closest?.('.sw');
+    if (!sw || semMovimento()) return;
+    const antes = sw.classList.contains('on');
+    setTimeout(() => {
+      const on = sw.classList.contains('on');
+      if (on === antes) return;
+      sw.classList.remove('estica', 'liga', 'desliga'); void sw.offsetWidth; sw.classList.add('estica', on ? 'liga' : 'desliga');
+      clearTimeout(sw._tEst); sw._tEst = setTimeout(() => sw.classList.remove('estica', 'liga', 'desliga'), 560);
+    });
   });
   // brilho Aero dos botões principais: começa com o mouse e vai até o fim mesmo se o mouse sair
   document.addEventListener('pointerover', (e) => {
@@ -462,7 +524,7 @@ const UI = (() => {
       const n = s.match(/[\d.]+/g).map(Number);
       return [n[0], n[1], n[2], n[3] ?? 1];
     };
-    cores = { brilho: rgba(cs.getPropertyValue('--brilho')), cor1: rgba(cs.getPropertyValue('--bolha-cor1')), cor2: rgba(cs.getPropertyValue('--bolha-cor2')) };
+    cores = { brilho: rgba(cs.getPropertyValue('--brilho')), cor1: rgba(cs.getPropertyValue('--bolha-cor1')), cor2: rgba(cs.getPropertyValue('--bolha-cor2')), forca: Number(cs.getPropertyValue('--bolha-forca')) || 1 };
     for (const b of lista) b.sprite = null;
   }
 
@@ -532,7 +594,7 @@ const UI = (() => {
       b.dy = b.ay * Math.sin((2 * Math.PI * t) / b.py + b.fy) + b.sy;
       const cx = b.x * innerWidth + b.dx, cy = b.y * innerHeight + b.dy, r = b.r * escala;
       const base = b.tipo === 'cor1' ? cores.cor1 : b.tipo === 'cor2' ? cores.cor2 : cores.brilho;
-      const forca = b.tipo === 'brilho' ? 1 : 0.38;
+      const forca = b.tipo === 'brilho' ? 1 : 0.38 * (cores.forca || 1); // no Aqua as coloridas aparecem mais
       g.save();
       g.globalAlpha = alfa;
       g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.clip();
@@ -701,8 +763,20 @@ const UI = (() => {
   // ao abrir um diálogo, o navegador foca o primeiro botão e desenha o contorno de foco nele:
   // tira o foco de botões (campos de texto continuam focados)
   const abrirModal = HTMLDialogElement.prototype.showModal;
+  // a janela cresce a partir do botão que a abriu (o último clique, se foi há pouco) e fecha voltando para ele
+  let ultimoClique = null;
+  document.addEventListener('pointerdown', (e) => { ultimoClique = { x: e.clientX, y: e.clientY, t: performance.now() }; }, true);
+  function origemDoClique(dlg) {
+    const c = ultimoClique, d = (dlg.matches('.dlg-config.janela') && dlg.querySelector(':scope > .config')) || dlg;
+    if (!c || performance.now() - c.t > 900) { for (const v of ['--ox', '--oy', '--de', '--dy']) d.style.removeProperty(v); return; }
+    const r = d.getBoundingClientRect(), w = d.offsetWidth, h = d.offsetHeight;
+    const x0 = r.left + r.width / 2 - w / 2, y0 = r.top + r.height / 2 - h / 2;
+    d.style.setProperty('--ox', Math.round(c.x - x0) + 'px'); d.style.setProperty('--oy', Math.round(c.y - y0) + 'px');
+    d.style.setProperty('--de', d.classList.contains('dlg-config') ? '.86' : '.5'); d.style.setProperty('--dy', '0px');
+  }
   HTMLDialogElement.prototype.showModal = function () {
     abrirModal.call(this);
+    origemDoClique(this);
     if (document.activeElement?.tagName === 'BUTTON' && this.contains(document.activeElement)) document.activeElement.blur();
   };
 
@@ -736,7 +810,7 @@ const UI = (() => {
     }, { once: true });
   });
 
-  return { SUAVE, MOLA, animar, semMovimento, abrirMenu, fecharMenu, esconderDica, dicaRapida, tocar, definirSaida, definirFundo, definirTecla, definirPacote, pulsar };
+  return { SUAVE, MOLA, animar, sair, semMovimento, abrirMenu, fecharMenu, esconderDica, dicaRapida, tocar, definirSaida, definirFundo, definirTecla, definirPacote, pulsar };
 })();
 
 // ------------------------------------------------------------ diálogos: fechar também anima
