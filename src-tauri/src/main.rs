@@ -2113,7 +2113,7 @@ fn main() {
         // anexos das conversas, servidos para a interface em http://anexo.localhost/<nome>
         // fora da thread da janela: um anexo grande (vídeo, GIF pesado) lido inteiro travava o app enquanto lia
         .register_asynchronous_uri_scheme_protocol("anexo", |_ctx, req, resp| {
-            std::thread::spawn(move || resp.respond(arquivos::responder(&req)));
+            tauri::async_runtime::spawn_blocking(move || resp.respond(arquivos::responder(&req)));
         })
         .setup(move |app| {
             let _ = APP.set(app.handle().clone());

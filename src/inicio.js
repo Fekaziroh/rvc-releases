@@ -200,7 +200,24 @@ function botoesServidores(cls, marcar, clsMais) {
 // ------------------------------------------------------------ grade de balões
 // Cada um monta o seu início: arrasta os cartões para qualquer lugar, puxa o canto para mudar o tamanho,
 // botão direito no fundo põe ou tira. Fica salvo em eu.inicio. Nada anima parado.
-const INI_COLS = 12, INI_ALT = 110, INI_GAP = 16;
+const INI_ALT = 110, INI_GAP = 16;
+/** Colunas e linhas que cabem na janela: telas maiores ganham mais lugar (12 colunas no mínimo, ~100 px cada; antes a
+ *  grade parava em 1336 px de largura). As linhas vão até a barra de baixo (antes dava para soltar um cartão fora da tela). */
+let INI_COLS = 12, iniLinhas = 99;
+function medirIni() {
+  const t = $('tela-inicio'), W = t?.clientWidth || 0, H = t?.clientHeight || 0;
+  if (W < 300 || H < 200) return; // tela ainda sem tamanho (escondida): não encolhe nada por engano
+  INI_COLS = Math.max(12, Math.min(24, Math.floor((W - 96 + INI_GAP) / (96 + INI_GAP))));
+  iniLinhas = Math.max(3, Math.floor((H - 16 - 74 - 8 + INI_GAP) / (INI_ALT + INI_GAP))); // topo 16 px, barra de baixo 74 px
+}
+addEventListener('resize', () => {
+  clearTimeout(medirIni.t);
+  medirIni.t = setTimeout(() => {
+    if (!noInicio || iniMexendo) return;
+    const antes = INI_COLS + 'x' + iniLinhas; medirIni();
+    if (antes !== INI_COLS + 'x' + iniLinhas) forcarInicio();
+  }, 250);
+});
 const CARTOES_INI = {
   oi: { nome: 'Saudação', w: 7, h: 1, min: [4, 1] },
   vivo: { nome: 'Ao vivo', w: 5, h: 2, min: [4, 2] },
@@ -233,11 +250,23 @@ function acomodarIni(fixo) { iniFixo = fixo; }
  *  Até a 1.3.0 todos subiam até encostar em cima: um cartão solto mais embaixo, com um vão em cima, voltava sozinho. */
 function arrumarIni(itens, fixo) {
   const cruza = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-  for (const it of itens) { it.w = Math.min(INI_COLS, it.w); it.x = Math.max(0, Math.min(INI_COLS - it.w, it.x)); it.y = Math.max(0, Math.min(40, it.y)); it.y0 = it.c.y0 ?? it.y; }
+  for (const it of itens) { it.w = Math.min(INI_COLS, it.w); it.x = Math.max(0, Math.min(INI_COLS - it.w, it.x)); it.y = Math.max(0, Math.min(Math.max(0, iniLinhas - it.h), it.y)); it.y0 = it.c.y0 ?? it.y; }
   const ordem = [...itens].sort((a, b) => (b.c === fixo) - (a.c === fixo) || a.y - b.y || a.x - b.x);
   const postos = [];
   for (const it of ordem) {
-    if (it.c !== fixo) while (postos.some((o) => cruza(it, o))) it.y++;
+    if (it.c !== fixo && postos.some((o) => cruza(it, o))) {
+      const x0 = it.x, y0 = it.y;
+      while (postos.some((o) => cruza(it, o))) it.y++;
+      // empurrado para fora da tela: vai para o lugar livre mais perto de onde estava (se houver um que caiba)
+      if (it.y + it.h > iniLinhas) {
+        let melhor = null;
+        for (let y = 0; y + it.h <= iniLinhas; y++) for (let x = 0; x + it.w <= INI_COLS; x++) {
+          const d = Math.abs(x - x0) + Math.abs(y - y0) * 2;
+          if ((!melhor || d < melhor.d) && !postos.some((o) => cruza({ x, y, w: it.w, h: it.h }, o))) melhor = { x, y, d };
+        }
+        if (melhor) { it.x = melhor.x; it.y = melhor.y; it.y0 = Math.min(it.y0, melhor.y); }
+      }
+    }
     postos.push(it);
   }
   for (const it of [...postos].sort((a, b) => a.y - b.y || a.x - b.x)) {
@@ -280,8 +309,7 @@ function conteudoIni(id, d) {
     if (!p) { box.append(el('div', 'ini-vazio', 'Ninguém ao vivo')); return box; }
     const sala = salasVisiveis().find((s) => s.id === p.sala);
     const cena = el('div', 'cena'); cena.append(el('span', 'selo-vivo', 'AO VIVO'));
-    const img = previaDe(p);
-    if (img) { cena.classList.add('com-previa'); cena.style.backgroundImage = `url("${img}")`; }
+    cena.dataset.vivo = p.id; pintarPreviaIni(cena, previaDe(p));
     const ver = el('button', 'assistir'); ver.type = 'button'; ver.append(icone('play'), 'Assistir'); ver.onclick = () => assistirLive(p.sala, sala?.nome || '', p.id);
     cena.append(ver);
     const pe = el('div', 'pe'); const t = el('span', 'ini-lin-t'); t.append(el('b', '', `${p.nome} está ao vivo`), el('small', '', sala?.nome || ''));
@@ -345,6 +373,7 @@ function empilharQuandoApertar(box) {
   iniObs.disconnect(); iniObs.observe(box); // só existe um cartão Online por vez
 }
 function gradeIni(d, grade = el('div', 'ini-grade')) {
+  medirIni(); grade.style.gridTemplateColumns = `repeat(${INI_COLS}, minmax(0, 1fr))`;
   grade.replaceChildren(); // redesenhar usa a grade que está na tela (os cartões guardam ela para arrastar)
   // cartão sem nada mostra o estado vazio, no lugar que você escolheu (escondê-lo deixava só a saudação na tela)
   const vis = cfgInicio().cards, lugar = new Map(vis.map((c) => [c, c]));
@@ -352,7 +381,7 @@ function gradeIni(d, grade = el('div', 'ini-grade')) {
   const on = vis.find((c) => c.id === 'online' && c.w == null);
   if (on) {
     const p = lugar.get(on), n = d.pessoas.length;
-    const passo = (Math.min(innerWidth - 96, 1336 - 96) + INI_GAP) / INI_COLS;
+    const passo = (($('tela-inicio')?.clientWidth || innerWidth) - 96 + INI_GAP) / INI_COLS;
     const porLinha = (w) => Math.max(1, Math.floor((w * passo - INI_GAP - 40) / 70));
     const h = dimIni(p).h;
     const teto = Math.min(INI_COLS - p.x, ...[...lugar.values()].filter((o) => o !== p && o.x > p.x && o.y < p.y + h && p.y < o.y + dimIni(o).h).map((o) => o.x - p.x));
@@ -412,7 +441,7 @@ function pegarIni(e, grade, card, c) {
   // a partir do lugar do cartão na grade (offset), não do desenho na tela, e com o tamanho que ele tem na tela
   const { g, passo, alt } = medidaGrade(grade), dx0 = e.clientX - g.left - card.offsetLeft, dy0 = e.clientY - g.top - card.offsetTop;
   const tela = $('tela-inicio');
-  const vista = card._lugar || c, { w } = dimIni(vista);
+  const vista = card._lugar || c, { w, h } = dimIni(vista);
   let vaga = null, alvo = { x: c.x, y: c.y };
   const mover = (ev) => {
     if (!card.isConnected) return soltar();
@@ -423,7 +452,7 @@ function pegarIni(e, grade, card, c) {
     if (r) { const borda = 56, v = ev.clientY < r.top + borda ? ev.clientY - r.top - borda : ev.clientY > r.bottom - borda ? ev.clientY - r.bottom + borda : 0; if (v) tela.scrollTop += Math.round(v / 3); }
     const ga = grade.getBoundingClientRect(); // a grade pode ter rolado desde o começo do arraste
     card.style.transform = `translate(${ev.clientX - e.clientX - (ga.left - g.left)}px,${ev.clientY - e.clientY - (ga.top - g.top)}px) rotate(${Math.max(-2, Math.min(2, (ev.movementX || 0) * .3))}deg) scale(1.03)`;
-    alvo = { x: Math.max(0, Math.min(INI_COLS - w, Math.round((ev.clientX - dx0 - ga.left) / passo))), y: Math.max(0, Math.round((ev.clientY - dy0 - ga.top) / alt)) };
+    alvo = { x: Math.max(0, Math.min(INI_COLS - w, Math.round((ev.clientX - dx0 - ga.left) / passo))), y: Math.max(0, Math.min(Math.max(0, iniLinhas - h), Math.round((ev.clientY - dy0 - ga.top) / alt))) }; // até a barra de baixo
     posIni(vaga, { ...vista, ...alvo });
   };
   const soltar = () => {
@@ -443,7 +472,7 @@ function redimIni(e, grade, card, c) {
   let tam = { w: w0, h: h0 };
   const mover = (ev) => {
     const dx = ev.clientX - e.clientX, dy = ev.clientY - e.clientY;
-    const novo = { w: Math.max(mw, Math.min(INI_COLS - base.x, Math.round(w0 + dx / passo))), h: Math.max(mh, Math.min(8, Math.round(h0 + dy / alt))) };
+    const novo = { w: Math.max(mw, Math.min(INI_COLS - base.x, Math.round(w0 + dx / passo))), h: Math.max(mh, Math.min(Math.max(mh, iniLinhas - base.y), 8, Math.round(h0 + dy / alt))) };
     if (novo.w === tam.w && novo.h === tam.h) return;
     tam = novo; posIni(card, { ...base, ...tam });
   };
@@ -507,16 +536,25 @@ function renderInicioTela() {
   const tela = $('tela-inicio');
   if (!noInicio || !tela || iniMexendo) return;
   const d = dadosInicio();
-  const chave = JSON.stringify([st.sala, st.salaSrv, eu.nome, eu.cor, eu.fotoId, eu.semBorda, eu.status, eu.tag?.t, eu.grupo, st.srv, servidoresDaBarra(), eu.servidores.map((e) => [e.nome, e.fotoTem]), eu.inicio, st.grupoFotoTem, d.pessoas.map((p) => [p.id, p.nome, p.sala, p.transmitindo, p.status, p.fotoId, p.prv, st.previas?.get(p.id)?.id]),
+  const chave = JSON.stringify([st.sala, st.salaSrv, eu.nome, eu.cor, eu.fotoId, eu.semBorda, eu.status, eu.tag?.t, eu.grupo, st.srv, servidoresDaBarra(), eu.servidores.map((e) => [e.nome, e.fotoTem]), eu.inicio, st.grupoFotoTem, d.pessoas.map((p) => [p.id, p.nome, p.sala, p.transmitindo, p.status, p.fotoId]),
     d.salas.map((s) => [s.id, s.membros.map((m) => [m.id, m.fotoId, m.nome])]), d.conversas, d.naoLidas, new Date().getHours(), climaAgora?.temp, st.fotos.size]);
   renderDocaServidor();
-  if (tela._chave === chave) return;
+  if (tela._chave === chave) { previaIni(tela, d); return; }
   const primeira = !tela._chave;
   tela._chave = chave;
   const meio = el('div', 'ini-meio');
   meio.append(gradeIni(d));
   tela.replaceChildren(meio, el('div', 'ini-espaco')); // a barra de baixo é a #barra-srv, fixa por cima
   if (primeira) requestAnimationFrame(() => ondaEntrada(tela.querySelectorAll('.ini-grade > .cart'), 120));
+}
+/** A prévia da live no cartão do Início troca sozinha (antes, cada prévia nova, a cada 30 s, refazia a tela inteira). */
+function pintarPreviaIni(cena, img) {
+  if (!img || cena._img === img) return;
+  cena._img = img; cena.classList.add('com-previa'); cena.style.backgroundImage = `url("${img}")`;
+}
+function previaIni(tela, d) {
+  const p = d.vivos[0], cena = tela.querySelector('.cena[data-vivo]');
+  if (p && cena?.dataset.vivo === p.id) pintarPreviaIni(cena, previaDe(p));
 }
 /** O número ao lado do logo: a versão instalada, ou a nova (acesa) quando houver. */
 function pintarVersaoLogo() {

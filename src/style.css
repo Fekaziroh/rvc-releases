@@ -2515,7 +2515,7 @@ body.sem-rede .doca-item .online-n { opacity: .7; }
 
 /* ---------- 1.3: início em grade de balões ---------- */
 .tela-inicio { padding: 0; display: flex; flex-direction: column; }
-.ini-meio { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 40px 48px 24px; width: 100%; max-width: 1336px; margin: 0 auto; }
+.ini-meio { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 40px 48px 24px; width: 100%; margin: 0 auto; } /* sem teto de largura: telas maiores ganham colunas */
 .ini-oi .grande { margin: 0; font: 300 calc(clamp(38px, 5vw, 60px) * var(--t, 1))/1.05 var(--f-titulo); color: #fff; text-shadow: 0 2px 18px rgba(0,40,90,.3); border-radius: 12px; outline: 0; }
 .ini-oi.t-P { --t: .62; } .ini-oi.t-G { --t: 1.3; }
 .ini-oi .grande .nome { font-weight: 600; font-size: inherit !important; }
@@ -3737,9 +3737,9 @@ textarea, input[type="text"], input[type="search"] { transition: border-color .2
 dialog:not(.dlg-config):not(.dlg-ligacao) {
   --dj-luz: rgba(255,255,255,.95); --dj-aro: rgba(255,255,255,.9);
   background:
-    radial-gradient(circle at calc(100% - var(--bolha-x)) calc(100% + var(--bolha-y)), transparent 70px, rgba(255,255,255,.5) 71.5px, rgba(255,255,255,.12) 74px, transparent 78px),
-    radial-gradient(circle at calc(100% - var(--bolha-x) - 46px + var(--bolha-luz)) calc(100% + var(--bolha-y) - 54px + var(--bolha-luz) * .6), rgba(255,255,255,.75) 0 2.5px, transparent 4px),
-    radial-gradient(28px 14px at calc(100% - var(--bolha-x) + 30px - var(--bolha-luz)) calc(100% + var(--bolha-y) - 58px), rgba(255,255,255,calc(.1 + var(--bolha-brilho))), transparent),
+    radial-gradient(circle at calc(var(--b-ax, 100%) + var(--b-sx, -1) * var(--bolha-x)) calc(100% + var(--bolha-y)), transparent 70px, rgba(255,255,255,.5) 71.5px, rgba(255,255,255,.12) 74px, transparent 78px),
+    radial-gradient(circle at calc(var(--b-ax, 100%) + var(--b-sx, -1) * (var(--bolha-x) + 46px - var(--bolha-luz))) calc(100% + var(--bolha-y) - 54px + var(--bolha-luz) * .6), rgba(255,255,255,.75) 0 2.5px, transparent 4px),
+    radial-gradient(28px 14px at calc(var(--b-ax, 100%) + var(--b-sx, -1) * (var(--bolha-x) - 30px + var(--bolha-luz))) calc(100% + var(--bolha-y) - 58px), rgba(255,255,255,calc(.1 + var(--bolha-brilho))), transparent),
     radial-gradient(110% 70% at 0% 0%, color-mix(in srgb, var(--acento) 13%, transparent), transparent 62%),
     radial-gradient(90% 60% at 100% 100%, color-mix(in srgb, var(--verde) 11%, transparent), transparent 65%),
     linear-gradient(180deg, color-mix(in srgb, var(--vidro-forte) 70%, #fff), var(--vidro-forte) 42%, color-mix(in srgb, var(--vidro-forte) 88%, var(--ceu-1)));
@@ -3756,7 +3756,7 @@ dialog:not(.dlg-config):not(.dlg-ligacao) > * { position: relative; z-index: 1; 
 :root[data-tema="escuro"] dialog:not(.dlg-config):not(.dlg-ligacao) {
   --dj-luz: rgba(255,255,255,.16); --dj-aro: rgba(255,255,255,.1);
   background:
-    radial-gradient(circle at calc(100% - var(--bolha-x)) calc(100% + var(--bolha-y)), transparent 70px, rgba(255,255,255,.09) 71.5px, rgba(255,255,255,.03) 74px, transparent 78px),
+    radial-gradient(circle at calc(var(--b-ax, 100%) + var(--b-sx, -1) * var(--bolha-x)) calc(100% + var(--bolha-y)), transparent 70px, rgba(255,255,255,.09) 71.5px, rgba(255,255,255,.03) 74px, transparent 78px),
     radial-gradient(110% 70% at 0% 0%, color-mix(in srgb, var(--acento) 12%, transparent), transparent 62%),
     radial-gradient(90% 60% at 100% 100%, color-mix(in srgb, var(--verde) 7%, transparent), transparent 65%),
     linear-gradient(180deg, color-mix(in srgb, var(--vidro-forte) 88%, #fff 4%), var(--vidro-forte));
@@ -3829,7 +3829,7 @@ dialog:not(.dlg-config):not(.dlg-ligacao) { transition: --bolha-x 2.6s cubic-bez
 :root:not(.calmo) dialog:not(.dlg-config):not(.dlg-ligacao):hover { --bolha-x: 58px; --bolha-y: 16px; --bolha-luz: 10px; --bolha-brilho: .22; }
 /* sobe ao abrir por transição (com animação, acabar com o mouse em cima a fazia pular de volta) */
 @starting-style { :root:not(.calmo) dialog:not(.dlg-config):not(.dlg-ligacao)[open] { --bolha-y: 150px; --bolha-x: 30px; } }
-}
+/* grade presa no topo (desde a 1.3.0 uma chave sobrando na linha de cima anulava esta regra, e a grade ficava no meio da tela) */
 /* grade presa no topo (centralizada, descer um cartão só recentralizava tudo e parecia não mexer) */
 .ini-meio { justify-content: flex-start; padding-top: 16px; } /* a grade começa no topo: o espaço de cima também é lugar para cartão */
 /* arquivos em galeria */

@@ -287,14 +287,18 @@ async function destacar(box, flutuante) {
   const o = par && origemDaLive(par);
   if (par && !o) return;
   const ip6 = !!o?.ipv6, ip = par ? o.ip : st.nativo?.ip, diretos = (o?.diretos || []).map((d) => (d.ip.includes(':') ? `[${d.ip}]:${d.porta}` : `${d.ip}:${d.porta}`)), porta = par ? o.porta : st.nativo?.porta, chave = par ? o.chave : st.nativo?.chave;
-  if (!ip || !porta || !chave) return;
+  if (!ip || !porta || !chave || box._abrindo) return; // dois cliques (Flutuante e Destacar) abriam duas janelas
+  const base = baseTela(box._chave), sala = st.sala;
+  box._abrindo = true;
   try {
     const rotulo = await invoke('abrir_visor', { ip, porta, chave, nome: par ? par.nome : 'Sua live', flutuante, saida: eu.saida || '', surdo: !!st.surdo, udp: ip6 || (!!par?.remoto?.udp && eu.liveUdp !== false), diretos });
-    st.destacadas.set(baseTela(box._chave), rotulo);
-    if (st.foco === baseTela(box._chave)) st.foco = null;
+    // saiu da sala ou a live acabou enquanto a janela abria: fecha (antes ela ficava mostrando a live fora da sala)
+    if (st.sala !== sala || !st.midia.has(box._chave)) { try { (await T.window.Window.getByLabel(rotulo))?.close(); } catch {} return; }
+    st.destacadas.set(base, rotulo);
+    if (st.foco === base) st.foco = null;
     atualizarMidia();
     renderOcultas();
-  } catch (e) { aviso('Não foi possível abrir a janela.', true); registrar('erro', 'abrir visor: ' + e); }
+  } catch (e) { aviso('Não foi possível abrir a janela.', true); registrar('erro', 'abrir visor: ' + e); } finally { box._abrindo = false; }
 }
 async function trazerDeVolta(base) {
   const rotulo = st.destacadas.get(base);

@@ -746,7 +746,7 @@ async function garantirRepasse() {
   // transmitindo também: não repassa (vale mesmo quando quem pede tem versão antiga e me escolheu)
   const origem = transmitindo() ? null : [...st.pares.values()].find((p) => p.remoto.transmitindo && p.remoto.nativa && p.remoto.chave && p.remoto.plano?.relays.includes(eu.id));
   const chaveOrigem = origem ? `${origem.ip}:${origem.remoto.nativa}:${origem.remoto.chave}` : null;
-  if (chaveOrigem === (st.meuRepasse?.origem || null)) return;
+  if (chaveOrigem === (st.meuRepasse?.origem || null) && !(st.meuRepasse?.falhou && Date.now() > st.meuRepasse.ate)) return;
   if (!origem) {
     st.meuRepasse = null;
     invoke('parar_repasse').catch(() => {});
@@ -755,9 +755,18 @@ async function garantirRepasse() {
     st.meuRepasse = { origem: chaveOrigem };
     try {
       const r = await invoke('repassar_live', { ip: origem.ip, porta: origem.remoto.nativa, chave: origem.remoto.chave });
-      if (st.meuRepasse?.origem === chaveOrigem) Object.assign(st.meuRepasse, { porta: r.porta, chave: r.chave });
+      // parou (ou trocou de origem) enquanto ligava: a ordem de ligar e desligar no Rust não é garantida, desliga de novo
+      if (st.meuRepasse?.origem !== chaveOrigem) { invoke('parar_repasse').catch(() => {}); return; }
+      Object.assign(st.meuRepasse, { porta: r.porta, chave: r.chave });
       registrar('info', `live: repassando a de ${origem.nome}`);
-    } catch (e) { registrar('aviso', 'repasse: ' + e); st.meuRepasse = null; }
+    } catch (e) {
+      // não deu (sem Radmin, porta ocupada...): espera 30 s antes de tentar essa origem de novo (antes tentava sem parar)
+      registrar('aviso', 'repasse: ' + e);
+      if (st.meuRepasse?.origem === chaveOrigem) st.meuRepasse = { origem: chaveOrigem, falhou: true, ate: Date.now() + 30000 };
+      st.repasseFalhou = Date.now() + 60000;
+      for (const par of st.pares.values()) enviarEstado(par);
+      return;
+    }
   }
   for (const par of st.pares.values()) enviarEstado(par);
   atualizarMidia();
@@ -861,7 +870,7 @@ function guardarVolumeTela(id, v) {
   salvarEmBreve();
 }
 /** Volume de quem fala: até 100% no próprio áudio; acima disso (até 200%) passa por um ganho (o áudio fica mudo, só mantendo o som vivo). */
-let ctxVozes = null;
+let ctxVozes = null, vozesComGanho = 0;
 function aplicarVolumePar(a) {
   const id = a.dataset.par, v = st.volumes[id] ?? 100, mudo = st.surdo || st.silenciados.has(id);
   if (v > 100 && !a._ganho && a.srcObject) {
@@ -870,7 +879,8 @@ function aplicarVolumePar(a) {
       ctxVozes.resume().catch(() => {});
       const src = ctxVozes.createMediaStreamSource(a.srcObject), g = ctxVozes.createGain();
       src.connect(g); g.connect(ctxVozes.destination);
-      a._ganho = g; a._fecharAudio = () => { try { src.disconnect(); g.disconnect(); } catch {} };
+      vozesComGanho++;
+      a._ganho = g; a._fecharAudio = () => { if (!a._ganho) return; a._ganho = null; try { src.disconnect(); g.disconnect(); } catch {} if (--vozesComGanho <= 0) { vozesComGanho = 0; ctxVozes.suspend().catch(() => {}); } };
     } catch (e) { registrar('aviso', 'volume acima de 100%: ' + e); }
   }
   if (a._ganho) { a.muted = true; a.volume = 1; a._ganho.gain.value = mudo ? 0 : v / 100; }
@@ -948,6 +958,8 @@ function pararMedidor(chave) {
   const m = st.medidores.get(chave);
   if (m) { try { m.src.disconnect(); } catch {} st.medidores.delete(chave); }
   if (!st.medidores.size && relogioVolumes) { clearInterval(relogioVolumes); relogioVolumes = null; medirVolumes(); }
+  // ninguém para medir e microfone fechado: o áudio do app para (a linha de áudio do Windows ficava rodando à toa depois da sala)
+  if (!st.medidores.size && !st.micGraph) st.audioCtx?.suspend().catch(() => {});
 }
 let relogioVolumes = null;
 function medirVolumes() {

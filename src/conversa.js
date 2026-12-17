@@ -955,7 +955,16 @@ listen('aviso-clicado', async (e) => {
 });
 
 // ------------------------------------------------------------ silenciar e contador de não lidas (barra de tarefas e bandeja)
-const silenciada = (id) => (eu.silenciadas || []).includes(id) && !(eu.silAte?.[id] <= Date.now());
+const silAgora = (id) => (eu.silenciadas || []).includes(id) && !(eu.silAte?.[id] <= Date.now());
+/** Conversa silenciada: ela mesma, ou o servidor inteiro (canais do servidor silenciado ficam quietos, menção ainda avisa). */
+const silenciada = (id) => silAgora(id) || (typeof id === 'string' && id.startsWith('s:') && silAgora('srv:' + servidorDoCanal(id.slice(2))));
+/** Item de menu de silenciar/avisar, com a hora em que o silêncio acaba na dica. */
+function itemSilenciar(id, [silenciar, avisar] = ['Silenciar mensagens', 'Avisar mensagens']) {
+  const sil = silAgora(id), ate = eu.silAte?.[id], d = new Date(ate);
+  const dica = !sil || !(ate > Date.now()) ? undefined
+    : d.toDateString() === new Date().toDateString() ? 'Até ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Até amanhã';
+  return { texto: sil ? avisar : silenciar, icone: icone(sil ? 'altoFalante' : 'somPcOff'), dica, acao: () => alternarSilenciarConv(id) };
+}
 /** Silêncio com hora para acabar: tira da lista quando passa (a cada 15 s, junto dos lembretes). */
 function verSilencios() {
   const a = eu.silAte;
@@ -967,20 +976,21 @@ function verSilencios() {
   salvarEmBreve(); atualizarAvisos(true); renderConversas();
 }
 function alternarSilenciarConv(id, ate) {
-  if (!silenciada(id) && ate === undefined) {
+  if (!silAgora(id) && ate === undefined) {
     // silenciar: por quanto tempo (abre onde estava o item do menu)
     const am = amanha9() - 3600e3;
     return UI.abrirMenu(UI.posItem(), [{ rotulo: 'Silenciar' }, { texto: '1 hora', acao: () => alternarSilenciarConv(id, Date.now() + 60 * 60e3) },
       { texto: '8 horas', acao: () => alternarSilenciarConv(id, Date.now() + 8 * 60 * 60e3) }, { texto: 'Até amanhã', acao: () => alternarSilenciarConv(id, am) },
-      { texto: 'Até eu mudar', acao: () => alternarSilenciarConv(id, 0) }]);
+      { texto: 'Até eu reativar', acao: () => alternarSilenciarConv(id, 0) }]);
   }
   const l = (eu.silenciadas || []).filter((x) => x !== id);
   eu.silAte = Object.fromEntries(Object.entries(eu.silAte && typeof eu.silAte === 'object' ? eu.silAte : {}).filter(([k, v]) => k !== id && l.includes(k) && Number.isFinite(v)));
-  if (silenciada(id)) eu.silenciadas = l;
+  if (silAgora(id)) eu.silenciadas = l;
   else { eu.silenciadas = [...l, id].slice(-100); if (ate > Date.now()) eu.silAte[id] = ate; }
   salvarEmBreve();
   atualizarAvisos(true);
   renderConversas();
+  if (id.startsWith('srv:')) { render(); renderDocaServidor(); } // bolinha e @ do servidor na barra
 }
 function totalNaoLidas() {
   if (eu.avisarMsgs === false) return 0;
@@ -3110,7 +3120,7 @@ function menuGrupo(pos, k) {
   const id = k;
   UI.abrirMenu(pos, [{ texto: 'Abrir', icone: icone('balao'), acao: () => abrirDm(k) }, itemMarcarLida(k), itemFixarConv(k),
     { texto: 'Editar grupo', icone: icone('lapis'), acao: () => abrirGrupoConversa(k) },
-    { texto: silenciada(id) ? 'Avisar mensagens' : 'Silenciar mensagens', icone: icone(silenciada(id) ? 'altoFalante' : 'somPcOff'), acao: () => alternarSilenciarConv(id) },
+    itemSilenciar(id),
     { texto: 'Limpar conversa', icone: icone('lixo'), acao: () => limparConversa(id) },
     '-', { texto: 'Sair do grupo', icone: icone('saida'), perigo: true, acao: () => sairDoGrupo(k) }]);
 }

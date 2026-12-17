@@ -793,7 +793,15 @@ const UI = (() => {
     d.style.setProperty('--ox', Math.round(c.x - x0) + 'px'); d.style.setProperty('--oy', Math.round(c.y - y0) + 'px');
     d.style.setProperty('--de', d.classList.contains('dlg-config') ? '.86' : '.5'); d.style.setProperty('--dy', '0px');
   }
+  // a bolha de vidro do pé da janela nasce cada vez num ponto (canto direito, esquerdo ou no meio), nunca o mesmo seguido
+  const BOLHAS = [[100, -1], [0, 1], [70, -1], [30, 1], [86, -1], [14, 1]];
+  function sortearBolha(d) {
+    if (!d.matches('dialog:not(.dlg-config):not(.dlg-ligacao)')) return;
+    let i; do i = Math.floor(Math.random() * BOLHAS.length); while (i === d._bolha);
+    d._bolha = i; d.style.setProperty('--b-ax', BOLHAS[i][0] + '%'); d.style.setProperty('--b-sx', BOLHAS[i][1]);
+  }
   HTMLDialogElement.prototype.showModal = function () {
+    if (!this.open) sortearBolha(this);
     abrirModal.call(this);
     origemDoClique(this);
     if (document.activeElement?.tagName === 'BUTTON' && this.contains(document.activeElement)) document.activeElement.blur();

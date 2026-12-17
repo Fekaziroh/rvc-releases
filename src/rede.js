@@ -385,9 +385,16 @@ async function chaveDoGrupo() {
   const c = eu.codigoGrupo;
   if (!c || !crypto.subtle) return null;
   if (grupoCifra.codigo !== c) {
-    const enc = new TextEncoder();
-    const base = await crypto.subtle.importKey('raw', enc.encode(c.replace(/-/g, '')), 'PBKDF2', false, ['deriveKey']);
-    const chave = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: enc.encode('rvc-grupo-v1'), iterations: 200000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    // uma conta só por código: antes, cada anúncio e cada pacote que chegava durante a conta começava outra (200 mil voltas cada)
+    if (grupoCifra.calculando?.codigo !== c) {
+      const enc = new TextEncoder();
+      const p = crypto.subtle.importKey('raw', enc.encode(c.replace(/-/g, '')), 'PBKDF2', false, ['deriveKey'])
+        .then((base) => crypto.subtle.deriveKey({ name: 'PBKDF2', salt: enc.encode('rvc-grupo-v1'), iterations: 200000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']))
+        .then((k) => { if (eu.codigoGrupo === c) { grupoCifra.codigo = c; grupoCifra.chave = k; } return k; })
+        .finally(() => { if (grupoCifra.calculando?.p === p) grupoCifra.calculando = null; });
+      grupoCifra.calculando = { codigo: c, p };
+    }
+    const chave = await grupoCifra.calculando.p;
     if (eu.codigoGrupo !== c) return chaveDoGrupo(); // mudou enquanto calculava
     grupoCifra.codigo = c; grupoCifra.chave = chave;
   }
@@ -558,14 +565,24 @@ function receberBanner(m) {
   // só o dono manda a própria imagem: um id de outra pessoa trocaria o banner dela para todo mundo daqui
   const dono = st.presenca.get(m.de);
   if (!dono || (id !== dono.bannerId && id !== dono.plId)) return;
-  (st.banners ||= new Map()).set(id, banner);
+  if ((st.banners ||= new Map()).get(id) === banner) return; // a mesma de novo: nada a fazer (nem gravar, nem redesenhar)
+  trocarDoDono(st.banners, (st.bannerDe ||= new Map()), m.de + (id === dono.plId ? ':pl' : ''), id);
+  st.banners.set(id, banner);
   if (m.placa !== 1 && typeof m.de === 'string' && m.de !== eu.id && !st.presenca.get(m.de)?.teste) invoke('foto_guardar', { dono: m.de + '-b', id, foto: banner, max: eu.maxFotos }).catch(() => {});
   render();
+}
+/** Uma imagem por pessoa na memória: a anterior sai quando chega a nova (quem trocava de foto toda hora enchia a memória). */
+function trocarDoDono(mapa, donos, dono, id) {
+  const antes = donos.get(dono);
+  if (antes && antes !== id && antes !== eu.fotoId && antes !== eu.bannerId) mapa.delete(antes);
+  donos.set(dono, id);
 }
 function receberFoto(m) {
   const id = texto(m.fotoId, 16), foto = texto(m.foto, 200000);
   if (!id || !fotoValida(foto)) return;
   if (st.presenca.get(m.de)?.fotoId !== id) return; // só a foto que o próprio dono anuncia
+  if (st.fotos.get(id) === foto) return;
+  trocarDoDono(st.fotos, (st.fotoDe ||= new Map()), m.de, id);
   st.fotos.set(id, foto);
   // uma foto por pessoa no disco (a nova substitui a antiga): continua aparecendo quando ela sair
   if (typeof m.de === 'string' && m.de !== eu.id && !st.presenca.get(m.de)?.teste) invoke('foto_guardar', { dono: m.de, id, foto, max: eu.maxFotos }).catch(() => {});
@@ -1055,8 +1072,9 @@ function ligarMic() {
   return (st.ligandoMic ||= ligarMicAgora().finally(() => { st.ligandoMic = null; }));
 }
 async function ligarMicAgora() {
+  let bruto = null;
   try {
-    const bruto = await abrirMicBruto();
+    bruto = await abrirMicBruto();
     st.audioCtx ||= new AudioContext();
     st.audioCtx.resume().catch(() => {});
     const ctx = st.audioCtx;
@@ -1077,6 +1095,7 @@ async function ligarMicAgora() {
     micNosPares();
   } catch (e) {
     st.mic = null;
+    if (bruto && st.micBruto !== bruto) bruto.getTracks().forEach((t) => t.stop()); // abriu mas o resto falhou: não fica com o microfone do Windows preso
     aviso(e.name === 'NotAllowedError'
       ? 'Microfone bloqueado pelo Windows. Libere em Configurações › Privacidade › Microfone.'
       : 'Microfone indisponível. Entrando só para ouvir.', true);
@@ -1178,7 +1197,7 @@ function alternarSurdo() {
   if (st.surdo) { st.mudoAntes = st.mudo; st.mudo = true; }
   else st.mudo = st.mudoAntes ?? false;
   aplicarSilencios();
-  if (ctxSomTela) (st.surdo ? ctxSomTela.suspend() : ctxSomTela.resume()).catch(() => {});
+  if (ctxSomTela) (st.surdo || !tocadoresAtivos ? ctxSomTela.suspend() : ctxSomTela.resume()).catch(() => {}); // sem live tocando, fica parado
   T.event.emit('surdo', st.surdo).catch(() => {}); // janelas destacadas da live
   som(st.surdo ? 'mudo' : 'ligado');
   aplicarMudo();
@@ -1238,7 +1257,7 @@ const filaRx = new Map();
 
 // Limite por pessoa e por tipo (quantas vezes, em quantos segundos): um app modificado não consegue inundar este
 // com ligações, reações, edições, pedidos de histórico ou de foto. O que passar disso é ignorado (e registrado uma vez).
-const LIMITES = { convite: [2, 10], 'pedir-foto': [3, 30], 'pedir-banner': [6, 30], 'pedir-foto-grupo': [3, 30], 'pedir-previa': [4, 30], 'pedir-capa': [6, 30], 'pedir-icones': [4, 60], amizade: [6, 30], 'amigos-comum': [6, 30], 'amigos-comum-r': [6, 30], 'hist-pedir': [4, 10], 'msg-reagir': [30, 10],
+const LIMITES = { convite: [2, 10], 'pedir-foto': [3, 30], 'pedir-banner': [6, 30], foto: [4, 30], banner: [6, 30], 'pedir-foto-grupo': [3, 30], 'pedir-previa': [4, 30], 'pedir-capa': [6, 30], 'pedir-icones': [4, 60], amizade: [6, 30], 'amigos-comum': [6, 30], 'amigos-comum-r': [6, 30], 'hist-pedir': [4, 10], 'msg-reagir': [30, 10],
   'msg-mudar': [20, 10], 'msg-fixar': [10, 10], 'chave-gif': [2, 60], msg: [40, 10], digitando: [12, 5], mover: [6, 10], tirar: [6, 10],
   'pacote-pedir': [6, 30], pacote: [8, 30], 'som-tocar': [5, 10], previa: [6, 30], capa: [8, 30], icones: [6, 60], 'foto-grupo': [6, 30], sdp: [30, 10] };
 const contagens = new Map();
@@ -1314,7 +1333,8 @@ function aoReceberSinal({ ip, msg }) {
     par = null;
   }
   // chamada privada: só entra quem foi chamado ou já está nela (antes, qualquer um com o id da sala ouvia a chamada)
-  if (!par && st.privada && m.de !== (st.chamadaReg?.pessoa ?? st.chamadaCom) && pres?.sala !== st.sala) return;
+  // (o id da sala vai no anúncio de presença: anunciar o mesmo id não basta para entrar)
+  if (!par && st.privada && m.de !== (st.chamadaReg?.pessoa ?? st.chamadaCom)) return;
   if (!par) {
     if (m.tipo === 'tchau') { if ((st.chamadaReg?.pessoa ?? st.chamadaCom) === m.de) outroDesligou(pres?.nome || texto(m.nome, 32) || 'A outra pessoa'); return; }
     par = criarPar({ id: m.de, ip, porta: Number(m.porta) | 0, nome: pres?.nome || texto(m.nome, 32), cor: pres?.cor });
@@ -1454,6 +1474,10 @@ function furosValidos(f) {
 function atenderFuros(par) {
   const f = st.nativo?.compartilhando && par.remoto.furos?.[st.nativo.chave];
   if (!f) return;
+  // no máximo a cada 5 s para o mesmo endereço (1 s se mudou): cada "estado" recebido disparava pacotes para o endereço que o outro escolhesse
+  const alvo = f.ip + ':' + f.porta, agora = Date.now();
+  if (agora - (par._furoEm || 0) < (par._furo === alvo ? 5000 : 1000)) return;
+  par._furo = alvo; par._furoEm = agora;
   (st.viaDireta ||= new Map()).set(f.ip, par.id);
   invoke('furar_live', { ip: f.ip, porta: f.porta }).catch(() => {});
 }
@@ -1592,7 +1616,7 @@ function enviarEstado(par) {
   if (par.dc && par.dc.readyState === 'open') {
     par.dc.send(JSON.stringify({ toc: st.toc || undefined, ctrl: ctrlPara(par.id), mudo: st.mudo, surdo: st.surdo, micSemSom: !!st.avisoMic, transmitindo: transmitindo(), nativa: st.nativo?.compartilhando ? st.nativo.porta : null, chave: st.nativo?.compartilhando ? st.nativo.chave : null, udp: st.nativo?.compartilhando ? 1 : undefined, cam: st.cam ? st.camMsid.id : null,
       conexao: eu.conexao || 'auto', nativa6: st.nativo?.compartilhando && st.nativo.ip6 ? st.nativo.ip6 : undefined, nativa4: st.nativo?.compartilhando && st.nativo.ip4 ? st.nativo.ip4 : undefined, furos: st.furos?.size ? Object.fromEntries(st.furos) : undefined,
-      rep: 1, aac: 1, hevc: suportaHevc ? 1 : undefined, soAudio: st.nativo?.compartilhando && st.soAudio ? (st.fonteSel?.nomeAudio || 'Som do PC').slice(0, 60) : undefined, soAudioIc: st.nativo?.compartilhando && st.soAudio ? st.fonteSel?.iconeAudio || undefined : undefined, plano: st.nativo?.compartilhando && st.planoRep ? st.planoRep : undefined, repasse: st.meuRepasse?.porta ? { porta: st.meuRepasse.porta, chave: st.meuRepasse.chave } : undefined }));
+      rep: st.rede?.ip && !(st.repasseFalhou > Date.now()) ? 1 : undefined, aac: 1, hevc: suportaHevc ? 1 : undefined, soAudio: st.nativo?.compartilhando && st.soAudio ? (st.fonteSel?.nomeAudio || 'Som do PC').slice(0, 60) : undefined, soAudioIc: st.nativo?.compartilhando && st.soAudio ? st.fonteSel?.iconeAudio || undefined : undefined, plano: st.nativo?.compartilhando && st.planoRep ? st.planoRep : undefined, repasse: st.meuRepasse?.porta ? { porta: st.meuRepasse.porta, chave: st.meuRepasse.chave } : undefined }));
   }
 }
 
@@ -1601,6 +1625,7 @@ function reconciliar() {
   const agora = Date.now();
   for (const p of st.presenca.values()) {
     if (p.sala !== st.sala || st.pares.has(p.id) || !p.porta) continue;
+    if (st.privada && p.id !== (st.chamadaReg?.pessoa ?? st.chamadaCom)) continue; // chamada privada: só com quem foi chamado
     if ((st.bloqueio.get(p.id) || 0) > agora) continue;
     criarPar(p);
   }

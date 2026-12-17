@@ -243,7 +243,9 @@ function lerControle() {
     const r = relatorioControle(g), k = JSON.stringify(r);
     if (k !== jogo.gp) { jogo.gp = k; mandarJogo(r); }
   } else if (jogo.gp) { jogo.gp = ''; mandarJogo({ t: 'gp', b: 0, lt: 0, rt: 0, lx: 0, ly: 0, rx: 0, ry: 0 }); } // desconectou: solta tudo (senão o analógico ficava preso)
-  jogo.laco = requestAnimationFrame(lerControle); // só existe jogando com o controle liberado
+  // só existe jogando com o controle liberado; sem controle ligado, olha 2 vezes por segundo (a 60 qps gastava ~6% de um núcleo à toa)
+  if (g) jogo.laco = requestAnimationFrame(lerControle);
+  else { const t = setTimeout(() => { if (jogo.laco === -t) jogo.laco = requestAnimationFrame(lerControle); }, 500); jogo.laco = -t; }
 }
 /** O dono da live mudou o que você pode usar: liga/desliga a leitura do controle e mostra o número do jogador. */
 function atualizarModoJogo() {
@@ -297,7 +299,7 @@ function pararDeJogar() {
   if (jogo.gp) mandarJogo({ t: 'gp', b: 0, lt: 0, rt: 0, lx: 0, ly: 0, rx: 0, ry: 0 });
   jogo.gp = '';
   enviarJogo(box._par); // soltar tudo vai agora, antes de sair
-  cancelAnimationFrame(jogo.laco); jogo.laco = 0;
+  if (jogo.laco < 0) clearTimeout(-jogo.laco); else cancelAnimationFrame(jogo.laco); jogo.laco = 0;
   const m = box._visor?.canvas || box._video;
   if (document.pointerLockElement === m) document.exitPointerLock();
   box.removeEventListener('keydown', h.kd, true); box.removeEventListener('keyup', h.ku, true);

@@ -79,7 +79,8 @@ function soltarTocador(t) {
 async function novoTocador() {
   if (!ctxSomTela) { ctxSomTela = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' }); if (eu.saida) ctxSomTela.setSinkId?.(eu.saida).catch(() => {}); }
   if (!st.surdo) ctxSomTela.resume().catch(() => {});
-  moduloTocador ||= ctxSomTela.audioWorklet.addModule(URL.createObjectURL(new Blob([CODIGO_TOCADOR], { type: 'application/javascript' })));
+  // uma falha ao carregar não fica guardada (antes, deixava toda live sem som até reiniciar o app)
+  moduloTocador ||= ctxSomTela.audioWorklet.addModule(URL.createObjectURL(new Blob([CODIGO_TOCADOR], { type: 'application/javascript' }))).catch((e) => { moduloTocador = null; throw e; });
   await moduloTocador;
   const no = new AudioWorkletNode(ctxSomTela, 'tocador', { outputChannelCount: [2] });
   tocadoresAtivos++;
@@ -210,10 +211,10 @@ function criarVisor(ip, porta, comSom = false, chave = '', udp = false, diretos 
         pcm = o;
       }
       if (tocador) tocador.no.port.postMessage(pcm);
-      else if (!criandoTocador) {
+      else if (!criandoTocador && !(Date.now() < v.somDepois)) {
         criandoTocador = true;
         novoTocador().then((t) => { if (v.fechado) { soltarTocador(t); return; } tocador = t; t.ganho.gain.value = v.volume; })
-          .catch((err) => { v.erro = 'som: ' + err.message; });
+          .catch((err) => { v.erro = 'som: ' + err.message; criandoTocador = false; v.somDepois = Date.now() + 5000; }); // tenta de novo daqui a 5 s
       }
   }
   function aoVideo(e, b) {
@@ -259,7 +260,8 @@ function criarVisor(ip, porta, comSom = false, chave = '', udp = false, diretos 
   };
   const chamar = window.__TAURI__?.core?.invoke;
   // caminhos por UDP, na ordem: o direto, depois o Radmin (se quem transmite aceita UDP); por último, TCP
-  const caminhos = [...diretos, ...(udp ? [{ ip, porta }] : [])];
+  // UDP já travou com essa pessoa: direto para o TCP pelo Radmin, até fechar o app (antes os caminhos diretos tentavam de novo e travavam ~40 s)
+  const caminhos = udpRuim.has(ip) && !ip.includes(':') ? [] : [...diretos, ...(udp ? [{ ip, porta }] : [])];
   const tentar = (i) => {
     if (v.fechado) return;
     if (i >= caminhos.length || !chamar) { porTcp(); return; }

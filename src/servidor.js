@@ -17,6 +17,7 @@ function menuServidor(pos, id = st.srv) {
   const av = avisosSalas(id);
   if (av.nl || av.mencoes) itens.push({ texto: 'Marcar como lido', icone: icone('checks'), acao: () => marcarSrvLido(id) });
   if (extra) itens.push({ texto: 'Convidar', icone: icone('pessoaMais'), acao: () => copiarConvite(id) });
+  itens.push(itemSilenciar('srv:' + id, ['Silenciar servidor', 'Reativar avisos']));
   if (pg) itens.push({ texto: 'Criar canal', icone: icone('mais'), acao: aqui(() => { $('inp-sala').value = ''; $('dlg-sala').showModal(); }) });
   if (pa) itens.push({ texto: 'Registro de auditoria', icone: icone('lista'), acao: aqui(() => abrirCfgServidor('auditoria')) });
   if (extra && !dono) itens.push('-', { texto: 'Sair do servidor', icone: icone('portaSair'), perigo: true, acao: () => sairDoServidor(id) });

@@ -108,7 +108,7 @@ function menuPessoa(pos, id, ancora) {
   if (tagDe(id)) itens.push({ texto: 'Copiar nome de usuário', icone: icone('copiar'), acao: () => navigator.clipboard.writeText('@' + tagDe(id)).then(() => aviso('Copiado.', 'ok')).catch(() => {}) });
   if (p.porta && chaveGiphy()) itens.push({ texto: 'Enviar chave do GIF', icone: icone('figurinha'), acao: () => enviarChaveGif(p) });
   if (eu.dms[id]) itens.push({ texto: 'Limpar conversa', icone: icone('lixo'), acao: () => limparConversa(convDm(id)) });
-  if (eu.dms[id]) itens.push({ texto: silenciada(convDm(id)) ? 'Avisar mensagens' : 'Silenciar mensagens', icone: icone(silenciada(convDm(id)) ? 'altoFalante' : 'somPcOff'), acao: () => alternarSilenciarConv(convDm(id)) });
+  if (eu.dms[id]) itens.push(itemSilenciar(convDm(id)));
   if (p.porta && !(st.sala && p.sala === st.sala)) itens.push({ texto: 'Chamar', icone: icone('telefone'), acao: () => chamar(p) });
   if (!eu.amizade.amigos.includes(id) && !eu.amizade.env.includes(id) && p.porta) itens.push({ texto: eu.amizade.rec.includes(id) ? 'Aceitar amizade' : 'Adicionar amigo', icone: icone('pessoaMais'), acao: () => pedirAmizade(p) });
   if (p.porta) itens.push({ texto: 'Cutucar', icone: icone('cutucar'), acao: () => cutucar(p) });
@@ -167,7 +167,7 @@ function menuSala(pos, s) {
       : { texto: `Entrar no ${s.nome}`, icone: icone('altoFalante'), acao: () => entrarSala(s.id, s.nome) },
     { texto: 'Conversa', icone: icone('balao'), acao: () => abrirChatSala(s) },
     ...(s.fixo && podeGerenciar() ? [{ texto: 'Renomear', icone: icone('lapis'), acao: () => abrirRenomear(s) }] : []),
-    { texto: silenciada('s:' + s.id) ? 'Avisar mensagens' : 'Silenciar mensagens', icone: icone(silenciada('s:' + s.id) ? 'altoFalante' : 'somPcOff'), acao: () => alternarSilenciarConv('s:' + s.id) },
+    itemSilenciar('s:' + s.id),
     { texto: 'Limpar conversa', icone: icone('lixo'), acao: () => limparConversa('s:' + s.id) },
     ...(s.fixo && podeGerenciar() ? ['-', { texto: 'Excluir canal', icone: icone('lixo'), perigo: true, acao: () => excluirCanal(s) }] : []),
   ]);
