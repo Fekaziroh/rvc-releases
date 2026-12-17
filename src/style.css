@@ -2164,9 +2164,9 @@ button:hover > .icone-svg[data-ic="figurinha"] { animation: ic-descola .45s var(
 /* GIF na foto: mexe só com o mouse no painel da direita, com o perfil da pessoa aberto ou falando (economiza processador) */
 :root:not(.calmo) :is(.coluna-online:hover .avatar, .avatar.gif-solto, .avatar.falando, #perfil-previa .avatar, #cartao-perfil .avatar) > img.gif-anim { display: block; }
 :root:not(.calmo) :is(.coluna-online:hover .avatar, .avatar.gif-solto, .avatar.falando, #perfil-previa .avatar, #cartao-perfil .avatar) > canvas.gif-parado { display: none; }
-/* na lista de online só o mouse em cima da coluna conta (falando na chamada ou perfil aberto mexem só no resto) */
-.coluna-online:not(:hover) .avatar > img.gif-anim { display: none !important; }
-.coluna-online:not(:hover) .avatar > canvas.gif-parado { display: block !important; }
+/* na lista de online: mexe com o mouse em cima da coluna ou com o cartão da pessoa aberto; falando na chamada não conta lá */
+.coluna-online:not(:hover) .avatar:not(.gif-solto) > img.gif-anim { display: none !important; }
+.coluna-online:not(:hover) .avatar:not(.gif-solto) > canvas.gif-parado { display: block !important; }
 /* tela de mensagens: "Conversas" com o envelope vira o título, com a mesma divisória do cabeçalho do servidor */
 :root.modo-msgs #topo-conversas { position: relative; padding: 16px 12px 14px 16px; margin-bottom: 6px; }
 :root.modo-msgs #topo-conversas::after { content: ""; position: absolute; left: 22px; right: 22px; bottom: 0; height: 1px;

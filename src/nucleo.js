@@ -274,7 +274,12 @@ function avatar(p, cls = '') {
   preencherAvatar(a, p);
   // aura de fala: só acende para quem está na mesma sala que você (transmissao.js acende e apaga pelo data-fala)
   const id = p?.eu ? eu.id : p?.id;
-  if (id) { a.dataset.fala = id; if (falandoNaSala(id)) a.classList.add('falando'); }
+  if (id) {
+    a.dataset.fala = id; if (falandoNaSala(id)) a.classList.add('falando');
+    // a lista redesenhou com o cartão da pessoa aberto: a foto em GIF segue mexendo
+    const cp = document.getElementById('cartao-perfil');
+    if (cp && !cp.classList.contains('oculto') && cp._pessoa?.id === id) a.classList.add('gif-solto');
+  }
   return a;
 }
 /** A pessoa está falando agora, na sala em que você está? (fora da sua sala, nunca) */
