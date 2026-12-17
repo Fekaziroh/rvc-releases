@@ -10,7 +10,8 @@ let minhaChave = null;
 const chavesPub = new Map(); // id -> { pk, k }
 const pksVistos = new Map(); // id -> { pk, desde } (também de quem não fica guardado, como as cópias de teste)
 const ALG = { name: 'ECDSA', namedCurve: 'P-256' }, ASSIN = { name: 'ECDSA', hash: 'SHA-256' };
-const b64 = (u8) => btoa(String.fromCharCode(...u8));
+// em pedaços: de uma vez só, acima de ~120 KB o String.fromCharCode estoura e a mensagem grande ia sem cifrar
+const b64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
 const deb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
 async function prepararAssinatura() {
@@ -93,8 +94,8 @@ const ECDH = { name: 'ECDH', namedCurve: 'P-256' };
 let minhaEcdh = null;
 const segredos = new Map(); // id -> { pk, k }
 async function segredoCom(id) {
-  // a chave que a pessoa anuncia agora (se ela trocou de chave, a fixada não abriria mais nada; a assinatura continua com a fixada)
-  const pk = st.presenca.get(id)?.pk || pkDe(id);
+  // a chave fixada (a da primeira vez, ou a nova depois de Confiar no cartão): outro PC anunciando o id da pessoa não lê nada
+  const pk = pkDe(id);
   if (!pk || !eu.assin?.priv || !crypto.subtle) return null;
   const s = segredos.get(id);
   if (s?.pk === pk) return s.k;

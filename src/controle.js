@@ -273,7 +273,8 @@ function comecarAJogar(box) {
     md: (e) => { if (!tm() || e.button > 2 || e.target.closest('button, input')) return; e.preventDefault(); box.focus(); h.mm(e); jogo.botoes.add(btn(e)); mandarJogo({ t: 'bd', b: btn(e) }); },
     mu: (e) => { if (jogo.botoes.delete(btn(e))) mandarJogo({ t: 'bu', b: btn(e) }); },
     w: (e) => { if (!tm()) return; e.preventDefault(); mandarJogo({ t: 'w', d: e.deltaY < 0 ? 120 : -120 }); },
-    blur: () => soltarTudo(),
+    // a janela some (minimizou, foi para o jogo): solta tudo na hora, sem esperar o próximo quadro, que pode nem vir
+    blur: () => { soltarTudo(); if (jogo.gp) { jogo.gp = ''; mandarJogo({ t: 'gp', b: 0, lt: 0, rt: 0, lx: 0, ly: 0, rx: 0, ry: 0 }); } enviarJogo(box._par); },
     menu: (e) => { if (tm()) e.preventDefault(); },
   };
   box.addEventListener('keydown', h.kd, true); box.addEventListener('keyup', h.ku, true);
@@ -316,3 +317,5 @@ Object.assign(ICONES, {
   mira: '<circle cx="12" cy="12" r="7"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/><circle class="d" cx="12" cy="12" r="1.6"/>',
   teclado: '<rect class="d" x="2.5" y="6" width="19" height="12" rx="2.5"/><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M8 14h8"/>',
 });
+
+document.addEventListener('visibilitychange', () => { if (document.hidden && jogo.box) jogo.h?.blur(); });

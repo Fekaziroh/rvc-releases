@@ -104,8 +104,13 @@ async function aceitarTag(t, id, ts, sig) {
   let ok = false;
   try { ok = await crypto.subtle.verify(ASSIN, k, deb64(sig), new TextEncoder().encode(textoTag(id, t, ts))); } catch {}
   if (!ok) return;
-  const perdi = ja?.id === eu.id;
-  if (outra && outra !== t) delete eu.tags[outra];
+  // a conferência esperou: pode ter chegado outro pedido para a mesma tag (ou você escolhido uma) nesse meio tempo
+  const ja2 = eu.tags[t];
+  if (ja2 && ja2.id !== id && (ja2.ts < ts || (ja2.ts === ts && ja2.id < id))) return;
+  const outra2 = tagPorId.get(id);
+  if (outra2 && outra2 !== t && eu.tags[outra2].ts <= ts) return;
+  const perdi = ja2?.id === eu.id;
+  if (outra2 && outra2 !== t) delete eu.tags[outra2];
   eu.tags[t] = { id, ts, sig };
   indexarTags();
   salvarEmBreve();

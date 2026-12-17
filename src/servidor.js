@@ -121,7 +121,6 @@ async function expulsar(id, banir) {
   publicarServidor((s) => {
     if (banir) s.ban = [...new Set([...(s.ban || []), id])];
     else s.exp = { ...(s.exp || {}), [id]: Date.now() };
-    if (s.cg?.membros[id]) delete s.cg.membros[id];
   }, [banir ? 'baniu' : 'expulsou', nome], false, true);
 }
 function desbanir(id) {

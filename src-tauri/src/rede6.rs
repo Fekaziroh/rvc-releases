@@ -4,7 +4,7 @@
 //! A combinação vai em pedaços numerados; quem recebe confirma, e quem manda repete até a confirmação chegar.
 use std::collections::{HashMap, VecDeque};
 use std::net::{IpAddr, Ipv6Addr, SocketAddr, UdpSocket};
-use std::sync::mpsc::{channel, Sender};
+use std::sync::mpsc::{channel, sync_channel, Sender, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -23,7 +23,7 @@ pub struct Rede6 {
     pub parar: Arc<std::sync::atomic::AtomicBool>,
     pub sock: Arc<UdpSocket>,
     pub porta: u16,
-    saidas: Mutex<HashMap<SocketAddr, Sender<String>>>,
+    saidas: Mutex<HashMap<SocketAddr, SyncSender<String>>>,
 }
 
 type Esperas = Mutex<HashMap<(SocketAddr, u32), Sender<()>>>;
@@ -36,6 +36,7 @@ fn esperas() -> &'static Esperas {
 pub fn abrir(app: AppHandle, max_udp: usize, max_sinal: usize) -> Option<Arc<Rede6>> {
     for porta in 47800..47820 {
         let Ok(s) = crate::live_udp::socket_udp(SocketAddr::new(IpAddr::V6(Ipv6Addr::UNSPECIFIED), porta)) else { continue };
+        let _ = s.set_read_timeout(Some(Duration::from_secs(1))); // para conferir o parar
         let sock = Arc::new(s);
         let s2 = sock.clone();
         let parar = Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -69,10 +70,14 @@ impl Rede6 {
     /// Manda uma mensagem de combinação; as de um mesmo destino saem na ordem.
     pub fn enviar(&self, dest: SocketAddr, msg: String) {
         let mut s = self.saidas.lock().unwrap();
+        if s.len() > 200 && !s.contains_key(&dest) {
+            s.clear(); // destinos antigos: as filas terminam o que têm e as threads saem
+        }
         let tx = s.entry(dest).or_insert_with(|| saida(self.sock.clone(), dest));
-        if let Err(e) = tx.send(msg) {
+        // fila com limite: destino offline não acumula mensagens sem fim
+        if let Err(TrySendError::Disconnected(m)) = tx.try_send(msg) {
             let novo = saida(self.sock.clone(), dest);
-            let _ = novo.send(e.0);
+            let _ = novo.try_send(m);
             s.insert(dest, novo);
         }
     }
@@ -86,8 +91,8 @@ fn pacote(tipo: u8, id: u32, extra: &[u8]) -> Vec<u8> {
     p
 }
 
-fn saida(sock: Arc<UdpSocket>, dest: SocketAddr) -> Sender<String> {
-    let (tx, rx) = channel::<String>();
+fn saida(sock: Arc<UdpSocket>, dest: SocketAddr) -> SyncSender<String> {
+    let (tx, rx) = sync_channel::<String>(256);
     thread::spawn(move || {
         let mut id = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos()).unwrap_or(1);
         // destino que não respondeu: as próximas tentam pouco, até uma dar certo (não acumula fila por minutos)
@@ -123,7 +128,8 @@ fn saida(sock: Arc<UdpSocket>, dest: SocketAddr) -> Sender<String> {
 }
 
 fn ouvir(app: AppHandle, sock: Arc<UdpSocket>, max_udp: usize, max_sinal: usize, parar: Arc<std::sync::atomic::AtomicBool>) {
-    let mut buf = vec![0u8; 2048];
+    // do tamanho da maior presença: com 2 KB, um anúncio maior (bio, coleção, tags) era cortado e a pessoa sumia
+    let mut buf = vec![0u8; max_udp.max(PEDACO + 9) + 1];
     let mut contagem: HashMap<IpAddr, (Instant, u32)> = HashMap::new();
     let mut montando: HashMap<(SocketAddr, u32), (Instant, Vec<Option<Vec<u8>>>)> = HashMap::new();
     let mut feitos: HashMap<SocketAddr, VecDeque<u32>> = HashMap::new();
@@ -142,7 +148,12 @@ fn ouvir(app: AppHandle, sock: Arc<UdpSocket>, max_udp: usize, max_sinal: usize,
         }
         // enxurrada de um mesmo endereço não passa (uma foto tem algumas centenas de pedaços)
         let agora = Instant::now();
-        let e = contagem.entry(de.ip()).or_insert((agora, 0));
+        // IPv6: conta pela rede /64 (quem quer inundar troca de endereço dentro dela)
+        let chave = match de.ip() {
+            IpAddr::V6(v) => { let s = v.segments(); IpAddr::V6(Ipv6Addr::new(s[0], s[1], s[2], s[3], 0, 0, 0, 0)) }
+            ip => ip,
+        };
+        let e = contagem.entry(chave).or_insert((agora, 0));
         if agora.duration_since(e.0) > Duration::from_secs(1) {
             *e = (agora, 0);
         }

@@ -63,7 +63,8 @@ function desligarCamera() {
   pararStream(st.cam);
   st.cam = null;
   for (const par of st.pares.values()) {
-    if (par.sCam) { try { par.pc.removeTrack(par.sCam); } catch {} par.sCam = null; }
+    // para o transceptor também: sem isso, cada liga/desliga deixava uma seção de vídeo morta na negociação
+    if (par.sCam) { const s = par.sCam; try { par.pc.removeTrack(s); par.pc.getTransceivers().find((x) => x.sender === s)?.stop(); } catch {} par.sCam = null; }
   }
   registrar('info', 'câmera desligada');
   depoisDaCamera();
@@ -381,7 +382,8 @@ function layoutSalaValido(l) {
   const alt = Number(o.altConversa);
   return { conversa: Number.isFinite(conversa) ? Math.min(900, Math.max(240, conversa)) : 300, telas: Number.isFinite(telas) ? Math.min(92, Math.max(25, telas)) : 68, pessoas: o.pessoas !== false,
     modo: ['grade', 'destaque', 'lado'].includes(o.modo) ? o.modo : 'grade',
-    chat: o.chat === 'baixo' ? 'baixo' : 'lado', altConversa: Number.isFinite(alt) ? Math.min(900, Math.max(140, alt)) : 240 };
+    chat: o.chat === 'baixo' ? 'baixo' : 'lado', altConversa: Number.isFinite(alt) ? Math.min(900, Math.max(140, alt)) : 240,
+    pilulas: o.pilulas && Number.isFinite(+o.pilulas.x) && Number.isFinite(+o.pilulas.y) ? { x: +o.pilulas.x, y: +o.pilulas.y } : undefined };
 }
 
 function ligarPalco() {

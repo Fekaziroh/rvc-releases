@@ -123,7 +123,10 @@ pub fn iniciar(
     match rx.recv_timeout(Duration::from_secs(10)) {
         Ok(Ok(())) => Ok(Captura { parar, info, fio: Some(fio) }),
         Ok(Err(e)) => Err(e),
-        Err(_) => Err("a captura não respondeu".into()),
+        Err(_) => {
+            parar.store(true, Ordering::SeqCst); // senão a captura que demorou continuava rodando sozinha, sem ninguém para parar
+            Err("a captura não respondeu".into())
+        }
     }
 }
 

@@ -9,7 +9,10 @@ function amizadeValida(a) {
   const amigos = l(o.amigos);
   const nomes = {};
   for (const [k, v] of Object.entries(o.nomes && typeof o.nomes === 'object' ? o.nomes : {}).slice(-AMIZADE_MAX)) if (idOk(k)) nomes[k] = texto(v, 32) || 'Sem nome';
-  return { amigos, env: l(o.env).filter((x) => !amigos.includes(x)), rec: l(o.rec).filter((x) => !amigos.includes(x)), nomes };
+  // pend: recusar/desfazer feito com a pessoa offline, mandado quando ela voltar
+  const pend = {};
+  for (const [k, v] of Object.entries(o.pend && typeof o.pend === 'object' ? o.pend : {}).slice(-AMIZADE_MAX)) if (idOk(k) && (v === 'recusar' || v === 'desfazer') && !amigos.includes(k)) pend[k] = v;
+  return { amigos, env: l(o.env).filter((x) => !amigos.includes(x)), rec: l(o.rec).filter((x) => !amigos.includes(x)), nomes, pend };
 }
 const ehAmigo = (id) => eu.amizade.amigos.includes(id);
 const tirarDe = (lista, id) => { const i = lista.indexOf(id); if (i >= 0) lista.splice(i, 1); };
@@ -26,6 +29,7 @@ function mudouAmizade() { salvarEmBreve(); render(); renderPedidosAmizade(); }
 
 function pedirAmizade(p) {
   if (ehAmigo(p.id)) return;
+  delete eu.amizade.pend?.[p.id];
   // ela já tinha me pedido: pedir de volta é aceitar
   if (eu.amizade.rec.includes(p.id)) { aceitarAmizade(p); return; }
   if (!mandarAmizade(p, 'pedir')) { aviso('Só dá para adicionar quem está online.', true); return; }
@@ -36,21 +40,32 @@ function pedirAmizade(p) {
 }
 function aceitarAmizade(p) {
   if (!mandarAmizade(p, 'aceitar')) { aviso('Só dá para aceitar com a pessoa online.', true); return; }
+  delete eu.amizade.pend?.[p.id];
   tirarDe(eu.amizade.rec, p.id); tirarDe(eu.amizade.env, p.id);
   if (!ehAmigo(p.id)) eu.amizade.amigos.push(p.id);
   anotarNome(p.id);
   aviso(`Você e ${p.nome || nomeDe(p.id)} agora são amigos.`, 'ok');
   mudouAmizade();
 }
+/** Recusar/desfazer com a pessoa offline: fica guardado e vai quando ela aparecer (senão o outro lado ficava preso). */
+function mandarOuGuardar(p, acao) {
+  const a = eu.amizade;
+  a.pend ||= {};
+  if (mandarAmizade(st.presenca.get(p.id) || p, acao)) delete a.pend[p.id]; else a.pend[p.id] = acao;
+}
+function mandarAmizadesPend() {
+  const a = eu.amizade;
+  for (const [id, acao] of Object.entries(a?.pend || {})) if (mandarAmizade(st.presenca.get(id), acao)) { delete a.pend[id]; salvarEmBreve(); }
+}
 function recusarAmizade(p) {
-  mandarAmizade(p, 'recusar');
+  mandarOuGuardar(p, 'recusar');
   tirarDe(eu.amizade.rec, p.id);
   mudouAmizade();
 }
 /** Cancelar o pedido enviado ou desfazer a amizade (some dos dois lados). */
 async function desfazerAmizade(p) {
   if (ehAmigo(p.id) && !(await confirmar('Desfazer amizade?', `${p.nome || nomeDe(p.id)} deixa de ser seu amigo.`, 'Desfazer'))) return;
-  mandarAmizade(p, 'desfazer');
+  mandarOuGuardar(p, 'desfazer');
   tirarDe(eu.amizade.amigos, p.id); tirarDe(eu.amizade.env, p.id);
   mudouAmizade();
 }
@@ -58,6 +73,7 @@ async function desfazerAmizade(p) {
 function receberAmizade(m) {
   const id = m.de, a = eu.amizade;
   if (m.acao === 'pedir') {
+    delete a.pend?.[id]; // pediu de novo depois: vale o pedido novo
     if (ehAmigo(id)) { mandarAmizade(st.presenca.get(id), 'aceitar'); return; } // ela perdeu o registro: confirma de novo
     if (a.env.includes(id)) { aceitarAmizade(st.presenca.get(id)); return; } // os dois pediram
     if (a.rec.includes(id)) { anotarNome(id); salvarEmBreve(); return; }

@@ -118,11 +118,18 @@ unsafe fn area(fonte: &str) -> Option<(RECT, bool)> {
 
 /// Devolve se o que é transmitido está na frente (sem isso, teclado e mouse não passam: a interface avisa quem transmite).
 pub fn injetar(fonte: &str, evs: &[Ev]) -> bool {
-    let Some((r, na_frente)) = (unsafe { area(fonte) }) else { return false };
+    let Some((mut r, mut na_frente)) = (unsafe { area(fonte) }) else { return false };
     let mut cur = POINT::default();
     let _ = unsafe { GetCursorPos(&mut cur) };
     // clique e roda só caem dentro da área e numa janela permitida (na tela inteira, a barra de tarefas fica de fora)
-    let dentro = |p: &POINT| p.x >= r.left && p.x < r.right && p.y >= r.top && p.y < r.bottom && unsafe { permitida(WindowFromPoint(*p)) };
+    let dentro = |r: &RECT, p: &POINT| p.x >= r.left && p.x < r.right && p.y >= r.top && p.y < r.bottom && unsafe { permitida(WindowFromPoint(*p)) };
+    // antes de apertar, clicar ou rolar: manda o que já está na fila e confere de novo quem está na frente e onde está o cursor
+    // (antes, um lote inteiro usava a conferência do começo: dava para abrir o Iniciar e digitar nele no mesmo lote)
+    let conferir = |lista: &mut Vec<INPUT>, r: &mut RECT, na_frente: &mut bool, cur: &mut POINT| {
+        if !lista.is_empty() { unsafe { SendInput(lista, std::mem::size_of::<INPUT>() as i32) }; lista.clear(); }
+        match unsafe { area(fonte) } { Some((a, f)) => { *r = a; *na_frente = f; } None => *na_frente = false }
+        let _ = unsafe { GetCursorPos(cur) };
+    };
     let mut lista = Vec::new();
     let mut presas = PRESAS.lock().unwrap();
     let presas = presas.get_or_insert_with(HashSet::new);
@@ -132,6 +139,13 @@ pub fn injetar(fonte: &str, evs: &[Ev]) -> bool {
             "kd" | "ku" => {
                 let Some((sc, ext)) = scancode(&e.c) else { continue };
                 let solta = e.t == "ku";
+                if !solta {
+                    conferir(&mut lista, &mut r, &mut na_frente, &mut cur);
+                    // atalhos que abrem outra coisa do Windows: Ctrl+Esc (Iniciar), Alt+Tab, Alt+Esc, Alt+F4, Ctrl+Shift+Esc
+                    let ctrl = presas.contains(&(0x1D, false)) || presas.contains(&(0x1D, true));
+                    let alt = presas.contains(&(0x38, false)) || presas.contains(&(0x38, true));
+                    if (sc == 0x01 && (ctrl || alt)) || (alt && (sc == 0x0F || sc == 0x3E)) { continue }
+                }
                 // soltar sempre passa (tecla nunca fica presa); apertar só com o que é transmitido na frente
                 if solta { if !presas.remove(&(sc, ext)) { continue } } else if !na_frente { continue } else { presas.insert((sc, ext)); }
                 lista.push(tecla(sc, ext, solta));
@@ -145,13 +159,22 @@ pub fn injetar(fonte: &str, evs: &[Ev]) -> bool {
                 cur = POINT { x, y };
             }
             // movimento relativo (jogo com o mouse preso): só com o cursor dentro
-            "mr" if na_frente && dentro(&cur) => lista.push(mouse((e.x as i32).clamp(-500, 500), (e.y as i32).clamp(-500, 500), 0, MOUSEEVENTF_MOVE)),
+            "mr" => {
+                conferir(&mut lista, &mut r, &mut na_frente, &mut cur);
+                if na_frente && dentro(&r, &cur) { lista.push(mouse((e.x as i32).clamp(-500, 500), (e.y as i32).clamp(-500, 500), 0, MOUSEEVENTF_MOVE)); }
+            }
             "bd" | "bu" if (e.b as usize) < 3 => {
                 let bit = 1u8 << e.b;
                 if e.t == "bu" { if *botoes & bit == 0 { continue } *botoes &= !bit; lista.push(mouse(0, 0, 0, BOTAO[e.b as usize].1)); }
-                else if na_frente && dentro(&cur) { *botoes |= bit; lista.push(mouse(0, 0, 0, BOTAO[e.b as usize].0)); }
+                else {
+                    conferir(&mut lista, &mut r, &mut na_frente, &mut cur);
+                    if na_frente && dentro(&r, &cur) { *botoes |= bit; lista.push(mouse(0, 0, 0, BOTAO[e.b as usize].0)); }
+                }
             }
-            "w" if na_frente && dentro(&cur) => lista.push(mouse(0, 0, e.d.clamp(-1200, 1200), MOUSEEVENTF_WHEEL)),
+            "w" => {
+                conferir(&mut lista, &mut r, &mut na_frente, &mut cur);
+                if na_frente && dentro(&r, &cur) { lista.push(mouse(0, 0, e.d.clamp(-1200, 1200), MOUSEEVENTF_WHEEL)); }
+            }
             _ => {}
         }
     }

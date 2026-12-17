@@ -225,6 +225,7 @@ async function entrarTesteMic() {
   for (const d of lista) if (d.kind === 'audiooutput' && d.deviceId !== 'default' && d.deviceId !== 'communications') sai.append(new Option(d.label || 'Fone ou caixa', d.deviceId));
   sai.value = [...sai.options].some((o) => o.value === eu.saida) ? eu.saida : '';
   clearInterval(bv.relogio);
+  if (bv.passo !== 4 || $('boas-vindas').classList.contains('oculto')) return; // já saiu deste passo enquanto o microfone abria
   bv.relogio = setInterval(medidorBv, 50);
 }
 
@@ -475,7 +476,7 @@ function mostrarSecao(sec) {
   // na aba de voz o microfone fica ligado para o medidor funcionar
   clearInterval(relogioMedidor);
   if (sec === 'voz') {
-    ligarMic().then(() => { relogioMedidor = setInterval(desenharMedidor, 50); });
+    ligarMic().then(() => { clearInterval(relogioMedidor); if (secaoAtual === 'voz' && $('dlg-config').open) relogioMedidor = setInterval(desenharMedidor, 50); });
   } else pararOuvirMic();
 }
 
@@ -1288,9 +1289,11 @@ function ligarConfig() {
   $('inp-tag').addEventListener('keydown', (e) => { if (e.key === 'Enter') salvarTag(); });
   const salvarNome = () => {
     const n = $('inp-nome').value.trim().slice(0, 32);
-    if (!n || n === eu.nome) return;
-    eu.nome = n; renderPrevia(); salvarEmBreve(); anunciar(); render();
+    if (!n || n === nomeSalvo) return;
+    eu.nome = nomeSalvo = n; renderPrevia(); salvarEmBreve(); anunciar(); render();
   };
+  let nomeSalvo = eu.nome;
+  $('inp-nome').addEventListener('focus', () => { nomeSalvo = eu.nome; });
   $('inp-nome').addEventListener('input', () => { eu.nome = $('inp-nome').value.trim().slice(0, 32) || eu.nome; renderPrevia(); });
   $('inp-nome').addEventListener('change', salvarNome);
   $('inp-nome').addEventListener('keydown', (e) => { if (e.key === 'Enter') salvarNome(); });
@@ -1691,10 +1694,12 @@ function ligarBotoes() {
       $('dlg-tela').classList.add('oculto'); // some enquanto o seletor está aberto
       const f = await escolherFonteNativa();
       $('dlg-tela').classList.remove('oculto');
+      if (!st.nativo || !st.sala) return; // saiu da sala com o seletor aberto
       if (f) { st.fonteSel = f; await iniciarCapturaNativa(); textoSomNativo(); renderOpcoesTela(); }
       return;
     }
     const s = await escolherFonte();
+    if (s && (!st.sala || !$('dlg-tela').open)) { pararStream(s); return; }
     if (s) mostrarPrevia(s);
   };
   $('previa').requestVideoFrameCallback(contarQuadrosPrevia);
@@ -1739,6 +1744,7 @@ async function trocarMic() {
   src.connect(g.an); src.connect(g.ganho);
   st.micBruto?.getTracks().forEach((t) => t.stop());
   st.micBruto = bruto; g.src = src;
+  vigiarEntrada(bruto); // tirou e pôs o fone de novo: o microfone volta sozinho
   st.silencioDesde = null;
 }
 /** Fundo pelo número do segmento: 0 bolhas, 1 céu, 2 gradiente, 3 pasto, 4 onda (Aparência e menu do fundo). */

@@ -585,8 +585,10 @@ async function carregarFotosGuardadas() {
   render();
 }
 
+// ids que viram chave de objeto (eu.conhecidos[id]...): esses trocariam o protótipo do objeto
+const ID_PROIBIDO = new Set(['__proto__', 'constructor', 'prototype']);
 function aoReceberPresenca({ ip, dados: d }) {
-  if (!d || typeof d.id !== 'string' || d.id.length > 64 || d.id === eu.id) return;
+  if (!d || typeof d.id !== 'string' || d.id.length > 64 || d.id === eu.id || ID_PROIBIDO.has(d.id)) return;
   st.caiu.delete(d.id);
   if (d.saiu) {
     if (st.presenca.get(d.id)?.ip !== ip) return; // só a própria pessoa avisa que saiu
@@ -598,12 +600,13 @@ function aoReceberPresenca({ ip, dados: d }) {
   const v6 = ip.includes(':'), tipo = v6 ? 'v6' : caminhoDe(ip) === 'internet' ? 'v4' : 'vpn';
   // cada um escolhe o caminho em Rede > Conexão: o outro caminho nem aparece
   if ((eu.conexao === 'ipv6' && tipo !== 'v6') || (eu.conexao === 'radmin' && tipo !== 'vpn') || (eu.conexao === 'meuip' && tipo !== 'v4')) return;
+  const antes = st.presenca.get(d.id);
+  // alguém anunciando o id de outra pessoa (que está online, de outro IP): ignora até a pessoa sumir da lista
+  // (antes de aprender o endereço: senão o endereço falso ficava guardado e era passado aos outros)
+  if (antes && antes.ip !== ip && Date.now() - antes.visto < 12000) return;
   if (tipo !== 'vpn') aprenderEndereco(d.id, ip, Number(d.porta) | 0, !!d.teste);
   if (tipo !== 'vpn' && Array.isArray(d.viz)) aprenderVizinhos(d.viz);
-  const antes = st.presenca.get(d.id);
   if (!antes) responderNovato();
-  // alguém anunciando o id de outra pessoa (que está online, de outro IP): ignora até a pessoa sumir da lista
-  if (antes && antes.ip !== ip && Date.now() - antes.visto < 12000) return;
   if (d.srv) receberServidor(d.srv).catch(() => {});
   if (d.srvx) receberServidor(d.srvx).catch(() => {});
   const p = {
@@ -704,7 +707,7 @@ function juntarAuditoria(hist, dono = eu) {
   const novos = hist.filter((e) => !ja.has(chave(e)));
   if (novos.length) dono.auditoria = [...dono.auditoria, ...novos].sort((a, b) => a[0] - b[0]).slice(-AUDIT_MAX);
 }
-const idOk = (x) => typeof x === 'string' && x.length > 0 && x.length <= 64;
+const idOk = (x) => typeof x === 'string' && x.length > 0 && x.length <= 64 && !ID_PROIBIDO.has(x);
 function cargosValidos(o) {
   if (!o || typeof o !== 'object' || !tsValido(Number(o.ts)) || typeof o.sig !== 'string' || o.sig.length > 200) return null;
   const cargos = (Array.isArray(o.cargos) ? o.cargos : []).slice(0, CARGOS_MAX)
@@ -862,8 +865,9 @@ async function receberServidor(o) {
   if (extra) {
     // excluir o servidor: só o dono; banir/expulsar (e desbanir): quem pode, só em quem está abaixo
     if (s.fim && s.por !== dono) return;
+    if (s.por !== dono && (ant?.ban || []).includes(s.por)) return; // banido não muda mais nada
     const banA = new Set(ant?.ban || []), banN = new Set(s.ban || []), expA = ant?.exp || {}, expN = s.exp || {};
-    const mexidos = new Set([...[...banA].filter((x) => !banN.has(x)), ...[...banN].filter((x) => !banA.has(x)), ...Object.keys(expN).filter((x) => expN[x] !== expA[x])]);
+    const mexidos = new Set([...[...banA].filter((x) => !banN.has(x)), ...[...banN].filter((x) => !banA.has(x)), ...Object.keys(expN).filter((x) => expN[x] !== expA[x]), ...Object.keys(expA).filter((x) => !(x in expN))]);
     for (const id of mexidos) if (!podeExpulsar(s.por, id, s.cg, dono)) return;
   }
   // auditoria: a entrada desta mudança (mesmo ts) tem que ser de quem assinou, e nada do futuro
@@ -1007,6 +1011,7 @@ async function entrarSala(id, nome, privada = false) {
 function sairSala(trocando = false) {
   if (!st.sala) return;
   registrar('info', 'saiu da sala');
+  if ($('dlg-tela').open) $('dlg-tela').close('cancelar'); // a prévia da live não continua capturando a tela fora da sala
   // ainda chamando: a outra pessoa para de tocar (antes só o botão Cancelar avisava; saindo por outro caminho ela atendia uma sala vazia)
   if (st.chamando && !st.chamando.fim) enviarDireto(st.chamando.ip, st.chamando.porta, { tipo: 'convite-cancela' });
   st.saindo = true; // fechar as conexões abaixo não pode virar "fulano desligou" (era você que saiu)
@@ -1211,20 +1216,29 @@ function enviarDireto(ip, porta, corpo) {
 async function receberSinal(ev) {
   let m;
   try { m = JSON.parse(ev.msg); } catch { return; }
-  if (!m || typeof m.x !== 'string') return aoReceberSinal(ev);
-  if (typeof m.de !== 'string' || m.de.length > 64 || st.presenca.get(m.de)?.ip !== ev.ip) return;
-  const claro = await decifrarDe(m.de, m.x);
-  let dentro;
-  try { dentro = claro && JSON.parse(claro); } catch { return; }
-  if (!dentro || dentro.de !== m.de) return; // o de dentro tem que ser o mesmo do envelope
-  aoReceberSinal({ ...ev, msg: claro });
+  if (!m || typeof m.x !== 'string') {
+    if (typeof m?.de === 'string' && chaveMudou(m.de)) return; // chave diferente da fixada: só depois de Confiar no cartão
+    return aoReceberSinal(ev);
+  }
+  if (typeof m.de !== 'string' || m.de.length > 64 || ID_PROIBIDO.has(m.de) || st.presenca.get(m.de)?.ip !== ev.ip) return;
+  // um por vez de cada pessoa, na ordem em que chegaram: abrir é assíncrono, e um ICE pequeno passava na frente do SDP grande
+  const fila = (filaRx.get(m.de) || Promise.resolve()).then(async () => {
+    const claro = await decifrarDe(m.de, m.x);
+    let dentro;
+    try { dentro = claro && JSON.parse(claro); } catch { return; }
+    if (!dentro || dentro.de !== m.de) return; // o de dentro tem que ser o mesmo do envelope
+    aoReceberSinal({ ...ev, msg: claro });
+  }).catch(() => {});
+  filaRx.set(m.de, fila);
+  fila.then(() => { if (filaRx.get(m.de) === fila) filaRx.delete(m.de); });
 }
+const filaRx = new Map();
 
 // Limite por pessoa e por tipo (quantas vezes, em quantos segundos): um app modificado não consegue inundar este
 // com ligações, reações, edições, pedidos de histórico ou de foto. O que passar disso é ignorado (e registrado uma vez).
 const LIMITES = { convite: [2, 10], 'pedir-foto': [3, 30], 'pedir-banner': [6, 30], 'pedir-foto-grupo': [3, 30], 'pedir-previa': [4, 30], 'pedir-capa': [6, 30], 'pedir-icones': [4, 60], amizade: [6, 30], 'amigos-comum': [6, 30], 'amigos-comum-r': [6, 30], 'hist-pedir': [4, 10], 'msg-reagir': [30, 10],
   'msg-mudar': [20, 10], 'msg-fixar': [10, 10], 'chave-gif': [2, 60], msg: [40, 10], digitando: [12, 5], mover: [6, 10], tirar: [6, 10],
-  'pacote-pedir': [6, 30], pacote: [8, 30], 'som-tocar': [5, 10] };
+  'pacote-pedir': [6, 30], pacote: [8, 30], 'som-tocar': [5, 10], previa: [6, 30], capa: [8, 30], icones: [6, 60], 'foto-grupo': [6, 30], sdp: [30, 10] };
 const contagens = new Map();
 function passouDoLimite(de, tipo) {
   const lim = LIMITES[tipo];
@@ -1241,7 +1255,7 @@ function passouDoLimite(de, tipo) {
 function aoReceberSinal({ ip, msg }) {
   let m;
   try { m = JSON.parse(msg); } catch { return; }
-  if (!m || typeof m.de !== 'string' || m.de.length > 64 || m.de === eu.id || typeof m.tipo !== 'string') return;
+  if (!m || typeof m.de !== 'string' || m.de.length > 64 || m.de === eu.id || ID_PROIBIDO.has(m.de) || typeof m.tipo !== 'string') return;
   const pres = st.presenca.get(m.de);
   // só de quem está online e do IP que essa pessoa anuncia: sem isso, dava para usar o id de quem está offline
   // (editar e apagar as mensagens dela, por exemplo)
@@ -1297,6 +1311,8 @@ function aoReceberSinal({ ip, msg }) {
     fecharPar(m.de);
     par = null;
   }
+  // chamada privada: só entra quem foi chamado ou já está nela (antes, qualquer um com o id da sala ouvia a chamada)
+  if (!par && st.privada && m.de !== (st.chamadaReg?.pessoa ?? st.chamadaCom) && pres?.sala !== st.sala) return;
   if (!par) {
     if (m.tipo === 'tchau') { if ((st.chamadaReg?.pessoa ?? st.chamadaCom) === m.de) outroDesligou(pres?.nome || texto(m.nome, 32) || 'A outra pessoa'); return; }
     par = criarPar({ id: m.de, ip, porta: Number(m.porta) | 0, nome: pres?.nome || texto(m.nome, 32), cor: pres?.cor });
@@ -1487,6 +1503,7 @@ function criarPar(info) {
   // Passar o controle: teclado e mouse de quem assiste (controle.js)
   par.dcIn = pc.createDataChannel('entrada', { negotiated: true, id: 1 });
   par.dcIn.onmessage = (e) => receberEntrada(par, e.data);
+  par.dcIn.onclose = () => { if (jogadorDe(par.id)) invoke('soltar_controle').catch(() => {}); }; // quem jogava caiu: nada fica apertado
   par.dc.onmessage = (e) => {
     try {
       const d = JSON.parse(e.data);

@@ -146,15 +146,17 @@ function ligarArrastoColuna(col, k, lado) {
       app.style.gridTemplateColumns = faixas.map((f, j) => (j === i ? w.toFixed(1) + 'px' : j === 1 ? 'minmax(0, 1fr)' : f)).join(' ');
       alca.classList.toggle('pronta', dx > 70);
     };
+    let fim = false;
     const soltar = () => {
-      alca.removeEventListener('pointermove', mover); alca.removeEventListener('pointerup', soltar); alca.removeEventListener('pointercancel', soltar);
+      if (fim) return; fim = true;
+      alca.removeEventListener('pointermove', mover); alca.removeEventListener('pointerup', soltar); alca.removeEventListener('pointercancel', soltar); alca.removeEventListener('lostpointercapture', soltar);
       col.classList.remove('arrastando'); alca.classList.remove('pronta');
       const vai = dx > 70;
       if (vai) { som(recolhida ? 'abrir' : 'fechar'); alternarColuna(k); }
       // sem o tamanho na mão, a grade anima sozinha até o tamanho certo (aberta, recolhida ou de volta)
       app.style.transition = ''; app.style.gridTemplateColumns = '';
     };
-    alca.addEventListener('pointermove', mover); alca.addEventListener('pointerup', soltar); alca.addEventListener('pointercancel', soltar);
+    alca.addEventListener('pointermove', mover); alca.addEventListener('pointerup', soltar); alca.addEventListener('pointercancel', soltar); alca.addEventListener('lostpointercapture', soltar);
   });
 }
 

@@ -541,7 +541,7 @@ function gifDoPerfil(id) {
   for (const a of document.querySelectorAll('.avatar.gif-solto')) if (a.dataset.fala !== id) a.classList.remove('gif-solto');
   if (id) for (const a of document.querySelectorAll(`.avatar[data-fala="${CSS.escape(id)}"]`)) a.classList.add('gif-solto');
 }
-document.addEventListener('click', (e) => { if (!$('cartao-perfil').contains(e.target)) fecharCartaoPerfil(); });
+document.addEventListener('click', (e) => { if (!$('cartao-perfil').contains(e.target) && !e.target.closest?.('.menu-app')) fecharCartaoPerfil(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharCartaoPerfil(); });
 
 function montarCartao(p, comAcoes) {
@@ -667,7 +667,7 @@ function ligarArrastoPilulas(box) {
     eu.layoutSala.pilulas = { x: (r.left - area.left) / Math.max(1, area.width - r.width), y: (r.top - area.top) / Math.max(1, area.height - r.height) };
     ini = null; box.classList.remove('arrastando'); salvarEmBreve(); posicionarPilulas(box);
   };
-  box.addEventListener('pointerup', soltar); box.addEventListener('pointercancel', soltar);
+  box.addEventListener('pointerup', soltar); box.addEventListener('pointercancel', soltar); box.addEventListener('lostpointercapture', soltar);
 }
 function posicionarPilulas(box) {
   if (!box.classList.contains('pilulas')) { box.style.left = box.style.top = ''; return; }

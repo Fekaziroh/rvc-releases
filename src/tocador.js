@@ -72,7 +72,7 @@ function mudarTocador(f) {
   f(s);
   s.i = Math.max(0, Math.min(s.i, s.fila.length));
   if (s.i >= s.fila.length) { s.tocando = false; s.pos = 0; }
-  Object.assign(s, { ts: Date.now(), por: eu.id });
+  Object.assign(s, { ts: Math.max(Date.now(), (st.toc?.ts || 0) + 1), por: eu.id }); // relógio adiantado de outro PC não trava o player
   st.toc = s;
   aplicarTocador();
   for (const par of st.pares.values()) enviarEstado(par);

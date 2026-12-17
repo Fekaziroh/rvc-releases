@@ -584,6 +584,8 @@ fn enviar_udp(sock: Arc<UdpSocket>, para: SocketAddr, fila: Arc<Fila>, _est: Arc
             Item::Reenvio(seqs) => {
                 for s in seqs {
                     let Some(p) = s.checked_sub(hist_ini).and_then(|k| hist.get(k as usize)) else { continue };
+                    // reenvio só com folga no limite de envio: pedidos demais (ou de propósito) não tomam o upload de todos
+                    if !balde.cabe(p.len()) { break; }
                     balde.gastar(p.len());
                     let _ = sock.send_to(p, para);
                 }

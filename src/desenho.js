@@ -79,7 +79,8 @@ function receberRisco(par, d) {
     riscos.set(k, r);
   }
   if (r.pts.length < RISCO_PONTOS * 2) r.pts.push(...d.p);
-  if (d.f) r.fim = performance.now();
+  r.ult = performance.now();
+  if (d.f) r.fim = r.ult;
   animarRiscos();
 }
 
@@ -92,6 +93,8 @@ function animarRiscos() {
 function pintarRiscos() {
   const agora = performance.now(), porTela = new Map();
   for (const [k, r] of riscos) {
+    // quem desenhava saiu no meio do traço (o fim nunca chegou): o traço termina sozinho
+    if (!r.fim && r.ult && agora - r.ult > 4000) r.fim = r.ult;
     if (r.fim && agora - r.fim > RISCO_FICA + RISCO_SOME) { riscos.delete(k); continue; }
     const box = telaDaLive(r.alvo);
     if (!box) { riscos.delete(k); continue; }
@@ -127,7 +130,9 @@ function pintarRiscos() {
     }
     g.restore();
   }
-  if (riscos.size) animarRiscos();
+  // só anima enquanto algum traço está sumindo; traço parado no meio não precisa de 60 qps (confere uma vez por segundo)
+  if ([...riscos.values()].some((r) => r.fim)) animarRiscos();
+  else if ([...riscos.values()].some((r) => r.ult)) { clearTimeout(desenho.confere); desenho.confere = setTimeout(animarRiscos, 1000); }
 }
 
 function comecarADesenhar(box) {

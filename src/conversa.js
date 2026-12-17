@@ -247,7 +247,7 @@ function msgValida(m) {
   if (v.anexo && /^[a-z0-9]{6,16}$/.test(m.gal || '')) v.gal = m.gal; // várias fotos mandadas juntas: uma grade só
   const fts = Number(m.fts) || 0;
   if (fts) { v.fts = fts; if (Number(m.fix)) v.fix = Number(m.fix); }
-  for (const k of ['para', 'entr', 'vist']) if (Array.isArray(m[k])) v[k] = m[k].filter((x) => typeof x === 'string' && x.length <= 64).slice(0, 32);
+  for (const k of ['para', 'entr', 'vist', 'mudPend']) if (Array.isArray(m[k])) v[k] = m[k].filter((x) => typeof x === 'string' && x.length <= 64).slice(0, 32);
   // hora de entrega e de leitura de cada pessoa (só no seu PC, como os recibos)
   for (const k of ['entrTs', 'vistTs']) {
     if (!m[k] || typeof m[k] !== 'object') continue;
@@ -344,6 +344,7 @@ function mandarParaTodos(id, msgs) {
 }
 /** Privadas que ainda não chegaram: tenta de novo quando a pessoa está online. */
 function reenviarPendentes() {
+  mandarAmizadesPend();
   // vistos de quem estava offline quando eu li: vão agora que a pessoa voltou
   for (const [de, porConv] of Object.entries(eu.vistosPend || {})) {
     const p = st.presenca.get(de);
@@ -361,7 +362,7 @@ function reenviarPendentes() {
       for (const alvo of c.id.startsWith('g:') ? outrosDoGrupo(c.id) : [c.id.slice(2)]) {
         const p = st.presenca.get(alvo);
         if (!p?.porta) continue;
-        const pend = c.msgs.filter((m) => m.de === eu.id && (m.para || [alvo]).includes(alvo) && !(m.entr || []).includes(alvo));
+        const pend = c.msgs.filter((m) => m.de === eu.id && (m.para || [alvo]).includes(alvo) && (!(m.entr || []).includes(alvo) || m.mudPend?.includes(alvo)));
         if (pend.length) enviarDireto(p.ip, p.porta, pacote(c.id, pend.slice(-50)));
       }
       continue;
@@ -427,10 +428,18 @@ async function convDoDisco(id) {
   return existe ? carregarConv(id) : c || null;
 }
 
+/** Edição ou apagar numa privada: quem está offline recebe a mensagem nova quando voltar (antes, continuava vendo a antiga). */
+function mudancaPendente(id, m) {
+  if (!ehPriv(id)) return;
+  const para = m.para || (id.startsWith('p:') ? [id.slice(2)] : outrosDoGrupo(id));
+  const fora = para.filter((x) => !st.presenca.get(x)?.porta);
+  if (fora.length) { m.mudPend = [...new Set([...(m.mudPend || []), ...fora])].slice(0, 32); const d = eu.dms[chavePriv(id)]; if (d) { d.pend = true; salvarEmBreve(); } }
+}
 async function editarMsg(id, m, txt) {
   txt = trocarEmojisSrv((txt || '').trim(), id).slice(0, MAX_TEXTO);
   if (m.de !== eu.id || !txt || txt === m.txt) return;
   m.txt = txt; m.ed = Date.now();
+  mudancaPendente(id, m);
   await assinarMsg(m);
   gravarConv(convs.get(id));
   for (const p of destinatarios(id)) enviarDireto(p.ip, p.porta, { tipo: 'msg-mudar', ...marcaConv(id), id: m.id, txt, ed: m.ed, sig: m.sig });
@@ -440,6 +449,7 @@ async function apagarMsg(id, m) {
   if (m.de !== eu.id) return;
   if (!(await confirmar('Apagar a mensagem?', 'Ela será apagada para todos.', 'Apagar'))) return;
   m.apagada = true; m.txt = ''; delete m.anexo; m.ed = Date.now();
+  mudancaPendente(id, m);
   // era a última: a lista de conversas mostra 'Mensagem apagada', não o texto
   const d = ehPriv(id) && eu.dms[chavePriv(id)];
   if (d && convs.get(id)?.msgs.findLast((x) => !x.cham && !x.cut) === m) { d.previa = 'Você: Mensagem apagada'; salvarEmBreve(); }
@@ -786,6 +796,7 @@ async function receberRecibo(m, tipo) {
     for (const k of tipo === 'vist' ? ['entr', 'vist'] : ['entr']) {
       x[k] ||= [];
       if (!x[k].includes(de)) { x[k].push(de); mudou = true; }
+      if (x.mudPend?.includes(de)) { x.mudPend = x.mudPend.filter((y) => y !== de); if (!x.mudPend.length) delete x.mudPend; mudou = true; }
       const kt = k + 'Ts';
       if (!x[kt]?.[de] || t < x[kt][de]) { (x[kt] ||= {})[de] = t; mudou = true; }
     }
@@ -793,7 +804,7 @@ async function receberRecibo(m, tipo) {
   if (mudou) {
     gravarConv(c);
     const d = ehPriv(id) && eu.dms[chavePriv(id)];
-    if (d) { d.pend = c.msgs.some((x) => x.de === eu.id && (x.para || []).some((y) => !(x.entr || []).includes(y))); salvarEmBreve(); }
+    if (d) { d.pend = c.msgs.some((x) => x.de === eu.id && (x.mudPend?.length || (x.para || []).some((y) => !(x.entr || []).includes(y)))); salvarEmBreve(); }
     renderConversas();
   }
 }

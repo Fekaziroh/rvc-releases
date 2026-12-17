@@ -15,7 +15,7 @@ use std::path::PathBuf;
 #[cfg(windows)]
 use std::os::windows::ffi::OsStrExt;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc::{channel, Sender};
+use std::sync::mpsc::{sync_channel, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 use std::time::Duration;
@@ -77,7 +77,7 @@ struct Rede {
     r4: Option<Arc<rede6::Rede6>>,
     ip4: Option<std::net::SocketAddrV4>,
     amigos4: Vec<SocketAddr>,
-    saidas: HashMap<String, Sender<String>>,
+    saidas: HashMap<String, SyncSender<String>>,
     erro: Option<String>,
 }
 
@@ -357,8 +357,9 @@ fn iniciar_tcp(app: AppHandle, ip: Ipv4Addr) -> Option<u16> {
 }
 
 /// Uma fila por destino: as mensagens saem na ordem em que foram pedidas, numa conexao reaproveitada.
-fn criar_saida(dest: SocketAddrV4) -> Sender<String> {
-    let (tx, rx) = channel::<String>();
+/// A fila tem limite: um destino que não responde (3 s por tentativa) não acumula memória sem fim.
+fn criar_saida(dest: SocketAddrV4) -> SyncSender<String> {
+    let (tx, rx) = sync_channel::<String>(256);
     thread::spawn(move || {
         let mut con: Option<TcpStream> = None;
         for msg in rx {
@@ -475,10 +476,14 @@ async fn abrir_ip_publico(app: AppHandle, estado: State<'_, Estado>) -> Result<V
                 log("aviso", "IP público: o STUN não respondeu");
                 return Err("sem IP público".to_string());
             };
-            log("info", "IP público disponível");
             let mut r = rede.lock().unwrap();
-            r.r4 = Some(r4);
-            r.ip4 = Some(fora);
+            if r.r4.is_some() {
+                r4.parar.store(true, std::sync::atomic::Ordering::Relaxed); // outra chamada abriu antes: este fecha
+            } else {
+                log("info", "IP público disponível");
+                r.r4 = Some(r4);
+                r.ip4 = Some(fora);
+            }
         }
         let info = info_rede(&rede.lock().unwrap(), &perfil);
         let _ = app.emit("rede", info.clone());
@@ -628,11 +633,18 @@ fn enviar_sinal(estado: State<Estado>, ip: String, porta: u16, msg: String) -> R
     let chave = format!("{ip}:{porta}");
     let mut r = estado.rede.lock().unwrap();
     let dest = SocketAddrV4::new(ip, porta);
+    if r.saidas.len() > 200 && !r.saidas.contains_key(&chave) {
+        r.saidas.clear(); // destinos antigos: as filas terminam o que têm e as threads saem
+    }
     let tx = r.saidas.entry(chave.clone()).or_insert_with(|| criar_saida(dest));
-    if let Err(e) = tx.send(msg) {
-        let novo = criar_saida(dest);
-        let _ = novo.send(e.0);
-        r.saidas.insert(chave, novo);
+    match tx.try_send(msg) {
+        Ok(()) => {}
+        Err(TrySendError::Full(_)) => return Err("fila cheia".into()),
+        Err(TrySendError::Disconnected(m)) => {
+            let novo = criar_saida(dest);
+            let _ = novo.try_send(m);
+            r.saidas.insert(chave, novo);
+        }
     }
     Ok(())
 }

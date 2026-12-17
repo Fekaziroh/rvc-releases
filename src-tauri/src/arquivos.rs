@@ -21,6 +21,12 @@ const MAX_CONVERSA: usize = 8 * 1024 * 1024;
 
 pub fn iniciar(pasta: &Path) {
     let _ = std::fs::create_dir_all(pasta.join("anexos"));
+    // downloads que ficaram pela metade (app fechado no meio)
+    if let Ok(l) = std::fs::read_dir(pasta.join("anexos")) {
+        for e in l.flatten() {
+            if e.file_name().to_string_lossy().ends_with(".parte") { let _ = std::fs::remove_file(e.path()); }
+        }
+    }
     let _ = std::fs::create_dir_all(pasta.join("conversas"));
     let _ = PASTA.set(pasta.to_path_buf());
     cifrar_antigas();
@@ -179,7 +185,15 @@ pub fn baixar(ip: Ipv4Addr, porta: u16, nome: &str, maximo: Option<u64>, progres
             return Err("a pasta de anexos chegou a 5 GB".into());
         }
     }
-    let parte = PathBuf::from(format!("{}.parte", destino.display()));
+    // nome próprio por download (dois do mesmo arquivo ao mesmo tempo não escrevem no mesmo .parte),
+    // e apagado em qualquer erro (antes, um download que parava no meio deixava o .parte ocupando espaço para sempre)
+    static SEQ: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let parte = PathBuf::from(format!("{}.{}.parte", destino.display(), SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
+    struct Apagar<'a>(&'a Path);
+    impl Drop for Apagar<'_> {
+        fn drop(&mut self) { let _ = std::fs::remove_file(self.0); }
+    }
+    let _guarda = Apagar(&parte);
     let mut f = std::fs::File::create(&parte).map_err(|e| e.to_string())?;
     let mut buf = vec![0u8; 256 * 1024];
     let (mut feito, mut ultimo) = (0u64, 0u64);

@@ -12,6 +12,8 @@ const chaveGiphyValida = (c) => typeof c === 'string' && /^[A-Za-z0-9]{16,64}$/.
 const chaveGiphy = () => (chaveGiphyValida(eu.giphy) ? eu.giphy : '');
 function receberChaveGif(m) {
   if (!chaveGiphyValida(m.chave) || m.chave === eu.giphy) return;
+  const p = st.presenca.get(m.de);
+  if (!p || (p.teste && !souCopiaTeste()) || (!eu.conhecidos[m.de] && !souCopiaTeste())) return; // só de quem é do grupo
   eu.giphy = m.chave; salvarEmBreve();
   aviso(`Chave do GIF recebida de ${st.presenca.get(m.de)?.nome || 'alguém do grupo'}.`);
 }

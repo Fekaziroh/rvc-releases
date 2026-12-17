@@ -254,7 +254,7 @@ void main(){
       if (tipo !== 'xmb' || meu !== geracao) return;
       const parado = document.hidden || UI.semMovimento() || fundoParado(tipo);
       if (!parado || !feito) { p.gl.uniform2f(p.u('R'), cv.width, cv.height); p.gl.uniform1f(p.u('t'), agora / 1000); p.desenhar(); feito = true; }
-      tAnim = setTimeout(() => requestAnimationFrame(quadro), parado ? 1500 : 50); // ~20 qps
+      tAnim = setTimeout(() => requestAnimationFrame(quadro), parado ? 1500 : document.hasFocus() ? 50 : 200); // ~20 qps; atrás de um jogo, 5 qps
     };
     requestAnimationFrame(quadro);
   }

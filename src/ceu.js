@@ -13,6 +13,7 @@ const CeuFundo = (() => {
   const FAIXA = 1; // a faixa tem a largura da tela (as nuvens não deslizam mais)
   let nuvens = null, desl = 0, px = 0, tMexe = null, base = null;
   let brilhoCv = null, estrelasCv = null, tBrilho = null, tEstrelas = null, cintilantes = [];
+  let geracaoEstrelas = 0;
   let forma = 0, vooCv = null, arcoCv = null, nevoaCv = null, tVoo = null, tNevoa = null, climaAntes = null, vidro = [];
   let astrosDiv = null, solCv = null, luaCv = null, luaFeita = '', solFeito = '';
 
@@ -412,6 +413,7 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
       let url = null;
       try { url = await desenhar(pal.P, clima, larg, alt); } catch (e) { registrar('aviso', 'céu: ' + e.message); }
       if (!url) { desligarTudo(); return; }
+      if (!ligado || !caixa) { URL.revokeObjectURL(url); return; } // desligou o Céu enquanto desenhava
       // só a janela mudou de tamanho: troca na hora; hora ou clima: fade de 6 s
       const soTamanho = base && chaveAtual.split('|')[0] === pal.chave && base.clima === clima && (base.larg !== larg || base.alt !== alt);
       // só o brilho do sol ou da lua andou: refaz o céu e deixa as nuvens (que são o desenho pesado)
@@ -419,8 +421,11 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
       chaveAtual = chave;
       base = { periodo: pal.P, clima, ...tam };
       const nuv = soAstros ? null : await desenharNuvens(desl); // as nuvens continuam no mesmo lugar
+      if (!ligado || !caixa) { URL.revokeObjectURL(url); if (nuv?.url) URL.revokeObjectURL(nuv.url); return; }
       await trocar(imagem, url, 'ceu-img', null, !soTamanho);
+      if (!ligado || !nuvens) { if (nuv?.url) URL.revokeObjectURL(nuv.url); return; }
       if (nuv) await trocarNuvens(nuv.url, nuv.d, !soTamanho);
+      if (!ligado) return;
       fazerFosco();
       mexer();
     }
@@ -448,10 +453,11 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
   }
   /** A lua com a fase de hoje, pixel a pixel: uma esfera iluminada pelo sol na direção da fase, com o terminador curvo e
    *  macio (serrilhado de leve pelo relevo), mares e crateras fixos e a parte apagada quase sumindo (luz da Terra).
-   *  No hemisfério sul a lua crescente aparece acesa do lado esquerdo. Só redesenha quando a fase ou o tamanho muda. */
+   *  O lado aceso fica sempre virado para o sol do desenho (que nasce à esquerda e se põe à direita, nos dois hemisférios:
+   *  antes, no sul, a crescente do fim da tarde ficava acesa do lado contrário ao pôr do sol). Só redesenha quando a fase ou o tamanho muda. */
   function pixelsDaLua(N, R, fase, sul) {
   const out = new Uint8ClampedArray(N * N * 4), m = N / 2;
-  const ang = 2 * Math.PI * fase, sx = (sul ? -1 : 1) * Math.sin(ang), sz = -Math.cos(ang);
+  const ang = 2 * Math.PI * fase, sx = Math.sin(ang), sz = -Math.cos(ang);
   // ruído de valor determinístico (mares e manchas iguais em toda fase)
   const h = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
   const ruido = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
@@ -549,6 +555,7 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
   /** Põe uma imagem nova numa camada. Com fade (padrão): entra por cima da antiga em 6 s e a antiga sai. */
   async function trocar(caixaCamada, url, classe, d = null, fade = true, antes = null) {
     await espera(url);
+    if (!ligado || !caixaCamada.isConnected) { URL.revokeObjectURL(url); return; } // desligou no meio
     antes?.(); // (no mesmo instante em que a imagem entra)
     const nova = el('div', classe);
     nova.style.backgroundImage = `url(${url})`;
@@ -568,6 +575,7 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
     await espera(url);
     const bmp = await createImageBitmap(await (await fetch(url)).blob());
     URL.revokeObjectURL(url);
+    if (!ligado || !nuvens) { bmp.close(); return; } // desligou no meio
     antes?.();
     const cv = el('canvas', 'ceu-nuvens-img');
     cv.width = bmp.width / FAIXA; cv.height = bmp.height;
@@ -632,7 +640,7 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
   const quieto = () => document.hidden || UI.semMovimento() || parado();
   /** Efeitos conforme a hora e o clima: de dia, sol aberto -> brilho de vez em quando; de noite, céu aberto -> estrelas. */
   function ligarEfeitos() {
-    clearTimeout(tBrilho); clearTimeout(tEstrelas); clearTimeout(tVoo); clearTimeout(tNevoa);
+    clearTimeout(tBrilho); clearTimeout(tEstrelas); geracaoEstrelas++; clearTimeout(tVoo); clearTimeout(tNevoa);
     if (!base || !brilhoCv) return;
     const P = base.periodo, C = CLIMAS[base.clima];
     estrelasCv.getContext('2d').clearRect(0, 0, innerWidth * 3, innerHeight * 3);
@@ -644,7 +652,7 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
   /** Raios do sol e reflexos de lente: desenhados uma vez, entram e saem pela opacidade (sem animar quadro a quadro). */
   function brilhoDoSol() {
     if (!ligado || !base) return;
-    if (!quieto()) {
+    if (!quieto() && document.hasFocus()) { // atrás de um jogo, ninguém vê o brilho
       const [g, W, H, s] = nitido(brilhoCv);
       g.clearRect(0, 0, W, H);
       const P = base.periodo, sx = P.solXY[0] * W, sy = (1 - P.solXY[1]) * H, R = Math.hypot(W, H);
@@ -684,7 +692,7 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
       g.globalCompositeOperation = 'source-over';
       brilhoCv.animate([{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: .6, offset: .45 }, { opacity: .95, offset: .7 }, { opacity: 0 }], { duration: 18000, easing: 'ease-in-out' });
     }
-    tBrilho = setTimeout(brilhoDoSol, 60000 + Math.random() * 60000);
+    tBrilho = setTimeout(brilhoDoSol, 240000 + Math.random() * 240000); // de 4 a 8 min: o brilho de 18 s compõe a tela inteira a 60 qps
   }
   /** Desenhos feitos uma vez: o ponto (miolo + halo suave) e o brilho (halo + 4 raios que afinam até sumir, como numa foto). */
   let pontoSp = null, brilhoSp = null, cintilarJa = null;
@@ -719,9 +727,11 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
     cintilantes = Array.from({ length: 60 }, () => ({ x: Math.random() * W, y: Math.pow(Math.random(), 1.5) * H * .75, r: .45 + Math.pow(Math.random(), 2) * 1.3, b: .45 + Math.random() * .55, f: .25 + Math.random() * .9, fase: Math.random() * 7, cor: CORES[Math.floor(Math.random() * 3)] }));
     const fortes = cintilantes.filter((s) => s.r > 1);
     let proxCadente = performance.now() + 40000 + Math.random() * 80000, cadente = null;
+    const minha = ++geracaoEstrelas; // um laço antigo (com a cadente passando) não continua junto com o novo
     let proxBrilho = performance.now() + 2000 + Math.random() * 4000, brilho = null;
     cintilarJa = () => { const s = fortes[0]; brilho = { s, ini: performance.now(), giro: 0 }; return [s.x * 2, s.y * 2]; }; // (testes)
     const quadro = () => {
+      if (minha !== geracaoEstrelas) return;
       if (!ligado || estrelasCv !== caixa?.querySelector('.ceu-estrelas')) return;
       const agora = performance.now(), t = agora / 1000;
       g.clearRect(0, 0, W, H);
@@ -919,7 +929,7 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
         const k = q.r / R, alonga = q.v ? 1.2 : 1;
         g.drawImage(gc, q.x - cx * k, q.y - cy * k * alonga, gc.width / s * k, gc.height / s * k * alonga);
       }
-      tChuva = setTimeout(quadro, anda ? 66 : 1000); // ~15 qps; parada, confere de novo depois
+      tChuva = setTimeout(quadro, !anda ? 1000 : document.hasFocus() ? 66 : 200); // ~15 qps; atrás de outra janela (jogo), 5 qps; parada, confere de novo depois
     };
     quadro();
     if (raios) agendarRaio();
@@ -961,11 +971,11 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
   }
 
   function desligarTudo() {
-    clearTimeout(tChuva); clearTimeout(tRaio); clearTimeout(tMexe); clearTimeout(tBrilho); clearTimeout(tEstrelas); cancelAnimationFrame(tEstrelas);
+    clearTimeout(tChuva); clearTimeout(tRaio); clearTimeout(tMexe); clearTimeout(tBrilho); clearTimeout(tEstrelas); cancelAnimationFrame(tEstrelas); geracaoEstrelas++;
     clearTimeout(tVoo); clearTimeout(tNevoa); clearInterval(tDeriva);
+    for (const a of nuvens?.children || []) a._bmp?.close(); // antes de soltar a referência (depois, nuvens já era null e as imagens ficavam na memória)
     gotas = []; vidro = []; base = null; desl = 0; px = 0; climaAntes = null; nuvens = vooCv = arcoCv = nevoaCv = null; astrosDiv = solCv = luaCv = null; luaFeita = solFeito = '';
     for (const a of imagem?.children || []) URL.revokeObjectURL(a._url);
-    for (const a of nuvens?.children || []) a._bmp?.close();
     caixa?.remove(); caixa = null; chaveAtual = '';
     document.documentElement.classList.remove('com-ceu');
     document.documentElement.style.removeProperty('--ceu-fosco');

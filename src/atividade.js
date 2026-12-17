@@ -235,6 +235,7 @@ function receberIcones(m) {
   if (!Array.isArray(m.l)) return;
   const c = (st.icones ||= new Map()).get(m.de) || { l: new Map(), pedida: Date.now() };
   for (const x of m.l.slice(0, COL_ANUNCIO + 1)) if (Array.isArray(x) && texto(x[0], 48).trim() && (icValido(x[1]) || cpValido(x[2]))) c.l.set(texto(x[0], 48).trim(), { ic: icValido(x[1]) ? x[1] : null, cp: cpValido(x[2]) ? x[2] : null });
+  while (c.l.size > 40) c.l.delete(c.l.keys().next().value); // lista de outro PC não cresce sem fim
   st.icones.set(m.de, c);
   // guarda no disco: o perfil continua com a coleção quando a pessoa sair
   if (typeof m.de === 'string' && !st.presenca.get(m.de)?.teste) {

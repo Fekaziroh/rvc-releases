@@ -211,7 +211,9 @@ const INI_PADRAO = () => [{ id: 'oi', x: 0, y: 0 }, { id: 'vivo', x: 0, y: 1 }, 
 let iniMexendo = false; // arrastando ou mudando tamanho: não redesenha no meio
 function cfgInicio() {
   const v = eu.inicio;
-  const ok = v && Array.isArray(v.cards) && v.cards.every((c) => CARTOES_INI[c.id] && Number.isInteger(c.x) && Number.isInteger(c.y));
+  // um cartão que esta versão não conhece (veio de uma mais nova) sai sozinho, sem apagar o resto da arrumação
+  if (v && Array.isArray(v.cards)) v.cards = v.cards.filter((c) => c && CARTOES_INI[c.id] && Number.isInteger(c.x) && Number.isInteger(c.y));
+  const ok = v && Array.isArray(v.cards);
   if (!ok) eu.inicio = { cards: INI_PADRAO(), oi: {} };
   eu.inicio.oi ||= {};
   // até aqui a saudação ficava fora da grade: entra no topo e o resto desce uma linha
@@ -421,12 +423,13 @@ function pegarIni(e, grade, card, c) {
     posIni(vaga, { ...vista, ...alvo });
   };
   const soltar = () => {
-    removeEventListener('pointermove', mover); removeEventListener('pointerup', soltar);
+    removeEventListener('pointermove', mover); removeEventListener('pointerup', soltar); removeEventListener('pointercancel', soltar); removeEventListener('blur', soltar);
     if (!vaga) return;
     vaga.remove(); card.classList.remove('pego'); card.style.transform = ''; iniMexendo = false; som('soltar');
     flipIni(grade, () => { soltarGradeIni(grade); c.x = alvo.x; c.y = c.y0 = alvo.y; acomodarIni(c); redesenharGrade(grade); salvarInicio(); });
   };
-  addEventListener('pointermove', mover); addEventListener('pointerup', soltar);
+  // Alt+Tab ou um diálogo no meio do arraste: termina também (antes o início parava de se atualizar)
+  addEventListener('pointermove', mover); addEventListener('pointerup', soltar); addEventListener('pointercancel', soltar); addEventListener('blur', soltar);
 }
 function redimIni(e, grade, card, c) {
   if (e.button !== 0) return;
@@ -441,11 +444,14 @@ function redimIni(e, grade, card, c) {
     tam = novo; posIni(card, { ...base, ...tam });
   };
   const soltar = () => {
-    removeEventListener('pointermove', mover); removeEventListener('pointerup', soltar);
+    removeEventListener('pointermove', mover); removeEventListener('pointerup', soltar); removeEventListener('pointercancel', soltar); removeEventListener('blur', soltar);
     card.classList.remove('pego', 'mudando'); iniMexendo = false; som('soltar');
+    // só um clique na alça (sem mudar o tamanho): não fixa o tamanho, os cartões que crescem sozinhos continuam crescendo
+    if (tam.w === w0 && tam.h === h0) { soltarGradeIni(grade); redesenharGrade(grade); return; }
     flipIni(grade, () => { soltarGradeIni(grade); Object.assign(c, { x: base.x, y: base.y, y0: base.y }, tam); acomodarIni(c); redesenharGrade(grade); salvarInicio(); });
   };
-  addEventListener('pointermove', mover); addEventListener('pointerup', soltar);
+  // Alt+Tab ou um diálogo no meio do arraste: termina também (antes o início parava de se atualizar)
+  addEventListener('pointermove', mover); addEventListener('pointerup', soltar); addEventListener('pointercancel', soltar); addEventListener('blur', soltar);
 }
 /** Botão direito no fundo do início: o que aparece. */
 function menuCartoes(pos) {
