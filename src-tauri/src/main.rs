@@ -1807,7 +1807,7 @@ fn icone_atalhos(cor: &str, png: &[u8]) -> Result<(), String> {
 /// Até a 1.2.8 o executável era sala.exe; da 1.3.0 em diante, RVC.exe. O instalador cria os atalhos novos, mas o
 /// fixado na barra de tarefas (e os que a pessoa fez à mão) continuavam no sala.exe, que ficava na pasta com a versão
 /// velha. Aqui: todo atalho que aponta para o sala.exe desta pasta passa a apontar para o RVC.exe, e o sala.exe é apagado.
-#[cfg(windows)]
+#[cfg(all(windows, not(debug_assertions)))]
 fn migrar_sala_exe() -> Result<(), String> {
     use windows::core::{Interface, PCWSTR};
     use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, IPersistFile, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, STGM_READWRITE};

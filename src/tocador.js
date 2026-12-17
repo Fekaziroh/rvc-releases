@@ -47,7 +47,7 @@ function tocadorValido(o) {
   return { fila, i: Math.max(0, Math.min(Number(o.i) | 0, fila.length)), tocando: o.tocando === true, pos, ts, por: o.por };
 }
 
-const toc = { holder: null, rot: null, frame: null, chave: null, pronto: false, tempo: null, tempoEm: 0, timer: 0, dur: 0, estado: -1, cmdEm: 0, seekEm: 0, vol: -1 };
+const toc = { holder: null, rot: null, cartao: null, fora: false, frame: null, chave: null, pronto: false, tempo: null, tempoEm: 0, timer: 0, dur: 0, estado: -1, cmdEm: 0, seekEm: 0, vol: -1 };
 const posAgora = (s) => (s.tocando ? s.pos + (Date.now() - s.ts) / 1000 : s.pos);
 const itemAtual = () => (st.sala && st.toc && st.toc.i < st.toc.fila.length ? st.toc.fila[st.toc.i] : null);
 const tocVolume = () => Math.max(0, Math.min(100, eu.tocVol ?? 60));
@@ -77,7 +77,29 @@ function receberTocador(o) {
   aplicarTocador();
 }
 /** Saiu da chamada: o tocador some (quem ficou continua). */
-function sairTocador() { st.toc = null; aplicarTocador(); }
+function sairTocador() { st.toc = null; toc.fora = false; aplicarTocador(); }
+/** Sair do player só neste PC (os outros continuam): no lugar, um cartão com a prévia. Voltar abre no ponto da sala. */
+function sairDoPlayer(sim) {
+  if (toc.fora === sim) return;
+  toc.fora = sim;
+  som(sim ? 'fechar' : 'abrir');
+  aplicarTocador();
+}
+const capaItem = (it) => it.t === 'yt' ? `https://i.ytimg.com/vi/${it.id}/hqdefault.jpg` : it.t === 'tw' ? `https://static-cdn.jtvnw.net/previews-ttv/live_user_${it.id}-640x360.jpg` : null;
+function cartaoFora(it) {
+  const c = el('div', 'toc-fora');
+  const capa = capaItem(it);
+  if (capa) { const img = el('img'); img.src = capa; img.alt = ''; img.draggable = false; img.onerror = () => img.remove(); c.append(img); }
+  const meio = el('div', 'toc-fora-meio');
+  const site = el('small', 'toc-site', SITES[it.t]);
+  if (aoVivo(it)) site.append(el('span', 'toc-aovivo', 'Ao vivo'));
+  toc.cartao = el('b', '', it.tit || nomeItem(it));
+  const bt = el('button', 'btn primario', 'Assistir'); bt.type = 'button';
+  bt.onclick = (e) => { e.stopPropagation(); sairDoPlayer(false); };
+  meio.append(site, toc.cartao, bt);
+  c.append(meio);
+  return c;
+}
 
 // ------------------------------------------------------------ o player
 function cmd(func, args = []) {
@@ -90,6 +112,8 @@ function cmd(func, args = []) {
 }
 function criarFrame(it, pos) {
   fecharFrame();
+  if (toc.fora) { suporte().replaceChildren(cartaoFora(it)); return; }
+  suporte().querySelector('.toc-fora')?.remove();
   // ao vivo pausado: sem player (voltar abre de novo na ponta)
   if (aoVivo(it) && !st.toc?.tocando) { suporte().replaceChildren(el('div', 'toc-pausado', 'Pausado')); return; }
   suporte().querySelector('.toc-pausado')?.remove();
@@ -112,7 +136,8 @@ function fecharFrame() {
   clearInterval(toc.timer); toc.timer = 0;
   toc.frame?.remove();
   toc.holder?.querySelector('.toc-pausado')?.remove();
-  Object.assign(toc, { frame: null, chave: null, pronto: false, tempo: null, dur: 0, estado: -1 });
+  toc.holder?.querySelector('.toc-fora')?.remove();
+  Object.assign(toc, { cartao: null, frame: null, chave: null, pronto: false, tempo: null, dur: 0, estado: -1 });
 }
 /** Acerta o player com o estado: tocando/pausado, volume e posição (se passou de 2,5 s de diferença). */
 function sincronizar() {
@@ -200,10 +225,13 @@ function irPara(seg) {
 function suporte() { return (toc.holder ||= el('div', 'toc-frame')); }
 function aplicarTocador() {
   const it = itemAtual();
-  if (!it) fecharFrame();
-  else if (toc.chave !== chaveItem(st.toc.i) || !toc.frame) { criarFrame(it, posAgora(st.toc)); toc.chave = chaveItem(st.toc.i); }
+  const chave = it ? chaveItem(st.toc.i) + (toc.fora ? ':fora' : '') : null;
+  if (!it) { fecharFrame(); toc.fora = false; } // fila acabou: o próximo vídeo já abre para todos
+  else if (toc.chave !== chave || (!toc.frame && !toc.fora)) { criarFrame(it, posAgora(st.toc)); toc.chave = chave; }
   else sincronizar();
   if (toc.rot && it) toc.rot.textContent = it.tit || nomeItem(it);
+  if (toc.cartao && it) toc.cartao.textContent = it.tit || nomeItem(it);
+  suporte().closest('.tela')?.classList.toggle('fora', toc.fora);
   atualizarMidia(); // coloca ou tira a tela do palco
   // Só áudio (ou a tela saiu do palco): o suporte vai para fora da tela, tocando
   if (it && !suporte().isConnected) ($('toc-oculto') || document.body.appendChild(Object.assign(el('div'), { id: 'toc-oculto' }))).append(suporte());
@@ -216,7 +244,12 @@ function criarTileTocador() {
   const box = el('div', 'tela tocador');
   const it = itemAtual();
   toc.rot = el('div', 'tela-rotulo', it?.tit || nomeItem(it));
-  box.append(suporte(), toc.rot);
+  // sair só para mim (os outros continuam vendo)
+  const sair = el('button', 'sair-live'); sair.type = 'button';
+  sair.append(icone('sair'), el('span', '', 'Sair'));
+  sair.onclick = (e) => { e.stopPropagation(); sairDoPlayer(true); };
+  box.classList.toggle('fora', toc.fora);
+  box.append(suporte(), toc.rot, sair);
   box._rotulo = toc.rot;
   $('telas').append(box);
   return box;
@@ -315,6 +348,11 @@ function desenharPainelTocador(p) {
     const vi = el('span', 'toc-vol-ic'); vi.append(icone('volume'));
     // Twitch e Kick: o volume fica no player deles
     if (it.t === 'tw' || it.t === 'kk') meu.append(seg); else meu.append(seg, vi, vol);
+    // sair só neste PC (os outros continuam); voltar entra no mesmo ponto da sala
+    const sai = el('button', 'btn pequeno' + (toc.fora ? ' primario' : ''), toc.fora ? 'Entrar' : 'Sair'); sai.type = 'button';
+    if (!toc.fora) sai.dataset.dica = 'Só para você';
+    sai.onclick = () => sairDoPlayer(!toc.fora);
+    meu.append(sai);
     p.append(agora, ...(barra ? [barra] : []), meu);
     const prox = s.fila.slice(s.i + 1);
     if (prox.length) {

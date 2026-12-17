@@ -11,7 +11,7 @@
     "withGlobalTauri": true,
     "windows": [],
     "security": {
-      "csp": "default-src 'self'; script-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://anexo.localhost https://*.giphy.com; media-src 'self' data: blob: http://anexo.localhost; connect-src 'self' ipc: http://ipc.localhost http://anexo.localhost https://api.giphy.com https://api.github.com ws: blob: data:; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-src https://www.youtube-nocookie.com https://w.soundcloud.com https://player.twitch.tv https://player.kick.com"
+      "csp": "default-src 'self'; script-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://anexo.localhost https://*.giphy.com https://i.ytimg.com https://static-cdn.jtvnw.net; media-src 'self' data: blob: http://anexo.localhost; connect-src 'self' ipc: http://ipc.localhost http://anexo.localhost https://api.giphy.com https://api.github.com ws: blob: data:; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-src https://www.youtube-nocookie.com https://w.soundcloud.com https://player.twitch.tv https://player.kick.com"
     }
   },
   "bundle": {
