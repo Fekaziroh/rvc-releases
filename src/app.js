@@ -62,29 +62,56 @@ function menuFundo(pos) {
     const sw = el('button', 'sw'); sw.type = 'button'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-label', 'Modo calmo');
     chave(sw, !!eu.calmo); sw.onclick = mudar(() => { eu.calmo = !eu.calmo; });
     calmo.append(el('span', 'paleta-rot', 'Modo calmo'), sw);
-    const mais = el('button', 'paleta-mais'); mais.type = 'button'; mais.dataset.dica = 'Aparência'; mais.setAttribute('aria-label', 'Aparência');
+    // topo: o título e o atalho para Aparência
+    const topo = el('div', 'paleta-topo'); topo.append(el('b', '', 'Personalizar'));
+    const mais = el('button', 'paleta-mais'); mais.type = 'button'; mais.dataset.dica = 'Mais em Aparência'; mais.setAttribute('aria-label', 'Aparência');
     mais.append(icone('engrenagem'));
     mais.onclick = () => { UI.fecharMenu(); abrirConfig('aparencia'); };
-    calmo.append(mais);
+    topo.append(mais);
+    const nomeTema = temasVisiveis().find(([k]) => k === eu.tema)?.[1] || '';
     // fundos com miniatura (o nome embaixo): dá para ver o que é antes de clicar
     const fundos = [['0', 'Padrão'], ['1', 'Céu'], ['3', 'Pasto'], ['4', 'Onda'], ['5', 'Cor']].map(([v, nome]) => {
       const b = el('button', 'paleta-fundo f' + v + (fundoAtual() === v ? ' sel' : '')); b.type = 'button';
-      b.append(el('span', 'amostra'), el('span', '', nome));
+      const am = el('span', 'amostra');
+      if (v === '5') am.style.setProperty('--am', corFundo());
+      b.append(am, el('span', '', nome));
       b.onclick = mudar(() => escolherFundo(v));
       return b;
     });
+    // Cor: as cores prontas e uma à mão, sem sair do menu
+    const coresFundo = () => {
+      const g = el('div', 'paleta-cores-fundo'), amostra = () => fundos[4].querySelector('.amostra');
+      const marcar = (x) => { for (const o of g.querySelectorAll('.grad-am')) o.classList.toggle('sel', o === x); };
+      for (const [nome, c] of CORES_FUNDO) {
+        const b = el('button', 'grad-am' + (corFundo() === c ? ' sel' : '')); b.type = 'button';
+        b.style.background = 'linear-gradient(180deg, color-mix(in srgb, ' + c + ' 60%, #000), ' + c + ')'; b.dataset.dica = nome; b.setAttribute('aria-label', nome);
+        b.onclick = () => { eu.fundoCor = c; aplicarTema(); aplicarFundoCor(); salvarEmBreve(); marcar(b); amostra().style.setProperty('--am', c); if (typeof renderFundoCor === 'function') renderFundoCor(); };
+        g.append(b);
+      }
+      const livre = el('span', 'grad-livre'), inp = el('input'); inp.type = 'color'; inp.value = corFundo(); inp.setAttribute('aria-label', 'Outra cor'); livre.dataset.dica = 'Outra cor';
+      ligarCor(inp, (c, fim) => { eu.fundoCor = c; aplicarTema(); aplicarFundoCor(); amostra().style.setProperty('--am', c); marcar(null); if (fim) { salvarEmBreve(); if (typeof renderFundoCor === 'function') renderFundoCor(); } });
+      livre.append(inp); g.append(livre);
+      return g;
+    };
     // escolha entre dois: controle segmentado
     const seg = (...ops) => { const g = el('div', 'paleta-seg'); g.append(...ops.map(([nome, sel, acao]) => { const b = el('button', sel ? 'sel' : '', nome); b.type = 'button'; b.onclick = mudar(acao); return b; })); return g; };
+    const lt = linha('Tema', ...temas);
+    lt.firstChild.append(el('span', 'paleta-qual', nomeTema));
     p.replaceChildren(
-      linha('Tema', ...temas),
+      topo,
+      lt,
       // os mesmos fundos de Aparência
       linha('Fundo', ...fundos),
       ...(fundoAtual() === '0' ? [Object.assign(linha('', chip('Bolhas', eu.bolhas !== false, null, () => { eu.bolhas = eu.bolhas === false; if (eu.bolhas) eu.parados = (eu.parados || []).filter((x) => x !== 'bolhas'); }), chip('Gradiente', eu.fundoGrad === true, null, () => { eu.fundoGrad = eu.fundoGrad !== true; })), { className: 'paleta-linha paleta-sub' })] : []),
+      ...(fundoAtual() === '5' ? [Object.assign(linha('', coresFundo()), { className: 'paleta-linha paleta-sub' })] : []),
       ...(['1', '3'].includes(fundoAtual()) ? [Object.assign(linha('', chip('Hora do dia', eu.horaDia !== false, 'Desligada: sempre de dia', trocarHoraDia)), { className: 'paleta-linha paleta-sub' })] : []),
       linha('Botões', seg(['Padrão', eu.botoes !== 'gel', () => { eu.botoes = 'padrao'; }], ['Gel', eu.botoes === 'gel', () => { eu.botoes = 'gel'; }])),
       calmo);
+    [...p.querySelectorAll('.paleta-seg button')].find((b) => b.textContent === 'Gel')?.classList.add('am-gel');
   };
   desenhar();
+  // ao abrir, as linhas entram uma depois da outra (só na primeira vez; trocar algo redesenha sem animar)
+  if (!UI.semMovimento()) [...p.children].forEach((x, i) => UI.animar(x, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: 30 + i * 35, easing: UI.SUAVE, fill: 'backwards' }));
   UI.abrirMenu(pos, [{ elemento: p }]);
 }
 
@@ -93,38 +120,56 @@ function menuPessoa(pos, id, ancora) {
   if (id === eu.id) return UI.abrirMenu(pos, [{ texto: 'Editar perfil', icone: icone('pessoa'), acao: () => abrirConfig('perfil') }, { texto: 'Mudar apelido', icone: icone('lapis'), acao: () => abrirApelido(eu.id) }]);
   const par = st.pares.get(id);
   const p = st.presenca.get(id) || (par && { id, nome: par.nome, cor: corValida(par.cor) });
+  // o mais usado numa fileira de ícones; o resto em grupos que abrem no lugar do menu (a lista inteira cansava)
+  const conversa = eu.dms[id] ? { texto: 'Conversa', icone: icone('balao'), sub: [itemMarcarLida(id), itemFixarConv(id), itemSilenciar(convDm(id)),
+    { texto: 'Limpar conversa', icone: icone('lixo'), perigo: true, acao: () => limparConversa(convDm(id)) }] } : null;
   if (!p) {
     const c = eu.conhecidos[id];
     if (!c && eu.dms[id]) return UI.abrirMenu(pos, [{ texto: 'Mensagem', icone: icone('balao'), acao: () => abrirDm(id) }, itemMarcarLida(id), itemFixarConv(id),
       { texto: 'Limpar conversa', icone: icone('lixo'), acao: () => limparConversa(convDm(id)) },
       '-', { texto: 'Remover da lista', icone: icone('fechar'), perigo: true, acao: () => removerDaConversas(id) }]);
-    if (c) UI.abrirMenu(pos, [{ texto: 'Mensagem', icone: icone('balao'), acao: () => abrirDm(id) }, itemMarcarLida(id), itemFixarConv(id), { texto: 'Ver perfil', icone: icone('pessoa'), acao: () => abrirCartaoPerfil({ id, ...c, offline: true }, ancora) }, itemAvisoOnline(id),
-      eu.dms[id] && { texto: 'Limpar conversa', icone: icone('lixo'), acao: () => limparConversa(convDm(id)) },
-      '-', { texto: 'Remover da lista', icone: icone('fechar'), perigo: true, acao: () => removerConhecido(id) }]);
+    if (!c) return;
+    // offline: quem pode, tira da lista de todos (ou bane); "Remover da lista" é só aqui
+    const mod = podeExpulsar(eu.id, id) && (noGeral() || srvExtra(st.srv)?.vistos.includes(id))
+      ? [{ texto: noGeral() ? 'Tirar da lista de todos' : 'Expulsar do servidor', icone: icone('portaSair'), perigo: true, acao: () => expulsar(id, false) },
+        { texto: 'Banir do servidor', icone: icone('escudo'), perigo: true, acao: () => expulsar(id, true) }] : [];
+    UI.abrirMenu(pos, [
+      { acoes: [{ texto: 'Mensagem', icone: icone('balao'), acao: () => abrirDm(id) }, { texto: 'Ver perfil', icone: icone('pessoa'), acao: () => abrirCartaoPerfil({ id, ...c, offline: true }, ancora) }] },
+      itemAvisoOnline(id), conversa,
+      '-', { texto: 'Remover da minha lista', icone: icone('fechar'), acao: () => removerConhecido(id) }, ...mod]);
     return;
   }
-  const itens = [{ texto: 'Mensagem', icone: icone('balao'), acao: () => abrirDm(id) }, itemMarcarLida(id), itemFixarConv(id), { texto: 'Ver perfil', icone: icone('pessoa'), acao: () => abrirCartaoPerfil(p, ancora) }].filter(Boolean);
-  { const a = itemAvisoOnline(id); if (a) itens.push(a); }
-  if (tagDe(id)) itens.push({ texto: 'Copiar nome de usuário', icone: icone('copiar'), acao: () => navigator.clipboard.writeText('@' + tagDe(id)).then(() => aviso('Copiado.', 'ok')).catch(() => {}) });
-  if (p.porta && chaveGiphy()) itens.push({ texto: 'Enviar chave do GIF', icone: icone('figurinha'), acao: () => enviarChaveGif(p) });
-  if (eu.dms[id]) itens.push({ texto: 'Limpar conversa', icone: icone('lixo'), acao: () => limparConversa(convDm(id)) });
-  if (eu.dms[id]) itens.push(itemSilenciar(convDm(id)));
-  if (p.porta && !(st.sala && p.sala === st.sala)) itens.push({ texto: 'Chamar', icone: icone('telefone'), acao: () => chamar(p) });
-  if (!eu.amizade.amigos.includes(id) && !eu.amizade.env.includes(id) && p.porta) itens.push({ texto: eu.amizade.rec.includes(id) ? 'Aceitar amizade' : 'Adicionar amigo', icone: icone('pessoaMais'), acao: () => pedirAmizade(p) });
-  if (p.porta) itens.push({ texto: 'Cutucar', icone: icone('cutucar'), acao: () => cutucar(p) });
+  const amigo = eu.amizade.amigos.includes(id), pedido = eu.amizade.env.includes(id);
+  const acoes = [{ texto: 'Mensagem', icone: icone('balao'), acao: () => abrirDm(id) },
+    p.porta && !(st.sala && p.sala === st.sala) && { texto: 'Chamar', icone: icone('telefone'), acao: () => chamar(p) },
+    { texto: 'Ver perfil', icone: icone('pessoa'), acao: () => abrirCartaoPerfil(p, ancora) },
+    p.porta && { texto: 'Cutucar', icone: icone('cutucar'), acao: () => cutucar(p) },
+    !amigo && !pedido && p.porta && { texto: eu.amizade.rec.includes(id) ? 'Aceitar amizade' : 'Adicionar amigo', icone: icone('pessoaMais'), acao: () => pedirAmizade(p) }];
+  const itens = [{ acoes }];
   if (p.sala && !p.privada && p.sala !== st.sala) itens.push({ texto: `Entrar no ${p.salaNome || p.sala}`, icone: icone('altoFalante'), acao: () => entrarSala(p.sala, p.salaNome || p.sala) });
-  if (eu.amizade.amigos.includes(id) || eu.amizade.env.includes(id)) itens.push({ texto: eu.amizade.amigos.includes(id) ? 'Desfazer amizade' : 'Cancelar pedido de amizade', icone: icone('fechar'), perigo: true, acao: () => desfazerAmizade(p) });
-  if (podeApelidar(eu.id, id)) itens.push({ texto: 'Mudar apelido', icone: icone('lapis'), acao: () => abrirApelido(id) });
-  if (!noGeral() && podeExpulsar(eu.id, id) && doServidor(p)) itens.push({ texto: 'Expulsar do servidor', icone: icone('portaSair'), perigo: true, acao: () => expulsar(id, false) }, { texto: 'Banir do servidor', icone: icone('escudo'), perigo: true, acao: () => expulsar(id, true) });
-  // mover ou tirar da sala: quem tem o cargo para isso
+  if (conversa) itens.push(conversa);
+  const mais = [itemAvisoOnline(id),
+    tagDe(id) && { texto: 'Copiar nome de usuário', icone: icone('copiar'), acao: () => navigator.clipboard.writeText('@' + tagDe(id)).then(() => aviso('Copiado.', 'ok')).catch(() => {}) },
+    p.porta && chaveGiphy() && { texto: 'Enviar chave do GIF', icone: icone('figurinha'), acao: () => enviarChaveGif(p) },
+    (amigo || pedido) && { texto: amigo ? 'Desfazer amizade' : 'Cancelar pedido de amizade', icone: icone('fechar'), perigo: true, acao: () => desfazerAmizade(p) }].filter(Boolean);
+  if (mais.length) itens.push({ texto: 'Mais', icone: icone('lista'), sub: mais });
+  // servidor: apelido, mover, tirar, expulsar e banir (só aparece para quem pode alguma coisa)
+  const srv = [];
+  if (podeApelidar(eu.id, id)) srv.push({ texto: 'Mudar apelido', icone: icone('lapis'), acao: () => abrirApelido(id) });
   if (p.sala && !p.privada && p.porta && pode('mover')) {
     const outras = salasVisiveis().filter((s) => s.id !== p.sala);
-    if (outras.length) itens.push('-', { rotulo: 'Mover para' }, ...outras.map((s) => ({ texto: s.nome, icone: icone('altoFalante'), acao: () => moverPessoa(p, s) })));
-    itens.push({ texto: 'Tirar da sala', icone: icone('sair'), perigo: true, acao: () => moverPessoa(p, null) });
+    if (outras.length) srv.push({ texto: 'Mover para', icone: icone('altoFalante'), sub: outras.map((s) => ({ texto: s.nome, icone: icone('altoFalante'), acao: () => moverPessoa(p, s) })) });
+    srv.push({ texto: 'Tirar da sala', icone: icone('sair'), perigo: true, acao: () => moverPessoa(p, null) });
   }
+  if (podeExpulsar(eu.id, id) && doServidor(p)) {
+    if (!noGeral()) srv.push({ texto: 'Expulsar do servidor', icone: icone('portaSair'), perigo: true, acao: () => expulsar(id, false) });
+    srv.push({ texto: 'Banir do servidor', icone: icone('escudo'), perigo: true, acao: () => expulsar(id, true) });
+  }
+  if (srv.length === 1) itens.push(srv[0]); else if (srv.length) itens.push({ texto: 'Servidor', icone: icone('escudo'), sub: srv });
   if (par) {
+    itens.push('-');
     if (podePassarControle()) itens.push(jogadorDe(id) ? { texto: 'Tirar o controle', icone: icone('controle'), acao: () => tirarControle(id) } : { texto: 'Passar o controle', icone: icone('controle'), acao: () => passarControle(id) });
-    itens.push('-', { volume: { rotulo: `Volume de ${p.nome}`, valor: st.volumes[id] ?? 100, aoMudar: (v) => definirVolume(id, v) } });
+    itens.push({ volume: { rotulo: `Volume de ${p.nome}`, valor: st.volumes[id] ?? 100, aoMudar: (v) => definirVolume(id, v) } });
     const sil = st.silenciados.has(id);
     itens.push({ texto: 'Silenciar só para mim', icone: icone('somPcOff'), marcado: sil, acao: () => { if (sil) st.silenciados.delete(id); else st.silenciados.add(id); aplicarSilencios(); render(); } });
   }
@@ -342,7 +387,7 @@ function mostrarAtalhos() {
   for (const [t, o] of lista) g.append(el('span', 'tecla', t), el('span', '', o));
   // as marcas de formatação do chat, com o resultado ao lado
   const fmt = el('div', 'grade-atalhos');
-  for (const [marca, tag, txt] of [['**texto**', 'strong', 'Negrito'], ['*texto*', 'em', 'Itálico'], ['__texto__', 'u', 'Sublinhado'], ['~~texto~~', 's', 'Riscado'], ['`texto`', 'code', 'Código'], ['||texto||', 'span', 'Spoiler'], ['> texto', 'span', 'Citação']]) {
+  for (const [marca, tag, txt] of [['**texto**', 'strong', 'Negrito'], ['*texto*', 'em', 'Itálico'], ['__texto__', 'u', 'Sublinhado'], ['~~texto~~', 's', 'Riscado'], ['`texto`', 'code', 'Código'], ['||texto||', 'span', 'Spoiler'], ['> texto', 'span', 'Citação'], ['# texto', 'b', 'Título'], ['-# texto', 'small', 'Texto miúdo'], ['- texto', 'span', 'Lista'], ['1. texto', 'span', 'Lista numerada']]) {
     fmt.append(el('span', 'tecla', marca), el(tag, '', txt));
   }
   f.append(el('h2', '', 'Atalhos do teclado'), fechar, g, el('h3', 'sub-atalhos', 'Formatação'), fmt);

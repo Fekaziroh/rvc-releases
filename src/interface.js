@@ -498,6 +498,8 @@ function abrirCartaoPerfil(p, ancora, deNovo = false) {
   // offline: o perfil inteiro que ficou guardado (insígnias, coleção, banner...), não só nome e foto
   if (p.offline && !p.eu && eu.conhecidos[p.id]) p = { ...eu.conhecidos[p.id], ...Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined)) };
   const c = $('cartao-perfil');
+  // de um perfil direto para outro (lista de online): o cartão desliza até a nova pessoa e o conteúdo troca com um pulinho
+  const troca = !deNovo && !c.classList.contains('oculto') && c._pessoa && c._pessoa.id !== p.id && !UI.semMovimento() ? c.getBoundingClientRect() : null;
   c._pessoa = p; c._ancora = ancora;
   if (!deNovo && !p.eu && !p.offline) pedirAmigosEmComum(st.presenca.get(p.id));
   // refeito com o cartão aberto (música, jogo, ícones): o que estava escrito no "Conversar com…" fica
@@ -515,6 +517,13 @@ function abrirCartaoPerfil(p, ancora, deNovo = false) {
   c.classList.remove('oculto');
   // abrindo de verdade (não refeito): foto e linhas entram em sequência, uma vez
   if (!estavaAberto && !UI.semMovimento()) { c.classList.add('abrindo'); clearTimeout(c._tAbre); c._tAbre = setTimeout(() => c.classList.remove('abrindo'), 700); }
+  if (troca) requestAnimationFrame(() => {
+    const r = c.getBoundingClientRect(), dy = troca.top - r.top, dx = troca.left - r.left;
+    if (Math.abs(dy) + Math.abs(dx) > 1) UI.animar(c, [{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], { duration: 380, easing: UI.MOLA });
+    const desce = dy < 0 ? 1 : -1;
+    c.querySelectorAll('.perfil-av, .perfil-balao').forEach((x, i) => UI.animar(x, [{ opacity: 0, scale: '.82' }, { opacity: 1, scale: '1' }], { duration: 360, delay: 40 + i * 50, easing: UI.MOLA, fill: 'backwards' }));
+    c.querySelectorAll('.perfil-corpo > *').forEach((x, i) => UI.animar(x, [{ opacity: 0, transform: `translateY(${6 * desce}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, delay: Math.min(i, 4) * 25, easing: UI.SUAVE, fill: 'backwards' }));
+  });
   const cartao = c.querySelector('.perfil-cartao'), ef = extrasDe(p).ef;
   if (ef && cartao) {
     if (!deNovo || !estavaAberto) tocarEfeitoPerfil(cartao, ef);
@@ -566,16 +575,34 @@ document.addEventListener('click', (e) => { if (!$('cartao-perfil').contains(e.t
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharCartaoPerfil(); });
 
 /** Efeito do perfil: umas poucas partículas em CSS (só transform e opacidade) que passam uma vez e somem. */
+// Efeito do perfil: passa uma vez (ao abrir e com o mouse no banner). Cada partícula é um <i> que anda (transform)
+// e um ::before que balança ou gira por conta própria; tudo some sozinho em 3,6 s.
+const FX_PERFIL = {
+  // quantas, onde nascem (x, y em %), tamanho, duração, atraso
+  brilhos: { n: 16, y: [4, 70], s: [.5, 1.35], t: [1.3, 2.1], d: [0, 1.4], cores: ['#ffffff', '#fff3b0', '#ffd76a', '#cfeaff'] },
+  bolhas: { n: 15, y: [0, 0], s: [.45, 1.7], t: [2, 2.6], d: [0, .8], cores: ['#bfe8ff', '#d9f7ff', '#c8d8ff'] },
+  folhas: { n: 13, y: [0, 0], s: [.7, 1.3], t: [2.2, 2.8], d: [0, .7], cores: ['#9be07a', '#5fbf3a', '#3a9a1c', '#c8e86a'] },
+  neve: { n: 26, y: [0, 0], s: [.35, 1.4], t: [2, 2.4], d: [0, .7], cores: ['#ffffff'] },
+  fogo: { n: 18, y: [0, 0], s: [.4, 1.2], t: [1.3, 2.1], d: [.1, 1.3], cores: ['#ffd76a', '#ffb347', '#ff7a00', '#ff5a2a'] },
+};
 function tocarEfeitoPerfil(card, ef) {
-  if (!ef || eu.calmo || card.querySelector('.perfil-fx') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const fx = el('div', 'perfil-fx ' + ef), n = ef === 'brilhos' ? 12 : 14, alea = (a, b) => a + Math.random() * (b - a);
-  for (let i = 0; i < n; i++) {
-    const s = el('i');
-    s.style.cssText = `--x:${alea(2, 96).toFixed(1)}%;--y:${alea(4, ef === 'brilhos' ? 60 : 90).toFixed(1)}%;--d:${alea(0, .9).toFixed(2)}s;--t:${alea(1.6, 2.4).toFixed(2)}s;--s:${alea(.6, 1.25).toFixed(2)};--r:${Math.round(alea(-160, 160))}deg;--v:${Math.round(alea(-18, 18))}px`;
+  const cfg = FX_PERFIL[ef];
+  if (!cfg || eu.calmo || card.querySelector('.perfil-fx') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const fx = el('div', 'perfil-fx ' + ef), alea = (a, b) => a + Math.random() * (b - a), um = (l) => l[Math.floor(Math.random() * l.length)];
+  for (let i = 0; i < cfg.n; i++) {
+    const s = el('i'), sz = alea(...cfg.s);
+    // espalha pela largura em faixas (sem amontoar) e dá profundidade: as menores são mais lentas e mais apagadas
+    const x = (i + alea(.1, .9)) * 100 / cfg.n;
+    s.style.cssText = `--x:${x.toFixed(1)}%;--y:${alea(...cfg.y).toFixed(1)}%;--d:${alea(...cfg.d).toFixed(2)}s;--t:${(alea(...cfg.t) * (ef === 'neve' ? 1.25 - sz * .25 : 1)).toFixed(2)}s;--s:${sz.toFixed(2)};--r:${Math.round(alea(-200, 200))}deg;--v:${Math.round(alea(-22, 22))}px;--c:${um(cfg.cores)};--o:${(ef === 'neve' ? .45 + sz * .4 : 1).toFixed(2)};--b:${alea(.7, 1.4).toFixed(2)}s`;
     fx.append(s);
   }
+  if (ef === 'fogo') for (let i = 0; i < 9; i++) { // labaredas na base, por baixo das fagulhas
+    const f = el('b');
+    f.style.cssText = `--x:${(i * 11.5 + alea(-3, 3)).toFixed(1)}%;--d:${alea(0, .5).toFixed(2)}s;--t:${alea(.75, 1.1).toFixed(2)}s;--s:${alea(.8, 1.35).toFixed(2)}`;
+    fx.prepend(f);
+  }
   card.append(fx);
-  setTimeout(() => fx.remove(), 3600);
+  setTimeout(() => fx.remove(), 3700);
 }
 function montarCartao(p, comAcoes) {
   const card = el('div', 'perfil-cartao');

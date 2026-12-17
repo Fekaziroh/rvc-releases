@@ -274,7 +274,7 @@ function comecarAJogar(box) {
     },
     md: (e) => { if (!tm() || e.button > 2 || e.target.closest('button, input')) return; e.preventDefault(); box.focus(); h.mm(e); jogo.botoes.add(btn(e)); mandarJogo({ t: 'bd', b: btn(e) }); },
     mu: (e) => { if (jogo.botoes.delete(btn(e))) mandarJogo({ t: 'bu', b: btn(e) }); },
-    w: (e) => { if (!tm()) return; e.preventDefault(); mandarJogo({ t: 'w', d: e.deltaY < 0 ? 120 : -120 }); },
+    w: (e) => { if (!tm()) return; e.preventDefault(); if (!e.deltaY) return; mandarJogo({ t: 'w', d: e.deltaY < 0 ? 120 : -120 }); },
     // a janela some (minimizou, foi para o jogo): solta tudo na hora, sem esperar o próximo quadro, que pode nem vir
     blur: () => { soltarTudo(); if (jogo.gp) { jogo.gp = ''; mandarJogo({ t: 'gp', b: 0, lt: 0, rt: 0, lx: 0, ly: 0, rx: 0, ry: 0 }); } enviarJogo(box._par); },
     menu: (e) => { if (tm()) e.preventDefault(); },

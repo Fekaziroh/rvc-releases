@@ -30,33 +30,36 @@ function restricoesCaptura() {
   return v;
 }
 
-function ajustarBitrateSdp(sdp) {
+function ajustarBitrateSdp(sdp, par = null) {
   const max = alvo().mbps * 1000; // kbps
   const ini = Math.round(max * 0.8), min = Math.round(max * 0.4);
   const params = `x-google-start-bitrate=${ini};x-google-min-bitrate=${min};x-google-max-bitrate=${max}`;
-  const linhas = sdp.split('\r\n');
-  let video = false;
-  const pts = new Set();
-  for (const l of linhas) {
-    if (l.startsWith('m=')) video = l.startsWith('m=video');
-    const m = video && /^a=rtpmap:(\d+) (H264|VP8|VP9|AV1)\//i.exec(l);
-    if (m) pts.add(m[1]);
-  }
-  const comFmtp = new Set();
-  const saida = linhas.map((l) => {
-    const m = /^a=fmtp:(\d+) (.*)$/.exec(l);
-    if (!m || !pts.has(m[1])) return l;
-    comFmtp.add(m[1]);
-    return `a=fmtp:${m[1]} ${m[2].replace(/;?x-google-(start|min|max)-bitrate=\d+/g, '')};${params}`;
-  });
-  // codecs sem linha fmtp (VP8): cria uma logo depois do rtpmap
-  const final = [];
-  for (const l of saida) {
-    final.push(l);
-    const m = /^a=rtpmap:(\d+) /.exec(l);
-    if (m && pts.has(m[1]) && !comFmtp.has(m[1])) final.push(`a=fmtp:${m[1]} ${params}`);
-  }
-  return final.join('\r\n');
+  // a câmera fica fora: o piso da tela (40% do teto) prendia a câmera em vários Mbps
+  let camMid = null;
+  try { camMid = par?.sCam ? par.pc.getTransceivers().find((x) => x.sender === par.sCam)?.mid ?? null : null; } catch {}
+  // por seção (m=...): cada uma com os seus números de codec
+  const secoes = [];
+  for (const l of sdp.split('\r\n')) { if (l.startsWith('m=') || !secoes.length) secoes.push([]); secoes[secoes.length - 1].push(l); }
+  return secoes.map((linhas) => {
+    if (!linhas[0].startsWith('m=video') || (camMid != null && linhas.includes('a=mid:' + camMid))) return linhas.join('\r\n');
+    const pts = new Set();
+    for (const l of linhas) { const m = /^a=rtpmap:(\d+) (H264|VP8|VP9|AV1)\//i.exec(l); if (m) pts.add(m[1]); }
+    const comFmtp = new Set();
+    const saida = linhas.map((l) => {
+      const m = /^a=fmtp:(\d+) (.*)$/.exec(l);
+      if (!m || !pts.has(m[1])) return l;
+      comFmtp.add(m[1]);
+      return `a=fmtp:${m[1]} ${m[2].replace(/;?x-google-(start|min|max)-bitrate=\d+/g, '')};${params}`;
+    });
+    // codecs sem linha fmtp (VP8): cria uma logo depois do rtpmap
+    const final = [];
+    for (const l of saida) {
+      final.push(l);
+      const m = /^a=rtpmap:(\d+) /.exec(l);
+      if (m && pts.has(m[1]) && !comFmtp.has(m[1])) final.push(`a=fmtp:${m[1]} ${params}`);
+    }
+    return final.join('\r\n');
+  }).join('\r\n');
 }
 
 function pontosH264(c) {
@@ -94,10 +97,10 @@ function adicionarTela(par) {
   const v = st.tela.getVideoTracks()[0];
   const a = st.tela.getAudioTracks()[0];
   let renegociar = false;
-  if (par.sTelaV) { par.sTelaV.replaceTrack(v); renegociar = preferirCodec(par) || par.presetSdp !== alvo().chave; }
+  if (par.sTelaV) { par.sTelaV.replaceTrack(v).catch(() => {}); renegociar = preferirCodec(par) || par.presetSdp !== alvo().chave; }
   else { par.sTelaV = par.pc.addTrack(v, st.telaMsid); preferirCodec(par); }
-  if (a) { if (par.sTelaA) par.sTelaA.replaceTrack(a); else par.sTelaA = par.pc.addTrack(a, st.telaMsid); }
-  else if (par.sTelaA) par.sTelaA.replaceTrack(null);
+  if (a) { if (par.sTelaA) par.sTelaA.replaceTrack(a).catch(() => {}); else par.sTelaA = par.pc.addTrack(a, st.telaMsid); }
+  else if (par.sTelaA) par.sTelaA.replaceTrack(null).catch(() => {});
   if (renegociar) negociar(par);
   aplicarParametros(par);
   enviarEstado(par);
@@ -691,8 +694,8 @@ function pararTela() {
   st.tela = null;
   som('liveFim');
   for (const par of st.pares.values()) {
-    par.sTelaV?.replaceTrack(null);
-    par.sTelaA?.replaceTrack(null);
+    par.sTelaV?.replaceTrack(null).catch(() => {});
+    par.sTelaA?.replaceTrack(null).catch(() => {});
     enviarEstado(par);
   }
   anunciar();

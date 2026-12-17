@@ -5,7 +5,8 @@
 const UI = (() => {
   const SUAVE = 'cubic-bezier(.22,1,.36,1)';
   const MOLA = 'cubic-bezier(.34,1.56,.64,1)';
-  const semMovimento = () => document.documentElement.classList.contains('calmo') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const menosMov = matchMedia('(prefers-reduced-motion: reduce)'); // uma vez só (era criado de novo a cada quadro)
+  const semMovimento = () => document.documentElement.classList.contains('calmo') || menosMov.matches;
   const parado = { finished: Promise.resolve(), cancel() {} };
   function animar(el, quadros, op) {
     if (!el || semMovimento() || !el.animate) return parado;
@@ -202,6 +203,18 @@ const UI = (() => {
       if (it === '-') { menu.append(novo('div', 'sep')); continue; }
       if (it.rotulo) { menu.append(novo('div', 'rotulo-menu', it.rotulo)); continue; }
       if (it.elemento) { menu.append(it.elemento); continue; }
+      // fileira de atalhos com ícone (o mais usado, sem uma linha para cada)
+      if (it.acoes) {
+        const fila = novo('div', 'menu-acoes');
+        for (const a of it.acoes.filter(Boolean)) {
+          const b = novo('button', 'menu-acao' + (a.perigo ? ' perigo' : '')); b.type = 'button';
+          b.append(a.icone); b.dataset.dica = a.texto; b.setAttribute('aria-label', a.texto);
+          b.onclick = () => { fecharMenu(); a.acao?.(); };
+          fila.append(b);
+        }
+        if (fila.children.length) menu.append(fila);
+        continue;
+      }
       if (it.volume) {
         const v = it.volume;
         const box = novo('div', 'volume');
@@ -218,11 +231,22 @@ const UI = (() => {
       b.setAttribute('role', it.marcado != null ? 'menuitemcheckbox' : 'menuitem');
       if (it.marcado != null) b.setAttribute('aria-checked', String(!!it.marcado));
       b.disabled = !!it.desativado;
-      if (it.icone) b.append(it.icone);
+      if (it.icone) b.append(it.icone); else if (it.voltar) b.append(novo('span', 'seta-volta', '‹'));
       b.append(novo('span', 'txt', it.texto));
       if (it.marcado) b.append(novo('span', 'certo', '✓'));
       if (it.dica) { b.dataset.dica = it.dica; b.dataset.dicaLado = 'direita'; }
-      b.onclick = () => { const r = b.getBoundingClientRect(); posItem = { x: r.left + 12, y: r.top }; fecharMenu(); it.acao?.(); };
+      if (it.sub) {
+        // um grupo de itens: abre no lugar do menu, com "voltar" em cima (sem lista comprida de uma vez)
+        b.classList.add('com-sub'); b.append(novo('span', 'seta-sub', '›'));
+        b.onclick = () => {
+          const r = menu.getBoundingClientRect(), sub = it.sub.filter(Boolean);
+          abrirMenu({ x: r.left, y: r.top }, [{ voltar: true, texto: it.texto, acao: () => abrirMenu({ x: r.left, y: r.top }, itens, opcoes) }, ...sub], { ...opcoes, sub: true });
+        };
+        menu.append(b);
+        continue;
+      }
+      if (it.voltar) b.classList.add('voltar');
+      b.onclick = () => { const r = b.getBoundingClientRect(); posItem = { x: r.left + 12, y: r.top }; if (it.voltar) { it.acao(); return; } fecharMenu(); it.acao?.(); };
       menu.append(b);
     }
     if (!menu.children.length) return;
@@ -244,7 +268,7 @@ const UI = (() => {
     // cresce a partir de onde foi aberto (do botão ou do clique)
     const acima = pos.ancora && y < pos.ancora.getBoundingClientRect().top;
     menu.style.transformOrigin = (pos.ancora ? 'left ' : (x < (pos.x ?? x) ? 'right ' : 'left ')) + (acima || (!pos.ancora && y < pos.y) ? 'bottom' : 'top');
-    animar(menu, [{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 170, easing: SUAVE });
+    animar(menu, opcoes.sub ? [{ opacity: 0, transform: 'translateX(12px)' }, { opacity: 1, transform: 'none' }] : [{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 170, easing: SUAVE });
     menu.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
   }
   document.addEventListener('pointerdown', (e) => { if (!menu.contains(e.target)) fecharMenu(); }, true);
@@ -528,7 +552,7 @@ const UI = (() => {
     b.op = b.vidro ? sorteio(0.38, 0.6) * (b.desfoque ? 0.75 : 1) : sorteio(0.12, 0.26);
     b.ax = sorteio(10, 26); b.ay = sorteio(8, 22); b.px = sorteio(50, 110); b.py = sorteio(60, 120); b.fx = sorteio(0, 6.3); b.fy = sorteio(0, 6.3);
     b.sx = b.sy = b.tx = b.ty = 0; b.dx = b.dy = 0;
-    b.estouro = 0; b.nasceu = performance.now();
+    b.estouro = 0; b.nasceu = semMovimento() ? 0 : performance.now(); // parado (modo calmo) desenha com o relógio em 0: a bolha que nasce já vem inteira
     b.sprite = null;
   }
   for (let i = 0; i < 6; i++) { const b = {}; lista.push(b); nascer(b); b.nasceu = 0; }
@@ -712,7 +736,7 @@ const UI = (() => {
     const mexendo = empurrar(rapido);
     const efeito = lista.some((b) => (b.estouro && agora - b.estouro < ESTOURO + 20) || (b.nasceu && agora - b.nasceu < 1450));
     desenhar(agora);
-    if (rapido || mexendo || efeito) quadro = requestAnimationFrame(seguir);
+    if (mexendo || efeito) quadro = requestAnimationFrame(seguir); // mouse andando longe das bolhas: não precisa de 60 qps
     else relogio = setTimeout(seguir, 167); // ~6 qps: a deriva é lenta, fica lisa assim
   }
   addEventListener('mousemove', (e) => {
@@ -720,7 +744,8 @@ const UI = (() => {
     mx = e.clientX; my = e.clientY;
     const estava = performance.now() - ultimoMouse < 1200;
     ultimoMouse = performance.now();
-    if (!estava) seguir();
+    // chegou perto de uma bolha: reage na hora (sem esperar o próximo passo lento)
+    if (!estava || (!quadro && lista.some((o) => Math.hypot(mx - o.x * innerWidth, my - o.y * innerHeight) < o.r + ALCANCE))) seguir();
   }, { passive: true });
   document.documentElement.addEventListener('mouseleave', () => { mx = my = -9999; });
   document.addEventListener('visibilitychange', seguir);
@@ -729,7 +754,7 @@ const UI = (() => {
   // clicar no fundo, em cima de uma bolha: ela estoura e nasce outra em outro lugar
   let aoEstourar = null;
   document.addEventListener('mousedown', (e) => {
-    if (!fundoMexe || e.button !== 0 || document.documentElement.classList.contains('com-ceu') || document.documentElement.classList.contains('sem-bolhas')) return; // com o céu, as bolhas não existem
+    if (!fundoMexe || semMovimento() || e.button !== 0 || document.documentElement.classList.contains('com-ceu') || document.documentElement.classList.contains('sem-bolhas')) return; // com o céu, as bolhas não existem
     const alvo = e.target;
     const fundoInicio = alvo.id === 'tela-inicio' || /(^| )ini-/.test(alvo.className || ''); // a tela inicial é transparente: o clique nela é no fundo
     if (alvo !== document.body && alvo !== document.documentElement && alvo !== tela && !alvo.classList?.contains('app') && !fundoInicio) return; // só no fundo

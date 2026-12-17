@@ -320,7 +320,7 @@ function anunciar() {
       cf: eu.assin?.pub ? 1 : undefined, // aceito mensagens diretas cifradas
       ...tagsParaAnunciar(), // nome de usuário (o meu e alguns dos outros, assinados)
       ...atividadeParaAnunciar(), // jogando, ouvindo, coleção de jogos
-      gn: gradValido(eu.gradNome) || undefined, gp: gradValido(eu.gradPerfil) || undefined, // gradientes do nome e do perfil
+      gn: gradNomeValido(eu.gradNome) ? gradCompat(gradNomeValido(eu.gradNome)) : undefined, gnx: meuGnx() || undefined, gp: gradValido(eu.gradPerfil) || undefined, // gradientes do nome e do perfil
       mo: minhaMoldura() || undefined, fn: fonteValida(eu.fonteNome) || undefined, nct: corFxValida(eu.nomeContorno) || undefined, nsb: corFxValida(eu.nomeSombra) || undefined, ef: efeitoValido(eu.efeitoPerfil) || undefined, sm: texto(eu.sobre, 190).trim() || undefined, pr: texto(eu.pronomes, 24).trim() || undefined, eb: bolhaValida(eu.estiloBolha) || undefined, bp: eu.estiloBolha === 'pers' ? bolhaPersValida(eu.bolhaPers) || BOLHA_PERS_PADRAO : undefined, bannerId: bannerValido(eu.banner) ? eu.bannerId : undefined, pl: eu.placa && (bannerValido(eu.banner) || bannerValido(eu.placaImg)) ? 1 : undefined, plId: eu.placa && bannerValido(eu.placaImg) ? eu.placaImgId : undefined, dg: eu.desde ? Math.floor(eu.desde / 864e5) : undefined, hl: eu.horasLive >= 36e5 ? Math.floor(eu.horasLive / 36e5) : undefined,
       xp: pacotesParaAnunciar(), // versão dos emojis e sons de cada servidor (quem tem diferente pede a lista)
       vd: testemunhosParaAnunciar(), // desde quando eu vejo os amigos (quem trocou de PC recupera Fundador e patente)
@@ -650,7 +650,7 @@ function aoReceberPresenca({ ip, dados: d }) {
     nome: texto(d.nome, 32) || 'Sem nome', cor: corValida(d.cor),
     sala: texto(d.sala, 64) || null, salaNome: texto(d.salaNome, 40), privada: !!d.privada,
     mudo: !!d.mudo, surdo: !!d.surdo, transmitindo: !!d.transmitindo, visto: Date.now(),
-    fotoId: idFotoValido(d.fotoId), status: STATUS[d.status] ? d.status : 'disp', bio: texto(d.bio, 80).trim(), teste: !!d.teste, formato: formatoValido(d.formato), semCor: d.semCor === true, semBorda: d.semBorda === true, gn: gradValido(d.gn), gp: gradValido(d.gp), mo: molduraValida(d.mo), fn: fonteValida(d.fn), nct: corFxValida(d.nct), nsb: corFxValida(d.nsb), ef: efeitoValido(d.ef), sm: texto(d.sm, 190).trim(), pr: texto(d.pr, 24).trim(), eb: bolhaValida(d.eb), bp: bolhaPersValida(d.bp), bannerId: idFotoValido(d.bannerId), pl: d.pl === 1, plId: d.pl === 1 ? idFotoValido(d.plId) : null, dg: Number.isInteger(d.dg) && d.dg > 18000 && d.dg <= Date.now() / 864e5 + 1 ? d.dg : 0, hl: Number.isInteger(d.hl) && d.hl > 0 && d.hl < 1e5 ? d.hl : 0, ...atividadeDaPresenca(d, antes), ver: /^\d+\.\d+\.\d+$/.test(d.ver || '') ? d.ver : 'bio' in d ? '1.1.0' : '', // 1.1.0 a 1.1.2 não mandavam a versão, mas já mandavam a bio
+    fotoId: idFotoValido(d.fotoId), status: STATUS[d.status] ? d.status : 'disp', bio: texto(d.bio, 80).trim(), teste: !!d.teste, formato: formatoValido(d.formato), semCor: d.semCor === true, semBorda: d.semBorda === true, gn: gradValido(d.gn), gnx: gnxValido(d.gnx), gp: gradValido(d.gp), mo: molduraValida(d.mo), fn: fonteValida(d.fn), nct: corFxValida(d.nct), nsb: corFxValida(d.nsb), ef: efeitoValido(d.ef), sm: texto(d.sm, 190).trim(), pr: texto(d.pr, 24).trim(), eb: bolhaValida(d.eb), bp: bolhaPersValida(d.bp), bannerId: idFotoValido(d.bannerId), pl: d.pl === 1, plId: d.pl === 1 ? idFotoValido(d.plId) : null, dg: Number.isInteger(d.dg) && d.dg > 18000 && d.dg <= Date.now() / 864e5 + 1 ? d.dg : 0, hl: Number.isInteger(d.hl) && d.hl > 0 && d.hl < 1e5 ? d.hl : 0, ...atividadeDaPresenca(d, antes), ver: /^\d+\.\d+\.\d+$/.test(d.ver || '') ? d.ver : 'bio' in d ? '1.1.0' : '', // 1.1.0 a 1.1.2 não mandavam a versão, mas já mandavam a bio
   };
   // início da chamada da sala (a partir de "há N segundos"); pequenas diferenças não mexem no valor
   const seg = Number(d.chSeg);
@@ -730,7 +730,8 @@ const CANAIS_MAX = 30, CARGOS_MAX = 10, APELIDOS_MAX = 60;
 const PERMISSOES = { canais: 'Gerenciar canais', servidor: 'Editar o servidor', mover: 'Mover e tirar da sala', auditoria: 'Ver o registro de auditoria', apelidos: 'Mudar apelidos', expulsar: 'Expulsar e banir' };
 const textoServidor = (s) => JSON.stringify(s.id
   ? ['rvc-srv3', s.id, s.rede, s.criado, s.ts, s.por, s.dono, s.nome, s.fotoId, s.canais, s.hist, s.cg, s.ap || null, s.ban || null, s.exp || null, !!s.fim]
-  : ['rvc-srv', s.ts, s.por, s.dono, s.nome, s.fotoId, s.canais, s.hist, s.cg, ...(s.ap ? [s.ap] : [])]);
+  // (1.3.2) o Geral também tem banidos e tirados da lista: vão no fim, só quando existem (o texto de antes continua igual)
+  : ['rvc-srv', s.ts, s.por, s.dono, s.nome, s.fotoId, s.canais, s.hist, s.cg, ...(s.ap || s.ban || s.exp ? [s.ap || null] : []), ...(s.ban || s.exp ? [s.ban || null, s.exp || null] : [])]);
 const textoCargos = (cg) => JSON.stringify(['rvc-cargos', cg.ts, cg.cargos, cg.membros]);
 // registro de auditoria: cada mudança vai junto, assinada (as últimas HIST_MAX); cada PC guarda até AUDIT_MAX
 const HIST_MAX = 12, AUDIT_MAX = 300, ACOES = ['criou', 'renomeou', 'excluiu', 'grupo', 'foto', 'cargo+', 'cargo-', 'cargo~', 'deu', 'tirou', 'apelido', 'ordem', 'servidor', 'rede', 'expulsou', 'baniu', 'desbaniu', 'fim'];
@@ -770,13 +771,13 @@ function servidorValido(o) {
     for (const [id, n] of Object.entries(o.ap).slice(0, APELIDOS_MAX)) if (idOk(id) && texto(n, 32).trim()) ap[id] = texto(n, 32).trim();
   }
   const s = { ts, por: o.por, dono: o.dono, nome: texto(o.nome, 32).trim() || null, fotoId: idFotoValido(o.fotoId), canais, hist: histValido(o.hist), cg: o.cg ? cargosValidos(o.cg) : null, ap, sig: o.sig };
+  const ban = (Array.isArray(o.ban) ? o.ban : []).filter(idOk).slice(0, 100);
+  if (ban.length) s.ban = ban;
+  const exp = {};
+  for (const [id, t] of Object.entries(o.exp && typeof o.exp === 'object' && !Array.isArray(o.exp) ? o.exp : {}).slice(0, 100)) if (idOk(id) && tsValido(Number(t))) exp[id] = Number(t);
+  if (Object.keys(exp).length) s.exp = exp;
   if (o.id) {
     Object.assign(s, { id: o.id, rede: REDES[o.rede] ? o.rede : 'radmin', criado: tsValido(Number(o.criado)) ? Number(o.criado) : ts });
-    const ban = (Array.isArray(o.ban) ? o.ban : []).filter(idOk).slice(0, 100);
-    if (ban.length) s.ban = ban;
-    const exp = {};
-    for (const [id, t] of Object.entries(o.exp && typeof o.exp === 'object' ? o.exp : {}).slice(0, 100)) if (idOk(id) && tsValido(Number(t))) exp[id] = Number(t);
-    if (Object.keys(exp).length) s.exp = exp;
     if (o.fim === true) s.fim = true;
   }
   return s;
@@ -815,12 +816,15 @@ function servidoresDaBarra() {
 }
 /** Essa pessoa é do servidor aberto? (no Geral, todo mundo da rede) */
 function doServidor(p, srv = st.srv) {
-  if (srv === 'geral' || p.eu || p.id === eu.id) return true;
+  if (p.eu || p.id === eu.id) return true;
+  if (srv === 'geral') return !eu.servidor?.ban?.includes(p.id); // no Geral é a rede toda, menos quem foi banido
   if (!Array.isArray(p.srvs) || !p.srvs.includes(srv)) return false;
   const rec = srvExtra(srv)?.rec;
   // banido, ou expulso e ainda não entrou de novo pelo convite
   return !(rec?.ban?.includes(p.id) || (rec?.exp?.[p.id] && (p.srvd?.[srv] || 0) < rec.exp[p.id]));
 }
+/** Banido no servidor (o Geral ou um criado)? */
+const banidoNoServidor = (id, srv) => !!(srv === 'geral' ? eu.servidor : srvExtra(srv)?.rec)?.ban?.includes(id);
 /** De qual servidor é esse canal (pelo id)? */
 const servidorDoCanal = (cid) => eu.servidores.find((e) => e.rec?.canais.some((c) => c.id === cid))?.id || 'geral';
 
@@ -856,7 +860,8 @@ async function publicarServidor(mudar, evento, cargos = false, livre = false) {
   const ant = recAtual(), g = grupoAtual(), extra = srvExtra(st.srv);
   const s = { ts: Math.max(Date.now(), (ant?.ts || 0) + 1), por: eu.id, dono: donoServidor(), nome: ant?.nome || g.nome || null, fotoId: ant ? ant.fotoId : g.fotoId || null,
     canais: canaisServidor().map((c) => ({ ...c })), cg: ant?.cg ? structuredClone(ant.cg) : null, ap: ant?.ap ? { ...ant.ap } : undefined };
-  if (extra) Object.assign(s, { id: extra.id, rede: ant?.rede || extra.rede, criado: ant?.criado || s.ts, ban: ant?.ban ? [...ant.ban] : undefined, exp: ant?.exp ? { ...ant.exp } : undefined });
+  if (extra) Object.assign(s, { id: extra.id, rede: ant?.rede || extra.rede, criado: ant?.criado || s.ts });
+  Object.assign(s, { ban: ant?.ban ? [...ant.ban] : undefined, exp: ant?.exp ? { ...ant.exp } : undefined });
   if (cargos) s.cg ||= { ts: 0, cargos: [], membros: {} };
   mudar(s);
   s.canais = s.canais.slice(0, CANAIS_MAX);
@@ -898,8 +903,8 @@ async function receberServidor(o) {
   // apelidos: cada um que mudou tem que ser permitido a quem assinou
   const apA = ant?.ap || {}, apN = s.ap || {};
   for (const id of new Set([...Object.keys(apA), ...Object.keys(apN)])) if (apA[id] !== apN[id] && !podeApelidar(s.por, id, s.cg, dono)) return;
-  if (extra) {
-    // excluir o servidor: só o dono; banir/expulsar (e desbanir): quem pode, só em quem está abaixo
+  {
+    // excluir o servidor: só o dono; banir/expulsar (e desbanir): quem pode, só em quem está abaixo (vale no Geral também)
     if (s.fim && s.por !== dono) return;
     if (s.por !== dono && (ant?.ban || []).includes(s.por)) return; // banido não muda mais nada
     const banA = new Set(ant?.ban || []), banN = new Set(s.ban || []), expA = ant?.exp || {}, expN = s.exp || {};
@@ -938,6 +943,12 @@ function adotarServidor(s) {
     }
   }
   for (const c of sumiram) canalSumiu(c);
+  // quem acabou de ser banido sai da sala em que eu estou (neste servidor)
+  if (st.sala && !st.privada && (st.salaSrv || 'geral') === (s.id || 'geral')) for (const id of s.ban || []) if (st.pares.has(id)) fecharPar(id, true);
+  if (!extra && s.ban?.includes(eu.id) && !(ant?.ban || []).includes(eu.id)) {
+    if (st.sala && !st.privada && (st.salaSrv || 'geral') === 'geral') sairSala();
+    aviso(`Você foi banido do ${s.nome || eu.grupo.nome || GRUPO_PADRAO}.`);
+  }
   const atual = st.sala && !st.privada && s.canais.find((c) => c.id === st.sala);
   if (atual) st.salaNome = atual.nome;
   if (typeof renderGrupo === 'function') renderGrupo();
@@ -1344,6 +1355,7 @@ function aoReceberSinal({ ip, msg }) {
   }
 
   if (!st.sala || m.sala !== st.sala) return;
+  if (!st.privada && banidoNoServidor(m.de, st.salaSrv || 'geral')) return; // banido não entra mais nas salas do servidor
   let par = st.pares.get(m.de);
   if (par && m.g && par.gRemota && m.g !== par.gRemota) {
     // a outra pessoa recriou a conexão (reconectou): recria a nossa também
@@ -1376,7 +1388,7 @@ async function tratarSinal(par, m) {
     const colisao = d.type === 'offer' && (par.fazendoOferta || pc.signalingState !== 'stable');
     par.ignorar = !par.educado && colisao;
     if (par.ignorar) return;
-    await pc.setRemoteDescription({ type: d.type, sdp: ajustarBitrateSdp(d.sdp) });
+    await pc.setRemoteDescription({ type: d.type, sdp: ajustarBitrateSdp(d.sdp, par) });
     par.presetSdp = alvo().chave;
     if (d.type === 'offer') {
       await pc.setLocalDescription();

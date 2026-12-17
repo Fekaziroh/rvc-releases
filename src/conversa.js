@@ -2383,10 +2383,13 @@ function formatar(dest, t, folha, nivel = 0) {
 }
 /** O texto sem as marcas de formatação (prévia da lista, aviso no canto). */
 function semFormatacao(t) {
-  if (/^> /m.test(t)) t = t.replace(/^> /gm, '');
+  if (RE_LINHA_MARCA.test(t) && !t.includes('```')) t = t.replace(/^\s{0,4}(?:>(?: |$)|(?:#{1,3}|-#) (?=\S))/gm, '').replace(/^\s{0,4}[-*] (?=\S)/gm, '• ');
   if (!/[`|*_~]/.test(t)) return t;
   return t.replace(RE_FMT, (...a) => { const g = a.at(-1); return g.spoiler != null ? '▒▒▒' : g.bloco ?? g.cod ?? g.ni ?? g.n ?? g.u ?? g.s ?? g.i ?? g.i2 ?? a[0]; });
 }
+// citação pode ficar vazia ("> "); título, miúdo e lista só valem com texto depois do espaço
+const RE_LINHA = /^\s{0,4}(?:(>)(?: |$)|(#{1,3}|-#|[-*]|\d{1,3}\.) (?=\S))/;
+const RE_LINHA_MARCA = /^\s{0,4}(?:>(?: |$)|(?:#{1,3}|-#|[-*]|\d{1,3}\.) (?=\S))/m;
 function textoComLinks(t, de) {
   const p = el('p');
   let emj = 0;
@@ -2404,18 +2407,24 @@ function textoComLinks(t, de) {
     }
     if (i < x.length) folha(dest, x.slice(i));
   };
-  // linhas que começam com "> " viram citação (fora de bloco de código)
-  if (/^> /m.test(t) && !t.includes('```')) {
+  // marcas de linha (fora de bloco de código): "> " citação, "# " a "### " título, "-# " texto miúdo, "- " ou "* " lista, "1. " lista numerada
+  if (RE_LINHA_MARCA.test(t) && !t.includes('```')) {
     const grupos = [];
     for (const l of t.split('\n')) {
-      const q = l.startsWith('> ') || l === '>';
-      const g = grupos.at(-1);
-      if (g && g.q === q) g.l.push(q ? l.slice(2) : l); else grupos.push({ q, l: [q ? l.slice(2) : l] });
+      const m = l.match(RE_LINHA), mk = m && (m[1] || m[2]);
+      const k = !m ? '' : mk === '>' ? 'q' : mk[0] === '#' ? 'h' + mk.length : mk === '-#' ? 'sub' : /\d/.test(mk) ? 'ol' : 'li';
+      const txt = m ? l.slice(m[0].length) : l, g = grupos.at(-1);
+      // citação e texto comum juntam linhas seguidas; título, miúdo e item são uma linha cada
+      if (g && g.k === k && (k === 'q' || k === '')) g.l.push(txt); else grupos.push({ k, l: [txt], n: mk, rec: m ? m[0].length - m[0].trimStart().length : 0 });
     }
     for (const g of grupos) {
       const txt = g.l.join('\n');
-      if (g.q) { const b = el('span', 'citacao'); formatar(b, txt, comLinks); p.append(b); }
-      else if (txt) formatar(p, txt, comLinks);
+      if (!g.k) { if (txt) formatar(p, txt, comLinks); continue; }
+      const b = el('span', 'md-' + g.k);
+      if (g.k === 'ol') b.dataset.n = g.n;
+      if ((g.k === 'li' || g.k === 'ol') && g.rec >= 2) b.classList.add('md-sub-item');
+      formatar(b, txt, comLinks);
+      p.append(b);
     }
   } else formatar(p, t, comLinks);
   if (p.querySelector('.mencao.voce')) p._mencionouVoce = true; // a menção pode estar dentro de um negrito
@@ -2631,7 +2640,7 @@ function abrirImagem(a, m) {
   v.focus();
   // fechar clicando fora da imagem; roda do mouse dá zoom; arrastar move quando ampliada
   v.addEventListener('click', (e) => { if (e.target === v || e.target === palco) fecharImagem(); });
-  v.addEventListener('wheel', (e) => { e.preventDefault(); zoomar(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX, e.clientY); }, { passive: false });
+  v.addEventListener('wheel', (e) => { e.preventDefault(); if (e.deltaY) zoomar(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX, e.clientY); }, { passive: false });
   v.addEventListener('keydown', (e) => { if (e.ctrlKey && (e.key === 'c' || e.key === 'C') && !getSelection()?.toString()) { e.preventDefault(); copiarImagem(atual()); } });
   img.addEventListener('dblclick', (e) => zoomar(zoom > 1 ? 1 / zoom : 2.5, e.clientX, e.clientY));
   img.addEventListener('pointerdown', (e) => {

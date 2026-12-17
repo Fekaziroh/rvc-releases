@@ -115,11 +115,16 @@ async function excluirServidor() {
   if (await publicarServidor((s) => { s.fim = true; }, ['fim', e.nome])) aviso('Servidor excluído.', 'ok');
 }
 /** Expulsar (volta com outro convite) ou banir (não volta). */
+/** No Geral (a rede toda) não há convite: "expulsar" tira da lista de todos, e a pessoa volta se aparecer de novo. */
 async function expulsar(id, banir) {
-  if (!srvExtra(st.srv) || !podeExpulsar(eu.id, id)) return;
-  const nome = nomeMembro(id), srv = st.srv;
+  if (!podeExpulsar(eu.id, id)) return;
+  const nome = nomeMembro(id), srv = st.srv, geral = noGeral();
+  const [titulo, texto2, botao] = banir
+    ? [`Banir ${nome}?`, geral ? 'Some da lista de todos e não entra mais nas salas.' : 'Não consegue entrar de novo, nem com convite.', 'Banir']
+    : geral ? [`Tirar ${nome} da lista?`, 'Some para todos. Volta se aparecer online de novo.', 'Tirar']
+      : [`Expulsar ${nome}?`, 'Consegue voltar com um convite novo.', 'Expulsar'];
   // a confirmação espera: se trocou de servidor nesse meio tempo, não age no servidor errado
-  if (!(await confirmar(banir ? `Banir ${nome}?` : `Expulsar ${nome}?`, banir ? 'Não consegue entrar de novo, nem com convite.' : 'Consegue voltar com um convite novo.', banir ? 'Banir' : 'Expulsar')) || st.srv !== srv) return;
+  if (!(await confirmar(titulo, texto2, botao)) || st.srv !== srv) return;
   publicarServidor((s) => {
     if (banir) s.ban = [...new Set([...(s.ban || []), id])];
     else s.exp = { ...(s.exp || {}), [id]: Date.now() };

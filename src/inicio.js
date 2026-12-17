@@ -21,7 +21,14 @@ function mostrarInicio(sim, animar = true) {
   noInicio = sim;
   renderDocaServidor(); // a barra é uma só: só a casinha/servidor marcado muda
   const tela = $('tela-inicio'), raiz = document.documentElement;
-  if (sim) renderInicioTela(); // só refaz se algo mudou (refazer tudo travava a volta)
+  if (sim) {
+    // aparece antes de medir: escondida ela não tem tamanho, e a grade ficava com as linhas de antes (ou sem limite
+    // nenhum, e o cartão arrastado para baixo descia a tela sem parar)
+    tela.getAnimations().forEach((a) => a.cancel()); // a saída de uma troca rápida ficava presa com a tela invisível
+    tela.classList.remove('oculto'); tela.scrollTop = 0;
+    const antes = INI_COLS + 'x' + iniLinhas; medirIni();
+    if (antes !== INI_COLS + 'x' + iniLinhas) forcarInicio(); else renderInicioTela(); // só refaz se algo mudou (refazer tudo travava a volta)
+  }
   if (!mudou || !animar || UI.semMovimento() || !tela.isConnected) {
     tela.classList.toggle('oculto', !sim); raiz.classList.toggle('no-inicio', sim); document.querySelector('.app').inert = sim;
     return;
@@ -41,6 +48,8 @@ function mostrarInicio(sim, animar = true) {
     tela.classList.remove('oculto');
     const fim = () => { if (noInicio) { raiz.classList.add('no-inicio'); document.querySelector('.app').inert = true; } cols.forEach((c) => c.getAnimations().forEach((a) => a.cancel())); };
     cols.forEach((c, i) => UI.animar(c, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(16px)' }], { duration: 220, delay: 20 * i, easing: 'ease-in', fill: 'forwards' }));
+    // as colunas já sumiram: o servidor vai para trás logo, sem esperar a tela do início terminar de entrar
+    setTimeout(() => { if (noInicio) { raiz.classList.add('no-inicio'); document.querySelector('.app').inert = true; } }, 280);
     UI.animar(tela, [{ opacity: 0, transform: 'scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: 200, easing: suave, fill: 'backwards' })
       .finished.then(fim);
     ondaEntrada(tela.querySelectorAll('.ini-grade > .cart'), 220);
@@ -203,23 +212,26 @@ function botoesServidores(cls, marcar, clsMais) {
 const INI_ALT = 110, INI_GAP = 16;
 /** Colunas e linhas que cabem na janela: telas maiores ganham mais lugar (12 colunas no mínimo, ~100 px cada; antes a
  *  grade parava em 1336 px de largura). As linhas vão até a barra de baixo (antes dava para soltar um cartão fora da tela). */
-let INI_COLS = 12, iniLinhas = 99;
+let INI_COLS = 12, iniLinhas = 5;
 function medirIni() {
-  const t = $('tela-inicio'), W = t?.clientWidth || 0, H = t?.clientHeight || 0;
-  if (W < 300 || H < 200) return; // tela ainda sem tamanho (escondida): não encolhe nada por engano
+  const t = $('tela-inicio');
+  let W = t?.clientWidth || 0, H = t?.clientHeight || 0;
+  // escondida ela não tem tamanho: usa a janela (a tela do início ocupa tudo abaixo da barra de título)
+  if (W < 300 || H < 200) { W = innerWidth; H = innerHeight - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--barra')) || 0); }
+  if (W < 300 || H < 200) return;
   INI_COLS = Math.max(12, Math.min(24, Math.floor((W - 96 + INI_GAP) / (96 + INI_GAP))));
-  iniLinhas = Math.max(3, Math.floor((H - 16 - 74 - 8 + INI_GAP) / (INI_ALT + INI_GAP))); // topo 16 px, barra de baixo 74 px
+  iniLinhas = Math.max(3, Math.floor((H - 16 - 24 - 74 + INI_GAP) / (INI_ALT + INI_GAP))); // topo 16 px, pé 24 px, barra de baixo 74 px: a grade cabe sem rolar
 }
 addEventListener('resize', () => {
   clearTimeout(medirIni.t);
   medirIni.t = setTimeout(() => {
-    if (!noInicio || iniMexendo) return;
+    if (!noInicio || iniMexendo) return; // fora do início: mede de novo quando voltar
     const antes = INI_COLS + 'x' + iniLinhas; medirIni();
     if (antes !== INI_COLS + 'x' + iniLinhas) forcarInicio();
   }, 250);
 });
 const CARTOES_INI = {
-  oi: { nome: 'Saudação', w: 7, h: 1, min: [4, 1] },
+  oi: { nome: 'Saudação', w: 7, h: 1, min: [3, 1] },
   vivo: { nome: 'Ao vivo', w: 5, h: 2, min: [4, 2] },
   salas: { nome: 'Salas com gente', w: 4, h: 2, min: [3, 1] },
   online: { nome: 'Online', w: 3, h: 2, min: [2, 1] },
@@ -392,6 +404,9 @@ function gradeIni(d, grade = el('div', 'ini-grade')) {
     const hAuto = on.h == null ? Math.max(1, Math.ceil((linhasGente * 80 + 30 + INI_GAP) / (INI_ALT + INI_GAP))) : p.h;
     lugar.set(on, { ...p, w, h: hAuto });
   }
+  // Saudação sem largura escolhida: do tamanho do texto (nome curto, cartão estreito; quem está do lado sobe para perto)
+  const oiC = vis.find((c) => c.id === 'oi' && c.w == null);
+  if (oiC) lugar.set(oiC, { ...lugar.get(oiC), w: larguraOi() });
   // Salas e Conversas sem altura escolhida: do tamanho da lista (uma linha ~49 px, título e margens ~50 px); quem está embaixo desce
   for (const c of vis.filter((x) => (x.id === 'salas' || x.id === 'conversas') && x.h == null)) {
     const p = lugar.get(c);
@@ -404,7 +419,7 @@ function gradeIni(d, grade = el('div', 'ini-grade')) {
   for (const it of itens) { it.c.x = it.x; it.c.y = it.y; if (it.c.y0 == null) it.c.y0 = it.y0; lugar.set(it.c, { ...lugar.get(it.c), x: it.x, y: it.y }); }
   for (const c of vis) {
     const k = CARTOES_INI[c.id], e = el('section', 'cart cart-' + c.id); e.dataset.id = c.id;
-    if (c.id === 'oi') { e.append(saudacaoIni()); e.addEventListener('contextmenu', (ev) => { ev.preventDefault(); ev.stopPropagation(); menuSaudacao({ x: ev.clientX, y: ev.clientY }, grade); }); }
+    if (c.id === 'oi') { e.append(saudacaoIni()); if (c.w != null) e.classList.add('manual'); e.addEventListener('contextmenu', (ev) => { ev.preventDefault(); ev.stopPropagation(); menuSaudacao({ x: ev.clientX, y: ev.clientY }, grade); }); }
     else { if (c.id !== 'vivo') e.append(el('h3', '', k.nome)); e.append(conteudoIni(c.id, d)); }
     const x = el('button', 'cart-x'); x.type = 'button'; x.append(icone('fechar')); x.setAttribute('aria-label', 'Tirar ' + k.nome);
     x.onclick = (ev) => { ev.stopPropagation(); tirarCartao(grade, c.id); };
@@ -442,14 +457,19 @@ function pegarIni(e, grade, card, c) {
   const { g, passo, alt } = medidaGrade(grade), dx0 = e.clientX - g.left - card.offsetLeft, dy0 = e.clientY - g.top - card.offsetTop;
   const tela = $('tela-inicio');
   const vista = card._lugar || c, { w, h } = dimIni(vista);
-  let vaga = null, alvo = { x: c.x, y: c.y };
+  let vaga = null, alvo = { x: c.x, y: c.y }, rolaMax = 0;
   const mover = (ev) => {
-    if (!card.isConnected) return soltar();
+    if (!card.isConnected || ev.buttons === 0) return soltar(); // botão solto fora da janela: o cartão não fica grudado no mouse
     if (!vaga && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 6) return;
-    if (!vaga) { congelarIni(grade); UI.esconderDica(); som('pegar'); vaga = el('div', 'vaga'); grade.append(vaga); card.classList.add('pego'); }
-    // perto da borda de cima ou de baixo, a tela rola junto (antes, com a tela rolada, o cartão não chegava às linhas de cima)
+    if (!vaga) {
+      // o quanto a tela rolava ANTES de pegar: o próprio cartão arrastado aumentava a área rolável, a tela rolava atrás
+      // dele, ele descia mais, e a grade descia sem fim (os outros cartões sumiam lá em cima)
+      rolaMax = tela ? Math.max(0, tela.scrollHeight - tela.clientHeight) : 0; tela?.classList.add('arrastando');
+      congelarIni(grade); UI.esconderDica(); som('pegar'); vaga = el('div', 'vaga'); grade.append(vaga); card.classList.add('pego');
+    }
+    // perto da borda de cima ou de baixo, a tela rola junto, só até onde ela já ia (com a grade do tamanho da janela, quase nunca)
     const r = tela?.getBoundingClientRect();
-    if (r) { const borda = 56, v = ev.clientY < r.top + borda ? ev.clientY - r.top - borda : ev.clientY > r.bottom - borda ? ev.clientY - r.bottom + borda : 0; if (v) tela.scrollTop += Math.round(v / 3); }
+    if (r && rolaMax) { const borda = 56, v = ev.clientY < r.top + borda ? ev.clientY - r.top - borda : ev.clientY > r.bottom - borda ? ev.clientY - r.bottom + borda : 0; if (v) tela.scrollTop = Math.max(0, Math.min(rolaMax, tela.scrollTop + Math.round(v / 3))); }
     const ga = grade.getBoundingClientRect(); // a grade pode ter rolado desde o começo do arraste
     card.style.transform = `translate(${ev.clientX - e.clientX - (ga.left - g.left)}px,${ev.clientY - e.clientY - (ga.top - g.top)}px) rotate(${Math.max(-2, Math.min(2, (ev.movementX || 0) * .3))}deg) scale(1.03)`;
     alvo = { x: Math.max(0, Math.min(INI_COLS - w, Math.round((ev.clientX - dx0 - ga.left) / passo))), y: Math.max(0, Math.min(Math.max(0, iniLinhas - h), Math.round((ev.clientY - dy0 - ga.top) / alt))) }; // até a barra de baixo
@@ -458,6 +478,7 @@ function pegarIni(e, grade, card, c) {
   const soltar = () => {
     removeEventListener('pointermove', mover); removeEventListener('pointerup', soltar); removeEventListener('pointercancel', soltar); removeEventListener('blur', soltar);
     if (!vaga) { iniMexendo = false; return; }
+    tela?.classList.remove('arrastando'); if (tela && tela.scrollTop > rolaMax) tela.scrollTop = rolaMax;
     vaga.remove(); card.classList.remove('pego'); card.style.transform = ''; iniMexendo = false; som('soltar');
     flipIni(grade, () => { soltarGradeIni(grade); c.x = alvo.x; c.y = c.y0 = alvo.y; acomodarIni(c); redesenharGrade(grade); salvarInicio(); });
   };
@@ -471,6 +492,7 @@ function redimIni(e, grade, card, c) {
   const base = card._lugar || c; card.classList.add('pego', 'mudando');
   let tam = { w: w0, h: h0 };
   const mover = (ev) => {
+    if (ev.buttons === 0) return soltar();
     const dx = ev.clientX - e.clientX, dy = ev.clientY - e.clientY;
     const novo = { w: Math.max(mw, Math.min(INI_COLS - base.x, Math.round(w0 + dx / passo))), h: Math.max(mh, Math.min(Math.max(mh, iniLinhas - base.y), 8, Math.round(h0 + dy / alt))) };
     if (novo.w === tam.w && novo.h === tam.h) return;
@@ -497,15 +519,30 @@ function menuCartoes(pos) {
 }
 /** Botão direito na saudação: tamanho ou esconder (arrastar é como os cartões). */
 function menuSaudacao(pos, grade) {
-  const oi = cfgInicio().oi;
+  const oi = cfgInicio().oi, oiC = cfgInicio().cards.find((c) => c.id === 'oi') || {};
   const tam = (t) => () => { oi.t = t; salvarInicio(); forcarInicio(); };
   UI.abrirMenu(pos, [
     { texto: 'Pequena', marcado: oi.t === 'P', acao: tam('P') },
     { texto: 'Média', marcado: !oi.t || oi.t === 'M', acao: tam('M') },
     { texto: 'Grande', marcado: oi.t === 'G', acao: tam('G') },
     '-',
+    ...(oiC.w != null ? [{ texto: 'Largura automática', acao: () => { delete oiC.w; delete oiC.h; salvarInicio(); forcarInicio(); } }] : []),
     { texto: 'Esconder', acao: () => tirarCartao(grade, 'oi') },
   ]);
+}
+let iniCtx = null;
+/** Quantas colunas o texto da saudação ocupa de verdade (fonte do título, no tamanho escolhido). */
+function larguraOi() {
+  const t = { P: .62, G: 1.3 }[cfgInicio().oi.t] || 1, en = eu.idioma === 'en';
+  const fam = getComputedStyle(document.documentElement).getPropertyValue('--f-titulo').trim() || 'Segoe UI';
+  const px = Math.min(60, Math.max(38, innerWidth * .05)) * t;
+  const ctx = (iniCtx ||= document.createElement('canvas').getContext('2d'));
+  const oi = saudacao();
+  ctx.font = `300 ${px}px ${fam}`; let w = ctx.measureText((en ? traduzirTexto(oi) : oi) + ', ').width;
+  ctx.font = `600 ${px}px ${fam}`; w += ctx.measureText(eu.nome || 'Sem nome').width;
+  ctx.font = `600 15px ${fam}`; w = Math.max(w, ctx.measureText(linhaData()).width);
+  const passo = (($('tela-inicio')?.clientWidth || innerWidth) - 96 + INI_GAP) / INI_COLS;
+  return Math.max(CARTOES_INI.oi.min[0], Math.min(INI_COLS, Math.ceil((w * 1.08 + 40 + INI_GAP) / passo)));
 }
 function forcarInicio() { const t = $('tela-inicio'); if (t) t._chave = ''; renderInicioTela(); }
 
@@ -535,6 +572,13 @@ function pilulaBarra(d, inicio) {
 function renderInicioTela() {
   const tela = $('tela-inicio');
   if (!noInicio || !tela || iniMexendo) return;
+  // no início o servidor fica por trás, quase invisível: se uma troca rápida deixou ele aceso (a coluna da direita
+  // aparecia por cima do fundo, como uma sombra), apaga aqui
+  const raiz = document.documentElement;
+  if (!raiz.classList.contains('no-inicio') && !tela.getAnimations().some((a) => a.playState === 'running')) {
+    raiz.classList.add('no-inicio'); document.querySelector('.app').inert = true;
+    for (const id of ['coluna-salas', 'palco', 'coluna-online']) $(id)?.getAnimations().forEach((a) => a.cancel());
+  }
   const d = dadosInicio();
   const chave = JSON.stringify([st.sala, st.salaSrv, eu.nome, eu.cor, eu.fotoId, eu.semBorda, eu.status, eu.tag?.t, eu.grupo, st.srv, servidoresDaBarra(), eu.servidores.map((e) => [e.nome, e.fotoTem]), eu.inicio, st.grupoFotoTem, d.pessoas.map((p) => [p.id, p.nome, p.sala, p.transmitindo, p.status, p.fotoId]),
     d.salas.map((s) => [s.id, s.membros.map((m) => [m.id, m.fotoId, m.nome])]), d.conversas, d.naoLidas, new Date().getHours(), climaAgora?.temp, st.fotos.size]);
@@ -638,7 +682,7 @@ document.addEventListener('click', (e) => {
 // ------------------------------------------------------------ gelatina: o mesmo balanço das bandeiras do idioma
 // Ao entrar com o mouse, o cartão, a linha, a pessoa ou o botão da pílula dá uma tremidinha de gelatina e para.
 // Só na entrada (redesenhar a tela com o mouse parado em cima não repete) e nunca no modo calmo.
-const GEL_ALVOS = '.cart, .ini-lin, .ini-pessoa, .ini-pilula .ic, .ini-pilula .srv, .bandeira';
+const GEL_ALVOS = '.cart, .ini-lin, .ini-pessoa, .ini-pilula .ic, .ini-pilula .srv, .bandeira, .perfil-balao, .paleta-tema, .paleta-fundo';
 document.addEventListener('pointerover', (e) => {
   const a = e.target.closest?.(GEL_ALVOS);
   if (!a || a.contains(e.relatedTarget) || iniMexendo || UI.semMovimento() || a.classList.contains('pego')) return;

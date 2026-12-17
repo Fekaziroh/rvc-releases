@@ -337,43 +337,42 @@
               <input id="inp-pronomes" maxlength="24" autocomplete="off">
               <label for="inp-sobre">Sobre mim <span id="sobre-cont" class="contador">0/190</span></label>
               <div class="campo-com-botao sobre-campo"><textarea id="inp-sobre" maxlength="190" rows="3"></textarea><button id="btn-sobre-emoji" class="gota sem-borda" type="button" title="Emojis" aria-label="Emojis"></button></div>
+              <span class="rotulo">Nome</span>
+              <div class="cartao-cfg lista-cfg cfg-nome">
+                <div class="previa-nome" id="previa-nome" aria-hidden="true"></div>
+                <div class="opcao-linha"><span>Fonte</span><select id="sel-fonte-nome" aria-label="Fonte do nome"></select></div>
+                <div class="opcao-linha"><span>Contorno</span><div class="grads" id="cfg-nome-contorno"></div></div>
+                <div class="opcao-linha"><span>Sombra</span><div class="grads" id="cfg-nome-sombra"></div></div>
+                <div class="opcao-linha empilhada"><span>Gradiente</span><div class="grads" id="grad-nome"></div></div>
+              </div>
               <span class="rotulo">Foto</span>
-              <div class="linha-botoes">
-                <button type="button" id="btn-foto" class="btn">Escolher foto</button>
-                <button type="button" id="btn-foto-tirar" class="btn">Remover foto</button>
-                <input type="file" id="inp-foto" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+              <div class="cartao-cfg lista-cfg">
+                <div class="opcao-linha"><span>Imagem</span><div class="linha-botoes">
+                  <button type="button" id="btn-foto" class="btn">Escolher foto</button>
+                  <button type="button" id="btn-foto-tirar" class="btn">Remover foto</button>
+                  <input type="file" id="inp-foto" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+                </div></div>
+                <div class="opcao-linha"><span>Formato</span><div class="segmentos" id="cfg-formato"><button type="button" class="segmento" data-formato="">Arredondado</button><button type="button" class="segmento" data-formato="redondo">Redondo</button></div></div>
+                <div class="opcao-linha empilhada"><span>Moldura</span><div class="grade-molduras" id="cfg-moldura"></div></div>
+                <div class="cores-rastro cores-moldura oculto" id="cfg-moldura-cor" role="group" aria-label="Cor do neon"></div>
               </div>
-              <span class="rotulo">Cor do perfil</span>
-              <div id="cores" class="cores"></div>
-              <span class="rotulo">Banner</span>
-              <div class="linha-botoes">
-                <button type="button" id="btn-banner" class="btn">Escolher banner</button>
-                <button type="button" id="btn-banner-tirar" class="btn">Remover</button>
-                <input type="file" id="inp-banner" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+              <span class="rotulo">Perfil</span>
+              <div class="cartao-cfg lista-cfg">
+                <div class="opcao-linha empilhada"><span>Cor</span><div id="cores" class="cores"></div></div>
+                <div class="opcao-linha"><span>Banner</span><div class="linha-botoes">
+                  <button type="button" id="btn-banner" class="btn">Escolher banner</button>
+                  <button type="button" id="btn-banner-tirar" class="btn">Remover</button>
+                  <input type="file" id="inp-banner" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+                </div></div>
+                <div class="opcao-linha" id="linha-placa"><span data-dica="Imagem atrás do seu nome na lista de online">Imagem na lista</span><button type="button" class="sw" id="sw-placa" role="switch" aria-label="Imagem na lista"></button></div>
+                <div class="linha-botoes oculto" id="linha-placa-img">
+                  <button type="button" id="btn-placa-img" class="btn">Outra imagem</button>
+                  <button type="button" id="btn-placa-tirar" class="btn">Usar o banner</button>
+                  <input type="file" id="inp-placa" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+                </div>
+                <div class="opcao-linha empilhada"><span>Efeito</span><div class="segmentos" id="cfg-efeito"></div></div>
+                <div class="opcao-linha empilhada"><span>Gradiente</span><div class="grads" id="grad-perfil"></div></div>
               </div>
-              <div class="opcao-linha" id="linha-placa"><span data-dica="Imagem atrás do seu nome na lista de online">Imagem na lista</span><button type="button" class="sw" id="sw-placa" role="switch" aria-label="Imagem na lista"></button></div>
-              <div class="linha-botoes oculto" id="linha-placa-img">
-                <button type="button" id="btn-placa-img" class="btn">Outra imagem</button>
-                <button type="button" id="btn-placa-tirar" class="btn">Usar o banner</button>
-                <input type="file" id="inp-placa" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
-              </div>
-              <span class="rotulo">Efeito do perfil</span>
-              <div class="segmentos" id="cfg-efeito"></div>
-              <span class="rotulo">Moldura da foto</span>
-              <div class="grade-molduras" id="cfg-moldura"></div>
-              <div class="cores-rastro cores-moldura oculto" id="cfg-moldura-cor" role="group" aria-label="Cor do neon"></div>
-              <span class="rotulo">Fonte do nome</span>
-              <select id="sel-fonte-nome" aria-label="Fonte do nome"></select>
-              <span class="rotulo">Contorno do nome</span>
-              <div class="grads" id="cfg-nome-contorno"></div>
-              <span class="rotulo">Sombra do nome</span>
-              <div class="grads" id="cfg-nome-sombra"></div>
-              <span class="rotulo">Gradiente do nome</span>
-              <div class="grads" id="grad-nome"></div>
-              <span class="rotulo">Gradiente do perfil</span>
-              <div class="grads" id="grad-perfil"></div>
-              <span class="rotulo">Formato da foto</span>
-              <div class="segmentos" id="cfg-formato"><button type="button" class="segmento" data-formato="">Arredondado</button><button type="button" class="segmento" data-formato="redondo">Redondo</button></div>
             </div>
             <div class="perfil-previa">
               <span class="rotulo">Como os amigos te veem</span>
@@ -583,11 +582,16 @@
         <section class="config-sec oculto" data-sec="sobre">
           <h2>Sobre</h2>
           <div class="sobre-cab"><img id="sobre-icone" alt=""><div><b>RVC!</b><span class="sub">Versão <span id="sobre-versao"></span></span></div></div>
-          <p class="sub">Projeto independente, sem ligação com a Radmin.</p>
+          <p class="sub sobre-desc">Voz, chat e transmissão de tela direto entre os PCs, sem servidor central.<br>Funciona com Radmin VPN, Tailscale, IPv6 ou IP público. Projeto independente, sem ligação com essas empresas.</p>
           <div class="linha-botoes">
             <button type="button" class="btn" id="btn-github">GitHub</button>
             <button type="button" class="btn" id="btn-relatar2">Relatar um problema</button>
             <button type="button" class="btn" id="btn-licencas">Licenças</button>
+          </div>
+          <span class="rotulo">Notas da versão</span>
+          <div class="cartao-cfg notas-sobre">
+            <div id="notas-versoes" class="notas-versoes" role="listbox" aria-label="Versões"></div>
+            <div id="notas-texto" class="notas-texto novidades-versao" tabindex="0"></div>
           </div>
           <span class="rotulo" id="rotulo-versoes">Versões no grupo</span>
           <div class="cartao-cfg">

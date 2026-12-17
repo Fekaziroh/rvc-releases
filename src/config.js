@@ -466,7 +466,7 @@ function mostrarSecao(sec) {
   if (sec !== secaoAtual) esconderCodigo();
   secaoAtual = sec;
   renderCfgEu();
-  if (sec === 'sobre') renderVersoesGrupo();
+  if (sec === 'sobre') { renderVersoesGrupo(); renderNotasSobre(); }
   for (const b of document.querySelectorAll('#dlg-config .config-aba')) b.classList.toggle('sel', b.dataset.sec === sec);
   for (const s of document.querySelectorAll('#dlg-config .config-sec')) {
     const mostrar = s.dataset.sec === sec;
@@ -556,8 +556,26 @@ function renderSegTecla() { for (const b of $('seg-tecla').children) b.classList
 
 function renderCores() { montarCores($('cores')); }
 
+/** Prévia do nome em Perfil: grande em cima e a linha como os amigos veem na lista de online. */
+function renderPreviaNome() {
+  const box = $('previa-nome');
+  if (!box) return;
+  const p = { ...eu_comoPessoa(), nome: eu.nome || 'Seu nome' };
+  const grande = pintarNome(el('div', 'nome nome-grande', p.nome), p);
+  const li = el('li', 'pessoa'), wrap = el('span', 'av-wrap'), av = avatar(p, 'p');
+  wrap.append(av, pontoStatus(p.status)); preencherAvatar(av, p);
+  const info = el('div', 'info'), nome = pintarNome(el('div', 'nome', p.nome), p, true);
+  info.append(nome, el('div', 'onde', linhaPessoa(p)));
+  li.append(wrap, info);
+  const pl = placaDe(p);
+  li.classList.toggle('placa', !!pl);
+  if (pl) { li.style.setProperty('--placa', 'url("' + pl + '")'); li._pl = pl; congelarPlaca(li, pl); }
+  const ul = el('ul', 'pessoas'); ul.append(li);
+  box.replaceChildren(grande, ul);
+}
 function renderPrevia() {
   renderGradientes();
+  renderPreviaNome();
   renderExtrasPerfil();
   renderTagPerfil();
   $('perfil-previa').replaceChildren(montarCartao({ id: eu.id, eu: true, editar: true, nome: eu.nome || 'Seu nome', cor: eu.cor }, false));
@@ -1147,11 +1165,11 @@ function confirmar(titulo, txt, botao) {
 /** Lista de versões publicadas (com as notas), direto do GitHub. Guarda por 10 min. */
 async function listarVersoes(forcar = false) {
   if (!forcar && st.versoes && Date.now() - st.versoes.em < 600000) return st.versoes.lista;
-  const r = await fetch('https://api.github.com/repos/Fekaziroh/rvc-releases/releases?per_page=40', { headers: { Accept: 'application/vnd.github+json' } });
+  const r = await fetch('https://api.github.com/repos/Fekaziroh/rvc-releases/releases?per_page=100', { headers: { Accept: 'application/vnd.github+json' } });
   if (!r.ok) throw new Error('GitHub respondeu ' + r.status);
   const dados = await r.json();
   const lista = dados.filter((x) => !x.draft && /^v\d+\.\d+\.\d+/.test(x.tag_name)).map((x) => ({
-    versao: x.tag_name.slice(1), exp: !!x.prerelease, data: x.published_at, notas: typeof x.body === 'string' ? x.body.slice(0, 8000) : '',
+    versao: x.tag_name.slice(1), exp: !!x.prerelease, data: x.published_at, notas: typeof x.body === 'string' ? x.body.slice(0, 24000) : '',
   })).sort((a, b) => compararVersao(b.versao, a.versao));
   st.versoes = { em: Date.now(), lista };
   return lista;
@@ -1177,6 +1195,41 @@ function montarNotas(box, texto) {
   }
 }
 function pilula(exp) { return el('span', 'pill ' + (exp ? 'exp' : 'of'), exp ? 'experimental' : 'oficial'); }
+
+/** Sobre: todas as versões (desde a primeira publicada) numa coluna; clicar mostra as notas dela ao lado. */
+let notaSobre = null;
+async function renderNotasSobre() {
+  const lista = $('notas-versoes'), texto = $('notas-texto');
+  if (!lista) return;
+  if (!lista.children.length) texto.replaceChildren(el('p', 'sub', 'Carregando…'));
+  let versoes;
+  try { versoes = await listarVersoes(); } catch (e) { texto.replaceChildren(el('p', 'sub', 'Não foi possível carregar.')); registrar('aviso', 'notas no Sobre: ' + e); return; }
+  if (!versoes.length) { texto.replaceChildren(el('p', 'sub', 'Nenhuma versão.')); return; }
+  if (!notaSobre || !versoes.some((v) => v.versao === notaSobre)) notaSobre = versoes.some((v) => v.versao === st.versao) ? st.versao : versoes[0].versao;
+  const chave = versoes.map((v) => v.versao + v.exp).join() + notaSobre;
+  if (lista._chave === chave) return;
+  const primeira = !lista._chave; lista._chave = chave;
+  let grupo = '';
+  lista.replaceChildren();
+  for (const v of versoes) {
+    const g = v.versao.split('.').slice(0, 2).join('.');
+    if (g !== grupo) { grupo = g; lista.append(el('span', 'notas-grupo', g)); }
+    const b = el('button', 'notas-v' + (v.versao === notaSobre ? ' sel' : '')); b.type = 'button';
+    b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(v.versao === notaSobre));
+    b.append(el('b', '', v.versao), el('span', 'sub', dataCurta(v.data)));
+    if (v.versao === st.versao) b.append(el('span', 'notas-atual', 'atual'));
+    b.onclick = () => { if (notaSobre === v.versao) return; notaSobre = v.versao; som('aba'); renderNotasSobre(); };
+    lista.append(b);
+  }
+  const v = versoes.find((x) => x.versao === notaSobre);
+  const h = el('h4'); h.append(`RVC! ${v.versao}`, pilula(v.exp));
+  if (v.data) h.append(el('span', 'sub notas-data', new Date(v.data).toLocaleDateString(local(), { day: '2-digit', month: 'long', year: 'numeric' })));
+  texto.replaceChildren(h);
+  montarNotas(texto, v.notas?.trim() || 'Melhorias e correções.');
+  texto.scrollTop = 0;
+  if (!primeira) UI.animar(texto, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  else lista.querySelector('.sel')?.scrollIntoView({ block: 'nearest' });
+}
 
 async function abrirNotas() {
   const box = $('notas-lista');

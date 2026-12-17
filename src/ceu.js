@@ -60,19 +60,19 @@ float dens(vec3 p, bool detalhe){
   vec3 q = p * .62 + vec3(S * .37 + desl * 2.2, 0., S * .21 + ev * .3);
   float c = clamp(cob, 0., 1.2);
   float lim = mix(.57, .35, c) + .2 * (1. - smoothstep(2.5, 6., dist)) * (1. - smoothstep(.85, 1.05, c));
-  float cov = fbm3(q, 3) + n3(q * 4.1 + 7.) * .06 - lim; // 3 oitavas: sem a chuva de nuvenzinhas soltas
+  float cov = fbm3(q, 4) + n3(q * 4.1 + 7.) * .1 - lim; // 3 oitavas: sem a chuva de nuvenzinhas soltas
   if (cov < -.08) return 0.; // longe de qualquer nuvem: nem calcula as células
   float topo = clamp(.22 + cov * 3.2, .15, 1.);
   float D0 = clamp(cov * 3. + .3, 0., 1.) * smoothstep(0., .06, hn) * (1. - smoothstep(topo * .45, topo, hn));
   if (D0 <= 0.) return 0.;
   vec3 qc = q + p * .62 * (kd - 1.); // perto (alto na tela), bolhas menores: nuvem grande e lisa parecia um borrão
-  float cel = detalhe ? celula(qc * 2.1) * .5 + celula(qc * 4.3) * .32 + celula(qc * 8.7) * .18 : celula(qc * 2.1); // a luz não precisa do detalhe
-  float d = remap(D0, (1. - cel) * .75, 1., 0., 1.);
+  float cel = detalhe ? celula(qc * 3.4) * .5 + celula(qc * 7.1) * .3 + celula(qc * 14.3) * .2 : celula(qc * 3.4); // a luz não precisa do detalhe
+  float d = remap(D0, (1. - cel) * .85, 1., 0., 1.);
   if (d <= 0.) return 0.;
   // borda: comida por ruído fino (fiapos macios), mais na base e nas laterais do que no topo iluminado
-  if (detalhe) d -= fbm3(qc * 15. + 3.1, 3) * .36 * (1. - d) * mix(1.25, .6, hn) * clamp(1.4 - dist * .045, .35, 1.);
+  if (detalhe) d -= fbm3(qc * 22. + 3.1, 3) * .3 * (1. - d) * mix(1.4, .3, hn) * clamp(1.4 - dist * .045, .35, 1.);
   d = max(d, 0.);
-  return d * smoothstep(0., .2, d) * 8.;
+  return d * smoothstep(0., .1, d) * 10.;
 }
 float hg(float c, float g){ float g2 = g * g; return (1. - g2) / pow(1. + g2 - 2. * g * c, 1.5) / 12.566; }
 vec3 raio(vec2 s, float asp){ return normalize(vec3((s.x - .5) * asp, s.y * .8 + .03, 1.2)); }
@@ -80,15 +80,15 @@ vec4 volume(vec2 u, float asp){
   vec3 dir = raio(u, asp);
   if (dir.y < .004) return vec4(0.);
   vec3 sd = raio(sol, asp);
-  kd = mix(1., 1.6, smoothstep(.22, .5, dir.y));
+  kd = mix(1., 1.2, smoothstep(.22, .5, dir.y));
   float t0 = BASE / dir.y, t1 = min(TOPO / dir.y, t0 + 7.);
   if (t0 > 45.) return vec4(0.);
   // passo de tamanho fixo: raio comprido (nuvem perto, de lado) ganha mais passos; com número fixo, saía em fatias
   int N = int(clamp((t1 - t0) / (qual > .5 ? .03 : .045), 24., 200.));
-  float dt = (t1 - t0) / float(N), t = t0 + dt * .5; // sem sorteio por pixel: ele deixava chiado na borda
+  float dt = (t1 - t0) / float(N), t = t0 + dt * (.5 + (h1(gl_FragCoord.xy * .37) - .5) * .3); // um sorteio pequeno por pixel: sem ele, nuvem perto do sol saía em anéis
   float cs = dot(dir, sd);
   float f1 = min(mix(hg(cs, .6), hg(cs, -.2), .3) * 12.566, 2.), f2 = min(mix(hg(cs, .3), hg(cs, -.1), .4) * 12.566, 2.), fp = min(hg(cs, .85) * 12.566, 8.);
-  vec3 ambTop = mix(zen, nClara, .6), ambBot = mix(nEscura, hor, .2) * .92, luzSol = mix(nClara, solCor, .25 * clamp(altoSol * 4., 0., 1.)); // de noite, sem sol (a nuvem não brilha azul)
+  vec3 ambTop = mix(zen, nClara, .6), ambBot = mix(mix(nEscura, zen, .3 * altoSol), hor, .15) * mix(.92, .7, altoSol), luzSol = mix(nClara, solCor, .25 * clamp(altoSol * 4., 0., 1.)); // de noite, sem sol (a nuvem não brilha azul)
   float baixo = (1. - clamp(altoSol * 5., 0., 1.)) * (1. - noite) * (1. - esc * .7);
   vec3 C = vec3(0.); float T = 1.;
   for (int i = 0; i < 200; i++) {
@@ -101,10 +101,10 @@ vec4 volume(vec2 u, float asp){
       for (int j = 1; j <= 4; j++) { if (qual < .5 && j > 3) break; od += dens(p + sd * (.07 * float(j * j)), false) * .07 * float(2 * j - 1); }
       // luz que atravessa e volta várias vezes: o miolo não fica preto e a borda contra o sol acende
       float luz = (exp(-od * 1.2) * f1 * .75 + exp(-od * .4) * f2 * .3 + exp(-od * .12) * .24) * (1. - esc * .6);
-      float po = 1. - exp(-d * .9);                                        // efeito pó: gomo voltado para o sol claro, dobra escura
+      float po = 1. - exp(-d * 1.6);                                        // efeito pó: gomo voltado para o sol claro, dobra escura
       float hn = (p.y - BASE) / (TOPO - BASE);
       vec3 amb = mix(ambBot, ambTop, smoothstep(0., .9, hn));             // de baixo, a cor do horizonte; de cima, a do céu
-      vec3 c = amb * mix(.42, .58, hn) + luzSol * (1. - exp(-luz * mix(.6, 1., po) * 1.6)) * .5; // sem estourar: o lado claro ainda tem degradê, a base fica mais escura
+      vec3 c = amb * mix(.38, .55, hn) + luzSol * (1. - exp(-luz * mix(.45, 1., po) * 2.2)) * .72; // sem estourar: o lado claro ainda tem degradê, a base fica mais escura
       c += solCor * (1. - po) * exp(-od * .7) * fp * .15 * (1. - esc) * (1. - noite * .9);    // borda prateada (ou dourada) com o sol logo atrás
       // sol baixo: a luz chega por baixo e pinta a base e os lados de laranja e rosa (fim de tarde vivo, não marrom)
       c += solCor * solCor * baixo * exp(-od * .35) * (1. - hn * .65) * (.35 + .65 * po) * .5;
@@ -400,7 +400,17 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
     return [g, W, H, s];
   }
 
-  async function atualizar(forcar = false) {
+  // um desenho por vez: chamadas no meio (aparência mudando, minuto virando) esperam e viram uma só no fim
+  let desenhando = null, deNovo = false, forcarDeNovo = false;
+  function atualizar(forcar = false) {
+    if (desenhando) { deNovo = true; forcarDeNovo ||= forcar; return desenhando; }
+    desenhando = atualizarJa(forcar).finally(() => {
+      desenhando = null;
+      if (deNovo) { const f = forcarDeNovo; deNovo = forcarDeNovo = false; atualizar(f); }
+    });
+    return desenhando;
+  }
+  async function atualizarJa(forcar = false) {
     // escondida (na bandeja, minimizada): o tamanho da janela é falso e o céu sairia esticado; desenha quando voltar
     if (!ligado || !tamanhoBom()) return;
     montar();
@@ -420,9 +430,12 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
       const soAstros = !forcar && base && !soTamanho && chaveAtual.split('|')[0].split(';')[0] === pal.chave.split(';')[0] && base.clima === clima && base.larg === larg && base.alt === alt;
       chaveAtual = chave;
       base = { periodo: pal.P, clima, ...tam };
+      // primeira vez (acabou de escolher o Céu): o céu entra já, sem esperar as nuvens, que são o desenho pesado
+      const primeira = !imagem.childElementCount;
+      if (primeira) await trocar(imagem, url, 'ceu-img', null, false);
       const nuv = soAstros ? null : await desenharNuvens(desl); // as nuvens continuam no mesmo lugar
-      if (!ligado || !caixa) { URL.revokeObjectURL(url); if (nuv?.url) URL.revokeObjectURL(nuv.url); return; }
-      await trocar(imagem, url, 'ceu-img', null, !soTamanho);
+      if (!ligado || !caixa) { if (!primeira) URL.revokeObjectURL(url); if (nuv?.url) URL.revokeObjectURL(nuv.url); return; }
+      if (!primeira) await trocar(imagem, url, 'ceu-img', null, !soTamanho);
       if (!ligado || !nuvens) { if (nuv?.url) URL.revokeObjectURL(nuv.url); return; }
       if (nuv) await trocarNuvens(nuv.url, nuv.d, !soTamanho);
       if (!ligado) return;
@@ -584,9 +597,9 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
     nuvens.append(cv);
     pintarNuvens(cv);
     const fim = () => { for (const a of antigas) { a._bmp?.close(); a.remove(); } };
-    if (fade && antigas.length && !UI.semMovimento()) {
+    if (fade && !UI.semMovimento()) { // a primeira vez (sem nuvens antes) entra rápido
       cv.style.opacity = '0';
-      const an = cv.animate([{ opacity: 0 }, { opacity: 1 }], { duration: dur, easing: 'ease-in-out', fill: 'forwards' });
+      const an = cv.animate([{ opacity: 0 }, { opacity: 1 }], { duration: antigas.length ? dur : 900, easing: 'ease-in-out', fill: 'forwards' });
       an.onfinish = () => { cv.style.opacity = ''; an.cancel(); fim(); };
     } else fim();
   }
@@ -690,7 +703,8 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
         g.fillStyle = rg; g.beginPath(); g.arc(x, y, raio, 0, Math.PI * 2); g.fill();
       }
       g.globalCompositeOperation = 'source-over';
-      brilhoCv.animate([{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: .6, offset: .45 }, { opacity: .95, offset: .7 }, { opacity: 0 }], { duration: 18000, easing: 'ease-in-out' });
+      const cv = brilhoCv, an = cv.animate([{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: .6, offset: .45 }, { opacity: .95, offset: .7 }, { opacity: 0 }], { duration: 18000, easing: 'ease-in-out' });
+      an.onfinish = () => { if (!cv.getAnimations().length) cv.width = cv.height = 0; }; // apagado: solta a memória da tela inteira
     }
     tBrilho = setTimeout(brilhoDoSol, 240000 + Math.random() * 240000); // de 4 a 8 min: o brilho de 18 s compõe a tela inteira a 60 qps
   }
@@ -739,7 +753,7 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
         g.globalAlpha = forca * s.b * (.78 + .22 * Math.sin(t * s.f + s.fase));
         const d = s.r * 5; g.drawImage(pontoSp, s.x - d / 2, s.y - d / 2, d, d);
       }
-      if (!quieto() && !brilho && fortes.length && agora > proxBrilho) {
+      if (!quieto() && document.hasFocus() && !brilho && fortes.length && agora > proxBrilho) { // atrás de um jogo, ninguém vê
         brilho = { s: fortes[Math.floor(Math.random() * fortes.length)], ini: agora, giro: (Math.random() - .5) * .3 };
         proxBrilho = agora + 4000 + Math.random() * 7000;
       }
@@ -769,14 +783,14 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
           tEstrelas = requestAnimationFrame(quadro); return;
         }
       }
-      tEstrelas = setTimeout(quadro, quieto() ? 2000 : brilho ? 33 : 250);
+      tEstrelas = setTimeout(quadro, quieto() ? 2000 : brilho ? 33 : document.hasFocus() ? 250 : 1000);
     };
     quadro();
   }
   /** C2: de 4 em 4 a 9 min, um bando de passarinhos ou um avião alto com rastro. Anima (30 qps) só enquanto passa. */
   function agendarVoo() {
     clearTimeout(tVoo);
-    tVoo = setTimeout(() => { if (!quieto()) voo(Math.random() < .6 ? 'bando' : 'aviao'); agendarVoo(); }, 240000 + Math.random() * 300000);
+    tVoo = setTimeout(() => { if (!quieto() && document.hasFocus()) voo(Math.random() < .6 ? 'bando' : 'aviao'); agendarVoo(); }, 240000 + Math.random() * 300000);
   }
   function voo(tipo) {
     if (!vooCv || !base) return;
@@ -787,7 +801,7 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
     const quadro = (agora) => {
       const p = (agora - ini) / dur;
       g.clearRect(0, 0, W, H);
-      if (p >= 1 || !ligado) return;
+      if (p >= 1 || !ligado) { if (vooCv === g.canvas) g.canvas.width = g.canvas.height = 0; return; } // passou: solta a memória
       const x = daEsq ? -60 + p * (W + 120) : W + 60 - p * (W + 120), dir = daEsq ? 1 : -1;
       if (tipo === 'bando') {
         const y = y0 + Math.sin(p * 7) * 5;

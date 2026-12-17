@@ -18,9 +18,13 @@ const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const corHex = (c, padrao) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c.toLowerCase() : padrao);
 /** Cor à mão: aplica enquanto arrasta (um quadro por vez, sem gravar) e grava ao soltar. */
 function ligarCor(inp, aoMudar) {
-  let q = 0;
-  inp.oninput = () => { if (!q) q = requestAnimationFrame(() => { q = 0; aoMudar(inp.value, false); }); };
-  inp.onchange = () => { cancelAnimationFrame(q); q = 0; aoMudar(inp.value, true); };
+  let q = 0, t = 0, gravada = inp.value;
+  const gravar = () => { clearTimeout(t); cancelAnimationFrame(q); q = 0; if (inp.value === gravada) return; gravada = inp.value; aoMudar(inp.value, true); };
+  // o "change" nem sempre chega (seletor fechado de outro jeito, app fechado com ele aberto): a cor escolhida ficava só
+  // na tela e voltava para a anterior quando o app abria de novo. Parou de mexer, grava.
+  inp.oninput = () => { if (!q) q = requestAnimationFrame(() => { q = 0; aoMudar(inp.value, false); }); clearTimeout(t); t = setTimeout(gravar, 700); };
+  inp.onchange = gravar;
+  inp.onblur = gravar;
 }
 /** Com o seletor de cor aberto, a caixa não pode ser refeita: o seletor fecha e a cor fica presa no primeiro clique. */
 const corAberta = (box) => { const a = document.activeElement; return !!a && a.type === 'color' && !!box?.contains(a); };
@@ -227,20 +231,44 @@ function gradValido(a) {
   return Array.isArray(a) && a.length >= 2 && a.length <= 3 && a.every((c) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)) ? a.map((c) => c.toLowerCase()) : null;
 }
 const gradCss = (a, ang = 90) => `linear-gradient(${ang}deg, ${a.join(', ')})`;
+// Degradê do nome: até 5 cores, ângulo e estilo. Pela rede vai "gn" com até 3 cores (versões antigas entendem)
+// e "gnx" com o resto: { c: todas as cores (se forem mais de 3), a: ângulo (se não for 90), e: 'f' faixas | 'r' repetido }.
+const gradNomeValido = (a) => Array.isArray(a) && a.length >= 2 && a.length <= 5 && a.every((c) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)) ? a.map((c) => c.toLowerCase()) : null;
+const angValido = (a) => Number.isFinite(a) && a >= 0 && a <= 360 ? Math.round(a) : 90;
+const ESTILOS_GRAD = [['', 'Suave'], ['f', 'Faixas'], ['r', 'Repetido']];
+function gnxValido(x) {
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return null;
+  const o = {}, c = gradNomeValido(x.c), a = angValido(x.a), e = ESTILOS_GRAD.some(([k]) => k && k === x.e) ? x.e : '';
+  if (c && c.length > 3) o.c = c;
+  if (a !== 90) o.a = a;
+  if (e) o.e = e;
+  return Object.keys(o).length ? o : null;
+}
+/** As 3 cores que vão no "gn": primeira, do meio e última. */
+const gradCompat = (c) => (c.length <= 3 ? c : [c[0], c[Math.floor(c.length / 2)], c.at(-1)]);
+/** O meu degradê do nome como vai pela rede. */
+function meuGnx() { const c = gradNomeValido(eu.gradNome); return c ? gnxValido({ c, a: eu.gradNomeAng, e: eu.gradNomeEstilo }) : null; }
+/** O CSS do degradê do nome: cores, ângulo e estilo. */
+function gradNomeCss(cores, ang = 90, est = '') {
+  if (est === 'f') { const n = cores.length; return `linear-gradient(${ang}deg, ${cores.map((c, i) => `${c} ${(i * 100 / n).toFixed(1)}% ${((i + 1) * 100 / n).toFixed(1)}%`).join(', ')})`; }
+  if (est === 'r') { const ida = [...cores, ...cores.slice(0, -1).reverse()]; return `repeating-linear-gradient(${ang}deg, ${ida.map((c, i) => `${c} ${(i * .55).toFixed(2)}em`).join(', ')})`; }
+  return gradCss(cores, ang);
+}
 function gradsDe(p) {
   if (!p) return {};
-  if (p.eu || p.id === eu.id) return { gn: gradValido(eu.gradNome), gp: gradValido(eu.gradPerfil) };
+  if (p.eu || p.id === eu.id) { const c = gradNomeValido(eu.gradNome); return { gn: c, gnx: c ? { c, a: angValido(eu.gradNomeAng), e: eu.gradNomeEstilo || '' } : null, gp: gradValido(eu.gradPerfil) }; }
   if (eu.calmo) return {}; // modo calmo: sem os gradientes dos outros
   const o = st.presenca.get(p.id) || eu.conhecidos?.[p.id] || {};
-  return { gn: gradValido(o.gn || p.gn), gp: gradValido(o.gp || p.gp) };
+  const gn = gradValido(o.gn || p.gn), x = gn ? gnxValido(o.gnx || p.gnx) : null;
+  return { gn: x?.c || gn, gnx: gn ? { c: x?.c || gn, a: x?.a ?? 90, e: x?.e || '' } : null, gp: gradValido(o.gp || p.gp) };
 }
 /** Nome com gradiente (se a pessoa escolheu um). */
 function pintarNome(e, p, noServidor = false) {
-  const g = gradsDe(p).gn;
+  const { gn: g, gnx } = gradsDe(p);
   e.classList.toggle('nome-grad', !!g);
   // no servidor, sem cor escolhida no nome, vale a cor do cargo mais alto
   if (noServidor) e.style.color = (!g && corDoCargo(p.eu ? eu.id : p.id)) || '';
-  if (g) e.style.setProperty('--gn', gradCss(g)); else e.style.removeProperty('--gn');
+  if (g) e.style.setProperty('--gn', gradNomeCss(gnx.c, gnx.a, gnx.e)); else e.style.removeProperty('--gn');
   const fonte = FONTES_NOME.find(([k]) => k && k === extrasDe(p).fn);
   e.style.fontFamily = fonte ? fonte[2] : '';
   e.style.fontSynthesis = fonte ? 'none' : ''; // Impact e cia. não têm negrito: o falso borrava diferente no claro e no escuro
@@ -299,6 +327,61 @@ function escolhedorCor(box, atual, aoEscolher, livrePadrao) {
   ligarCor(inp, (c, fim) => { atual = c; marcar(null); livre.classList.add('sel'); aoEscolher(c, fim); });
   livre.append(inp); box.append(livre);
 }
+/** Degradês prontos do nome: [nome, cores, ângulo, estilo]. */
+const GRADS_NOME = [...GRADS.map(([n, c]) => [n, c, 90, '']),
+  ['Aurora', ['#2bd2ff', '#2bff88', '#a65cff', '#2bd2ff'], 90, ''], ['Pôr do sol', ['#ff5f6d', '#ffc371', '#ff9a8b', '#7b4397'], 90, ''],
+  ['Neon', ['#ff3cac', '#784ba0', '#2b86c5'], 120, ''], ['Cromo', ['#8e9eab', '#ffffff', '#6d7b86', '#eef2f3'], 180, ''],
+  ['Lava', ['#ffb347', '#ff3d00', '#8b0000', '#ff7a00', '#ffd27f'], 75, ''], ['Bandeira', ['#1b8be0', '#ffd76a', '#2d8a14'], 90, 'f'],
+  ['Doce', ['#ff9ac8', '#ffffff', '#7fd8ff'], 45, 'r'], ['Oceano', ['#00c6ff', '#0072ff', '#00e5c0', '#0040a0'], 135, ''],
+];
+/** Escolhedor do degradê do nome: prontos, depois cores (2 a 5), ângulo e estilo. */
+function escolhedorGradNome(box, forcar = false) {
+  const foco = box?.contains(document.activeElement) && document.activeElement.classList.contains('grad-ang');
+  if (!box || corAberta(box) || (foco && !forcar)) return; // arrastando o ângulo: refazer a caixa soltaria o controle
+  box.replaceChildren();
+  const atual = gradNomeValido(eu.gradNome), ang = angValido(eu.gradNomeAng), est = eu.gradNomeEstilo || '';
+  const igual = (c, a, e) => atual && atual.join() === c.join() && ang === a && est === e;
+  const aplicar = (c, a, e, fim = true) => { eu.gradNome = c; eu.gradNomeAng = a; eu.gradNomeEstilo = e; mudouGrad(fim); if (fim) renderGradNome(true); };
+  const n = el('button', 'grad-am nenhum' + (!atual ? ' sel' : '')); n.type = 'button'; n.dataset.dica = 'Nenhum'; n.setAttribute('aria-label', 'Nenhum');
+  n.onclick = () => aplicar(null, 90, '');
+  box.append(n);
+  for (const [nome, cores, a, e] of GRADS_NOME) {
+    const b = el('button', 'grad-am' + (igual(cores, a, e) ? ' sel' : '')); b.type = 'button';
+    b.style.background = gradNomeCss(cores, a === 90 ? 135 : a, e); b.dataset.dica = nome; b.setAttribute('aria-label', nome);
+    b.onclick = () => aplicar([...cores], a, e);
+    box.append(b);
+  }
+  const ed = el('div', 'grad-editor');
+  const cores = atual ? [...atual] : ['#1b8be0', '#46b52a'];
+  const linhaCores = el('span', 'grad-livre' + (atual && !GRADS_NOME.some(([, c, a, e]) => igual(c, a, e)) ? ' sel' : ''));
+  cores.forEach((v, i) => {
+    const c = el('input'); c.type = 'color'; c.value = v; c.setAttribute('aria-label', 'Cor ' + (i + 1));
+    ligarCor(c, (v, fim) => { cores[i] = v; aplicar([...cores], ang, est, fim); });
+    linhaCores.append(c);
+  });
+  if (cores.length < 5) { const mais = botaoIcone('mais', 'Mais uma cor'); mais.classList.add('grad-mais'); mais.onclick = () => aplicar([...cores, cores.at(-1)], ang, est); linhaCores.append(mais); }
+  if (cores.length > 2) { const menos = botaoIcone('menos', 'Tirar a última cor'); menos.classList.add('grad-mais'); menos.onclick = () => aplicar(cores.slice(0, -1), ang, est); linhaCores.append(menos); }
+  ed.append(linhaCores);
+  // ângulo: a seta gira junto
+  const la = el('label', 'grad-ang-linha'), seta = el('span', 'grad-seta'), val = el('span', 'grad-ang-val', ang + '°');
+  seta.style.rotate = (ang - 90) + 'deg';
+  const r = el('input', 'grad-ang'); r.type = 'range'; r.min = 0; r.max = 360; r.step = 5; r.value = ang; r.setAttribute('aria-label', 'Ângulo');
+  r.oninput = () => { const a = +r.value; val.textContent = a + '°'; seta.style.rotate = (a - 90) + 'deg'; aplicar([...cores], a, est, false); };
+  r.onchange = () => aplicar([...cores], +r.value, est);
+  la.append(seta, r, val);
+  if (foco) queueMicrotask(() => r.focus());
+  ed.append(la);
+  const seg = el('div', 'segmentos grad-estilo');
+  for (const [k, nome] of ESTILOS_GRAD) {
+    const b = el('button', 'segmento' + (est === k ? ' sel' : ''), nome); b.type = 'button';
+    b.onclick = () => aplicar([...cores], ang, k);
+    seg.append(b);
+  }
+  ed.append(seg);
+  ed.classList.toggle('desligado', !atual);
+  box.append(ed);
+}
+const renderGradNome = (forcar) => escolhedorGradNome($('grad-nome'), forcar);
 function renderEfeitosNome() {
   escolhedorCor($('cfg-nome-contorno'), corFxValida(eu.nomeContorno), (c, fim) => { eu.nomeContorno = c; mudouGrad(fim); }, '#000000');
   escolhedorCor($('cfg-nome-sombra'), corFxValida(eu.nomeSombra), (c, fim) => { eu.nomeSombra = c; mudouGrad(fim); }, '#000000');
@@ -306,7 +389,7 @@ function renderEfeitosNome() {
 function renderGradientes() {
   renderEfeitosNome();
   if (!$('grad-nome')) return;
-  escolhedorGrad($('grad-nome'), gradValido(eu.gradNome), (g, fim) => { eu.gradNome = g; mudouGrad(fim); });
+  renderGradNome();
   escolhedorGrad($('grad-perfil'), gradValido(eu.gradPerfil), (g, fim) => { eu.gradPerfil = g; mudouGrad(fim); });
 }
 function mudouGrad(fim = true) {

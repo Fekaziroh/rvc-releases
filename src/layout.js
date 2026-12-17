@@ -260,10 +260,10 @@ function lembrarPessoa(p) {
   if (!p || p.status === 'inv') return;
   const c = eu.conhecidos[p.id];
   const dif = (k) => (c[k] || '') !== (p[k] || ''); // campo vazio e ausente contam igual (senão salvava a cada anúncio)
-  const novo = !c || ['nome', 'cor', 'fotoId', 'bio', 'formato', 'gn', 'gp', 'mo', 'fn', 'nct', 'nsb', 'ef', 'sm', 'pr', 'eb', 'bannerId'].some((k) => (k === 'gn' || k === 'gp' ? String(c[k] || '') !== String(p[k] || '') : dif(k))) || JSON.stringify(c.bp || null) !== JSON.stringify(p.bp || null) || (p.ver && c.ver !== p.ver) || (c.srvs || []).join() !== (p.srvs || []).join()
+  const novo = !c || ['nome', 'cor', 'fotoId', 'bio', 'formato', 'gn', 'gp', 'mo', 'fn', 'nct', 'nsb', 'ef', 'sm', 'pr', 'eb', 'bannerId'].some((k) => (k === 'gn' || k === 'gp' ? String(c[k] || '') !== String(p[k] || '') : dif(k))) || JSON.stringify(c.bp || null) !== JSON.stringify(p.bp || null) || JSON.stringify(c.gnx || null) !== JSON.stringify(p.gnx || null) || (p.ver && c.ver !== p.ver) || (c.srvs || []).join() !== (p.srvs || []).join()
     || JSON.stringify(c.col || []) !== JSON.stringify(p.col || []) || (c.nj || 0) !== (p.nj || 0) || !!c.tst !== !!p.tst || (c.dg || 0) !== (p.dg || 0) || (c.hl || 0) !== (p.hl || 0);
   // foto (o id dela; a imagem fica guardada à parte) e bio continuam aparecendo quando a pessoa sai
-  eu.conhecidos[p.id] = { nome: p.nome, cor: p.cor, visto: Date.now(), fotoId: p.fotoId || null, bio: p.bio || '', formato: p.formato || '', ...(p.gn ? { gn: p.gn } : {}), ...(p.gp ? { gp: p.gp } : {}), ...(p.mo ? { mo: p.mo } : {}), ...(p.eb ? { eb: p.eb } : {}), ...(p.bp ? { bp: p.bp } : {}), ...(p.fn ? { fn: p.fn } : {}), ...(p.nct ? { nct: p.nct } : {}), ...(p.nsb ? { nsb: p.nsb } : {}), ...(p.ef ? { ef: p.ef } : {}), ...(p.sm ? { sm: p.sm } : {}), ...(p.pr ? { pr: p.pr } : {}), ...(p.bannerId ? { bannerId: p.bannerId } : {}), ...(p.ver ? { ver: p.ver } : {}), ...(p.srvs?.length ? { srvs: p.srvs.slice(0, 20) } : {}),
+  eu.conhecidos[p.id] = { nome: p.nome, cor: p.cor, visto: Date.now(), fotoId: p.fotoId || null, bio: p.bio || '', formato: p.formato || '', ...(p.gn ? { gn: p.gn } : {}), ...(p.gnx ? { gnx: p.gnx } : {}), ...(p.gp ? { gp: p.gp } : {}), ...(p.mo ? { mo: p.mo } : {}), ...(p.eb ? { eb: p.eb } : {}), ...(p.bp ? { bp: p.bp } : {}), ...(p.fn ? { fn: p.fn } : {}), ...(p.nct ? { nct: p.nct } : {}), ...(p.nsb ? { nsb: p.nsb } : {}), ...(p.ef ? { ef: p.ef } : {}), ...(p.sm ? { sm: p.sm } : {}), ...(p.pr ? { pr: p.pr } : {}), ...(p.bannerId ? { bannerId: p.bannerId } : {}), ...(p.ver ? { ver: p.ver } : {}), ...(p.srvs?.length ? { srvs: p.srvs.slice(0, 20) } : {}),
     // o resto do perfil também fica quando a pessoa sai: coleção de jogos, insígnias (tempo de RVC!, horas ao vivo, tester)
     ...(p.col?.length ? { col: p.col.slice(0, COL_ANUNCIO).map((x) => [x[0], x[1]]) } : {}), ...(p.nj ? { nj: p.nj } : {}), ...(p.tst ? { tst: 1 } : {}), ...(p.dg ? { dg: p.dg } : {}), ...(p.hl ? { hl: p.hl } : {}), ...(c?.pk ? { pk: c.pk, pkDesde: c.pkDesde } : {}), ...(desdeQueVejo(c) ? { des: desdeQueVejo(c) } : {}) };
   if (typeof lembrarChave === 'function') lembrarChave(p.id, p.pk, eu.conhecidos[p.id]);
@@ -291,6 +291,7 @@ function conhecidosValidos(c) {
     o[id] = { nome: texto(v.nome, 32) || 'Sem nome', cor: corValida(v.cor), visto, fotoId: idFotoValido(v.fotoId), bio: texto(v.bio, 80), formato: formatoValido(v.formato) };
     const gn = gradValido(v.gn), gp = gradValido(v.gp);
     if (gn) o[id].gn = gn;
+    if (gn && gnxValido(v.gnx)) o[id].gnx = gnxValido(v.gnx);
     if (gp) o[id].gp = gp;
     if (molduraValida(v.mo)) o[id].mo = v.mo;
     if (fonteValida(v.fn)) o[id].fn = v.fn;
@@ -341,9 +342,11 @@ function limparTestesAntigos() {
 
 /** Offline = já esteve no grupo e não está anunciando agora (ou está invisível). */
 function offlineVisiveis() {
-  const on = new Set(pessoasVisiveis().map((p) => p.id));
+  const on = new Set(pessoasVisiveis().map((p) => p.id)), rec = recAtual();
+  // banido, ou tirado da lista depois da última vez que foi visto: some para todo mundo do servidor
+  const fora = (id, c) => rec?.ban?.includes(id) || (rec?.exp?.[id] && (c.visto || 0) <= rec.exp[id]);
   const lista = Object.entries(eu.conhecidos)
-    .filter(([id]) => !on.has(id) && id !== eu.id && (noGeral() || srvExtra(st.srv)?.vistos.includes(id)))
+    .filter(([id, c]) => !on.has(id) && id !== eu.id && (noGeral() || srvExtra(st.srv)?.vistos.includes(id)) && !fora(id, c))
     .map(([id, c]) => ({ id, ...c, offline: true }))
     .sort((a, b) => b.visto - a.visto);
   if (eu.nome && eu.status === 'inv') lista.unshift({ ...eu_comoPessoa(), offline: true, visto: Date.now() });

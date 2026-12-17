@@ -78,7 +78,7 @@ function depoisDaCamera() {
 function adicionarCam(par) {
   const t = st.cam?.getVideoTracks()[0];
   if (!t) return;
-  if (par.sCam) { par.sCam.replaceTrack(t); return; }
+  if (par.sCam) { par.sCam.replaceTrack(t).catch(() => {}); return; }
   par.sCam = par.pc.addTrack(t, st.camMsid);
 }
 /** Câmera: até 1,5 Mbps e 30 qps. Chamado no tique (depois que a conexão negociou). */
