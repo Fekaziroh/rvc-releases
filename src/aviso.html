@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="aero">
+<head>
+  <meta charset="utf-8">
+  <title>RVC!</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    /* janelinha de aviso estilo MSN: usa as cores do tema do app */
+    html, body { background: transparent !important; overflow: hidden; }
+    body::after { display: none; }
+    .toast { position: fixed; inset: 16px; border-radius: 12px; overflow: hidden; cursor: pointer; display: flex; flex-direction: column;
+      background: linear-gradient(180deg, var(--vidro-forte), color-mix(in srgb, var(--ceu-1) 70%, var(--vidro-forte)));
+      border: 1px solid color-mix(in srgb, var(--acento) 40%, var(--borda-vidro)); box-shadow: 0 4px 12px var(--sombra), inset 0 1px 0 var(--brilho);
+      transform: translateY(120%); transition: transform .45s cubic-bezier(.34,1.4,.64,1); }
+    .toast.ve { transform: none; }
+    .toast.sai { transform: translateY(120%); transition: transform .3s ease-in; }
+    .barra { height: 24px; flex-shrink: 0; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 9px; color: var(--btn-texto); font: 600 11.5px/1 var(--f-texto);
+      background: linear-gradient(180deg, var(--btn-1) 0 48%, var(--btn-2) 52%); border-bottom: 1px solid var(--btn-borda); }
+    .barra img { width: 14px; height: 14px; }
+    .barra .x { margin-left: auto; background: none; border: 0; color: inherit; font-size: 12px; opacity: .8; cursor: pointer; padding: 2px 4px; }
+    .corpo { flex: 1; min-height: 0; display: flex; gap: 10px; align-items: center; padding: 8px 12px; }
+    .corpo .txt { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .corpo b { font-size: 13.5px; color: var(--texto); }
+    .corpo span { font-size: 12.5px; color: var(--texto2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+    .lig { display: none; gap: 8px; margin-left: auto; flex: none; }
+    .toast.e-ligacao .lig { display: flex; }
+    .lig button { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: #fff; cursor: pointer; padding: 0; position: relative;
+      border: 1px solid rgba(0,0,0,.25); box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 2px 6px var(--sombra); }
+    .lig svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .lig .sim { border-color: var(--verde-escuro); background: linear-gradient(180deg, color-mix(in srgb, var(--verde) 55%, #fff) 0 48%, var(--verde) 52%); }
+    .lig .nao { border-color: color-mix(in srgb, var(--vivo) 70%, #000); background: linear-gradient(180deg, color-mix(in srgb, var(--vivo) 58%, #fff) 0 48%, var(--vivo) 52%); }
+    .lig .nao svg { transform: rotate(135deg); }
+    .gel .lig button { border: 0; }
+    .gel .lig .sim { background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--verde) 55%, #fff), var(--verde) 60%, var(--verde-escuro)); }
+    .gel .lig .nao { background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--vivo) 50%, #fff), var(--vivo) 60%, color-mix(in srgb, var(--vivo) 70%, #000)); }
+    .toast.e-ligacao #av { animation: halo 2.6s ease-in-out infinite; }
+    @keyframes halo { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--verde) 45%, transparent); } 50% { box-shadow: 0 0 16px 3px color-mix(in srgb, var(--verde) 45%, transparent); } }
+    .tempo { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; display: none; }
+    .toast.e-ligacao .tempo { display: block; }
+    .tempo b { display: block; height: 100%; transform-origin: left; background: var(--verde); }
+    .tempo b.corre { animation: desce 30s linear forwards; }
+    @keyframes desce { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+    .toast.cutucada .corpo { animation: treme .5s cubic-bezier(.36,.07,.19,.97) .3s; }
+    @keyframes treme { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
+    /* 14/12: mais suave, igual aos cartões do app: sem a barra colorida chapada e sem o brilho reto no meio dos botões */
+    .toast { border-radius: 18px; border-color: var(--borda-vidro); box-shadow: 0 6px 12px -6px var(--sombra), inset 0 1px 0 var(--brilho); }
+    .barra { height: 26px; padding: 4px 8px 0 13px; background: none; border: 0; color: var(--texto2); font-weight: 600; letter-spacing: .01em; }
+    .barra .x { width: 22px; height: 22px; padding: 0; border-radius: 50%; display: grid; place-items: center; transition: background .15s, opacity .15s; }
+    .barra .x:hover { opacity: 1; background: color-mix(in srgb, var(--texto) 10%, transparent); }
+    .corpo { padding: 2px 14px 10px; }
+    #av { border-radius: 30%; box-shadow: 0 4px 10px -4px var(--sombra); }
+    .lig button { border: 0; transition: transform .2s cubic-bezier(.34,1.5,.64,1), box-shadow .2s; }
+    .lig button:hover { transform: translateY(-1px) scale(1.06); }
+    .lig button:active { transform: scale(.94); }
+    .lig .sim { background: radial-gradient(120% 75% at 50% 0%, rgba(255,255,255,.5), transparent 62%), linear-gradient(180deg, color-mix(in srgb, var(--verde) 78%, #fff), var(--verde));
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 4px 10px -4px var(--verde); }
+    .lig .nao { background: radial-gradient(120% 75% at 50% 0%, rgba(255,255,255,.5), transparent 62%), linear-gradient(180deg, color-mix(in srgb, var(--vivo) 75%, #fff), var(--vivo));
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 4px 10px -4px var(--vivo); }
+    .tempo { left: 18px; right: 18px; bottom: 4px; border-radius: 3px; overflow: hidden; opacity: .6; }
+    /* o tempo que falta: um contorno que vai se fechando em volta da foto (no lugar da barrinha) */
+    .tempo, .toast.e-ligacao .tempo { display: none; }
+    .av-anel { position: relative; flex: none; display: grid; }
+    .anel { position: absolute; inset: -5px; width: calc(100% + 10px); height: calc(100% + 10px); overflow: visible; pointer-events: none; }
+    .anel rect { fill: none; stroke: var(--acento); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 0; opacity: .75; }
+    .toast.e-ligacao .anel rect { stroke: var(--verde); filter: drop-shadow(0 0 3px color-mix(in srgb, var(--verde) 70%, transparent)); }
+    .anel.corre rect { animation: fecha var(--dur, 6s) linear forwards; }
+    .toast:hover .anel rect { animation-play-state: paused; }
+    @keyframes fecha { to { stroke-dashoffset: 100; } }
+    /* ligação chegando: o aviso "vibra" como um celular (rajada curta, pausa) e o botão de atender chama */
+    .toast.e-ligacao.ve { animation: vibra 2.2s .5s infinite; }
+    .toast.e-ligacao.ve:hover { animation-play-state: paused; }
+    @keyframes vibra {
+      0%, 30%, 100% { translate: 0; rotate: 0deg; }
+      3% { translate: -3px 0; rotate: -.8deg; } 6% { translate: 3px 0; rotate: .8deg; } 9% { translate: -3px 0; rotate: -.6deg; }
+      12% { translate: 3px 0; rotate: .6deg; } 15% { translate: -2px 0; rotate: -.4deg; } 18% { translate: 2px 0; rotate: .4deg; }
+      21% { translate: -1px 0; rotate: 0deg; } 24% { translate: 1px 0; }
+    }
+    .lig .sim::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 0 color-mix(in srgb, var(--verde) 60%, transparent); }
+    .toast.e-ligacao.ve .lig .sim::after { animation: chama 2.2s .5s ease-out infinite; }
+    @keyframes chama { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--verde) 60%, transparent); } 40%, 100% { box-shadow: 0 0 0 12px transparent; } }
+    @media (prefers-reduced-motion: reduce) { .toast.e-ligacao.ve, .toast.e-ligacao.ve .lig .sim::after { animation: none; } }
+  </style>
+</head>
+<body>
+  <div class="toast" id="toast">
+    <div class="barra"><img id="ic" alt=""><span id="tit">RVC!</span><button class="x" id="x" type="button" aria-label="Fechar">✕</button></div>
+    <div class="corpo"><div class="av-anel"><div id="av" class="avatar p"></div><svg class="anel" id="anel" viewBox="0 0 100 100" preserveAspectRatio="none"><rect id="anel-r" x="2" y="2" width="96" height="96" rx="32" pathLength="100"/></svg></div><div class="txt"><b id="nome"></b><span id="texto"></span></div>
+      <div class="lig"><button class="nao" id="lig-nao" type="button" aria-label="Recusar"><svg viewBox="0 0 24 24"><use href="#tel"/></svg></button><button class="sim" id="lig-sim" type="button" aria-label="Atender"><svg viewBox="0 0 24 24"><use href="#tel"/></svg></button></div></div>
+    <div class="tempo"><b id="barra"></b></div>
+    <svg width="0" height="0" style="position:absolute"><symbol id="tel" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.6a2 2 0 0 1-.4 2.1L8.1 9.7a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.8.3 1.7.6 2.6.7a2 2 0 0 1 1.7 2Z"/></symbol></svg>
+  </div>
+  <script>
+    'use strict';
+    const T = window.__TAURI__, janela = T.window.getCurrentWindow();
+    const $ = (id) => document.getElementById(id);
+    let alvo = '', relogio = null;
+    function mostrar(d) {
+      if (!d) return;
+      alvo = String(d.alvo || '');
+      document.documentElement.dataset.tema = d.tema === 'grafite' ? 'escuro' : ['aero', 'aqua', 'claro', 'escuro'].includes(d.tema) ? d.tema : 'aero';
+      document.documentElement.classList.toggle('grafite', d.tema === 'grafite');
+      $('ic').src = `img/rvc-${['azul', 'branco', 'preto'].includes(d.icone) ? d.icone : 'azul'}-128.png`;
+      $('tit').textContent = d.titulo || 'RVC!';
+      $('nome').textContent = d.nome || '';
+      $('texto').textContent = d.texto || '';
+      const av = $('av');
+      av.className = 'avatar p' + (d.formato === 'redondo' ? ' redondo' : '');
+      av.style.setProperty('--cor', /^#[0-9a-f]{6}$/i.test(d.cor || '') ? d.cor : '#ffc857');
+      av.replaceChildren();
+      if (typeof d.foto === 'string' && /^data:image\/(jpeg|webp|gif);base64,/.test(d.foto)) { const i = document.createElement('img'); i.src = d.foto; i.alt = ''; av.append(i); }
+      else av.textContent = (d.nome || '?').trim().charAt(0).toUpperCase();
+      const t = $('toast');
+      t.classList.toggle('cutucada', !!d.cutucada);
+      t.classList.toggle('e-ligacao', !!d.chamada);
+      document.documentElement.classList.toggle('gel', !!d.gel);
+      $('anel-r').setAttribute('rx', d.formato === 'redondo' ? '48' : '32');
+      correAnel(d.chamada ? 30 : 6);
+      t.classList.remove('sai', 've'); void t.offsetWidth;
+      janela.show().catch(() => {});
+      requestAnimationFrame(() => t.classList.add('ve'));
+      clearTimeout(relogio);
+      if (!d.chamada) relogio = setTimeout(esconder, 6000); // ligação: fica até atender, recusar ou acabar o tempo
+      ligacao = !!d.chamada;
+    }
+    let ligacao = false;
+    function correAnel(seg) {
+      const a = $('anel'); a.style.setProperty('--dur', seg + 's');
+      a.classList.remove('corre'); void a.getBoundingClientRect(); a.classList.add('corre');
+    }
+    $('lig-sim').onclick = (e) => { e.stopPropagation(); T.core.invoke('aviso_acao', { acao: 'atender' }).catch(() => {}); };
+    $('lig-nao').onclick = (e) => { e.stopPropagation(); T.core.invoke('aviso_acao', { acao: 'recusar' }).catch(() => {}); esconder(); };
+    function esconder() {
+      clearTimeout(relogio);
+      $('toast').classList.add('sai');
+      setTimeout(() => janela.hide().catch(() => {}), 320);
+    }
+    $('toast').onclick = (e) => { if (e.target.id === 'x') return; T.core.invoke('aviso_clicado', { alvo }).catch(() => {}); };
+    $('x').onclick = (e) => { e.stopPropagation(); esconder(); };
+    $('toast').onmouseenter = () => clearTimeout(relogio);
+    $('toast').onmouseleave = () => { if (!ligacao) { relogio = setTimeout(esconder, 2500); correAnel(2.5); } };
+    T.event.listen('aviso-novo', (e) => mostrar(e.payload));
+    T.core.invoke('aviso_dados').then(mostrar).catch(() => {});
+    document.addEventListener('contextmenu', (e) => e.preventDefault());
+  </script>
+</body>
+</html>
