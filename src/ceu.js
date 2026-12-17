@@ -856,9 +856,12 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
       for (const dx of [0, tx.width, -tx.width]) { tg.beginPath(); tg.ellipse(x + dx, y, rx, ry, 0, 0, 7); tg.fill(); } // emenda sem corte
     }
     let x = 0, antes = performance.now();
+    let feitoParado = false; // parada, a névoa não muda: desenha uma vez e espera
     const passo = () => {
-      const agora = performance.now();
-      if (!quieto()) x = (x + (agora - antes) * W / 240000) % tx.width; // atravessa a tela em 4 min
+      const agora = performance.now(), q = quieto();
+      if (q && feitoParado) { antes = agora; return; }
+      feitoParado = q;
+      if (!q) x = (x + (agora - antes) * W / 240000) % tx.width; // atravessa a tela em 4 min
       antes = agora;
       g.clearRect(0, 0, W, H);
       g.drawImage(tx, -x, H - tx.height); g.drawImage(tx, tx.width - x, H - tx.height);
@@ -913,10 +916,13 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
     const n = Math.round((W * H) / 1500 * forca);
     gotas = Array.from({ length: n }, () => novaGota(W, H, true));
     vidro = Array.from({ length: Math.round(W * H / 16000 * forca) }, () => novaGotaVidro(W, H));
+    let feitoParado = false;
     const quadro = () => {
+      const anda = !quieto();
+      if (!anda && feitoParado) { tChuva = setTimeout(quadro, 1000); return; } // parada, a imagem é a mesma: não redesenha
+      feitoParado = !anda;
       g.setTransform(s, 0, 0, s, 0, 0);
       g.clearRect(0, 0, W, H);
-      const anda = !quieto();
       if (!parado()) { // "Céu mexendo" desligado: sem chuva caindo parada no ar
         g.save(); g.translate(W / 2, H / 2); g.rotate(ANG); g.translate(-W / 2, -H / 2);
         for (const q of gotas) {

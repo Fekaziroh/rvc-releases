@@ -185,6 +185,7 @@ function atualizarSobrepor() {
 /** Chamado pelo medidor de voz: acende quem está falando na sobreposição. */
 const falandoAgora = new Set();
 function sobreporFalando(id, falando) {
+  if (falandoAgora.has(id) === falando) return; // o medidor chama a cada 120 ms: só mexe na página quando muda
   if (falando) falandoAgora.add(id); else falandoAgora.delete(id);
   document.querySelector(`.sobrepor > [data-id="${CSS.escape(id)}"]`)?.classList.toggle('falando', falando);
 }

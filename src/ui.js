@@ -130,7 +130,7 @@ const UI = (() => {
     o.animate([{ transform: 'scale(.08)', opacity: .6 }, { opacity: .38, offset: .45 }, { transform: 'scale(1)', opacity: 0 }], { duration: 640, easing: SUAVE }).finished.then(() => caixa.remove(), () => caixa.remove());
   }, { passive: true });
   // luz que segue o mouse: um reflexo de vidro sob o ponteiro e a borda acesa do lado dele (só com o mouse em cima e mexendo)
-  const LUZ_ALVOS = '.cart, .btn:not(.fantasma):not(.pequeno), .cartao-sala, .membro.vidro, .ini-pilula .srv, .ini-pilula .ic, .dlg-config .tema-opcao, .cartao-cfg, .gota:not(.desligado)';
+  const LUZ_ALVOS = '.cart, .conv-item, .cartao-voz, .cartao-perfil, .paleta, .btn:not(.fantasma):not(.pequeno), .cartao-sala, .membro.vidro, .ini-pilula .srv, .ini-pilula .ic, .dlg-config .tema-opcao, .cartao-cfg, .gota:not(.desligado)';
   let luzAlvo = null, luzQuadro = 0, luzX = 0, luzY = 0;
   document.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse' || semMovimento()) return;

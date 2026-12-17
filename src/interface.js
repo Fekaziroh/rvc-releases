@@ -916,12 +916,12 @@ function dicaPing() {
 
 function renderRotulos() {
   for (const box of st.midia.values()) {
-    if (box._visor) { const v = box._visor; box._rotulo.textContent = (box._par ? box._par.nome : 'Você') + (v.w ? ` · ${v.w}×${v.h} · ${v.fps} qps · ${fmt(v.mbps)} Mbps` : v.erro ? ' · ' + v.erro : ' · conectando…'); continue; }
+    if (box._visor) { const v = box._visor; const t = (box._par ? box._par.nome : 'Você') + (v.w ? ` · ${v.w}×${v.h} · ${v.fps} qps · ${fmt(v.mbps)} Mbps` : v.erro ? ' · ' + v.erro : ' · conectando…'); if (box._rotulo.textContent !== t) box._rotulo.textContent = t; continue; }
     if (!box._rotulo || !box._par) continue;
     const r = box._par.stats?.receb;
     let t = box._par.nome;
     if (r) t += ` · ${r.w || '–'}×${r.h || '–'} · ${r.fps ?? '–'} qps · ${fmt(r.mbps)} Mbps · ${r.codec || ''}`;
-    box._rotulo.textContent = t;
+    if (box._rotulo.textContent !== t) box._rotulo.textContent = t; // igual ao anterior: não refaz o texto
   }
 }
 

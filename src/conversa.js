@@ -1882,7 +1882,7 @@ function desenharPainel(box, id) {
   box._conv0 = id;
   if (trocou) box._limite = LIMITE_INICIAL; // abrir a conversa desenha só o fim (antes: 200 de uma vez, engasgava)
   // outra conversa: as mensagens chegam deslizando de leve (não na primeira vez que o painel aparece)
-  if (trocou && box._jaMostrou) UI.animar(box._msgs, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: UI.SUAVE });
+  if (trocou && box._jaMostrou) { UI.animar(box._msgs, [{ opacity: 0, filter: 'blur(2px)' }, { opacity: 1, filter: 'none' }], { duration: 260, easing: UI.SUAVE }); box._entrar = true; }
   box._jaMostrou = true;
   box._campo.placeholder = id.startsWith('s:') ? `Mensagem no ${nomeSala(id.slice(2))}` : id.startsWith('g:') ? `Mensagem em ${eu.dms[id]?.nome || 'grupo'}` : `Mensagem para ${st.presenca.get(id.slice(2))?.nome || eu.dms[id.slice(2)]?.nome || 'ela'}`;
   // canal excluído enquanto a pessoa estava nele (ou com o chat aberto)
@@ -1968,6 +1968,14 @@ function desenharPainel(box, id) {
   if (foco?.isConnected) { foco.focus({ preventScroll: true }); foco.setSelectionRange(...sel); }
   lista.scrollTop = noFim ? lista.scrollHeight : topo;
   box._colar = noFim;
+  // outra conversa: as últimas mensagens sobem uma atrás da outra, de baixo para cima (só as que se vê)
+  if (box._entrar) {
+    box._entrar = false;
+    if (!UI.semMovimento()) {
+      const vis = [...lista.children].filter((x) => x.offsetTop + x.offsetHeight > lista.scrollTop).slice(-8).reverse();
+      vis.forEach((x, i) => UI.animar(x, [{ opacity: 0, transform: 'translateY(14px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: i * 28, easing: UI.MOLA, fill: 'backwards' }));
+    }
+  }
   // a linha das novas aparece pela primeira vez: a conversa abre nela (se estiver acima do que se vê)
   const ln = novasDe && box._novasRolou !== novasDe ? lista.querySelector('.linha-novas') : null;
   if (ln) {

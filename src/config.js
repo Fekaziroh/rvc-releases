@@ -1787,7 +1787,12 @@ function ligarBotoes() {
       const f = await escolherFonteNativa();
       $('dlg-tela').classList.remove('oculto');
       if (!st.nativo || !st.sala) return; // saiu da sala com o seletor aberto
-      if (f) { st.fonteSel = f; await iniciarCapturaNativa(); textoSomNativo(); renderOpcoesTela(); }
+      if (!f) return;
+      st.fonteSel = f; st.soAudio = !!f.soAudio;
+      const ok = await iniciarCapturaNativa();
+      // trocou por um programa (só o som): sem prévia para ver, começa direto, como ao escolher pela primeira vez
+      if (ok && st.soAudio) { st.somPc = true; await ligarSomNativo(); if ($('dlg-tela').open) $('dlg-tela').close(st.sala && st.nativo ? 'ok' : 'cancelar'); return; }
+      textoSomNativo(); renderOpcoesTela();
       return;
     }
     const s = await escolherFonte();

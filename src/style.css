@@ -2483,8 +2483,8 @@ button:hover > .icone-svg[data-ic="figurinha"] { animation: ic-descola .45s var(
 #dlg-tag .sub { margin: -10px 0 0; font-size: 13px; color: var(--texto2); }
 #dlg-tag .tag-erro:empty { display: none; }
 
-/* ======================= liquid glass =======================
-   Inspirado no vidro da Apple, pintado (sem desfoque ao vivo nos painéis): aro com reflexo nas
+/* ======================= tema Vidro =======================
+   Vidro pintado (sem desfoque ao vivo nos painéis): aro com reflexo nas
    bordas, luz no alto, cantos maiores, botões em cápsula e o escolhido numa lente clara. */
 :root {
   --r: 22px; --r-btn: 999px; --r-campo: 14px;
@@ -2523,7 +2523,7 @@ dialog { border-radius: 26px; }
 :root:not(.botoes-gel) .btn.primario {
   background: radial-gradient(90% 60% at 50% 0%, rgba(255,255,255,.4), transparent 70%), linear-gradient(180deg, var(--btn-1), var(--btn-2));
   box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 0 rgba(255,255,255,.2), 0 4px 12px -2px var(--sombra); }
-/* títulos mais finos e apertados, como no macOS */
+/* títulos mais finos e apertados */
 h1, h2, .cab-meio h1 { letter-spacing: -.015em; }
 
 .campo-chave { width: 170px; padding: 6px 10px; border-radius: var(--r-campo); border: 1px solid var(--borda-vidro); background: var(--vidro-campo); color: var(--texto); font: inherit; font-size: 13px; }

@@ -2,7 +2,7 @@
 // Fundos "cenário" e a luz que segue o mouse.
 // - Colina: o céu de dia do fundo Céu e uma colina com relevo, grama, luz e névoa (desenho nosso, no clima do
 //   papel de parede do Windows XP). Desenhada uma vez pela placa de vídeo.
-// - Onda XMB: o fundo do menu do PSP, na cor do mês. Anima devagar (20 qps, resolução cheia) e para escondido,
+// - Onda: faixas de luz lisas, na cor do mês. Anima devagar (20 qps, resolução cheia) e para escondido,
 //   no modo calmo ou com "Fundo mexendo" desligado.
 // - Rastro do mouse: bolhinhas e brilhos atrás dos painéis; só anima enquanto o mouse mexe.
 
@@ -204,7 +204,7 @@ void main(){
     if (camadas.length) { tPasso = performance.now(); tMov ||= requestAnimationFrame(moverColina); }
   }
 
-  // ------------------------------------------------------------ Onda XMB: faixas de luz lisas, com brilho, na cor do mês
+  // ------------------------------------------------------------ Onda: faixas de luz lisas, com brilho, na cor do mês
   const FRAG_XMB = `
 uniform vec2 R; uniform float t, matiz;
 vec3 hsv(float h, float s, float v){ vec3 k = clamp(abs(mod(h * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.); return v * mix(vec3(1.), k, s); }
@@ -290,9 +290,9 @@ function fazerRastro(alvo) {
   // cor do rastro (luz e brilhos): o brilho em volta é a cor, o miolo é ela bem clara
   let brilhoC = [120, 200, 255], miolo = [235, 250, 255];
   const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a.toFixed(3)})`; // fio: pontos recentes do mouse (para a luz)
-  let cv = null, g = null, parts = [], anim = 0, ux = null, uy = null, dpr = 1;
+  let cv = null, g = null, parts = [], anim = 0, ux = null, uy = null, dpr = 1, sujo = null;
   const MAX = 46;
-  function tamanho() { dpr = Math.min(2, devicePixelRatio || 1); cv.width = (alvo ? alvo.clientWidth : innerWidth) * dpr; cv.height = (alvo ? alvo.clientHeight : innerHeight) * dpr; }
+  function tamanho() { sujo = null; dpr = Math.min(2, devicePixelRatio || 1); cv.width = (alvo ? alvo.clientWidth : innerWidth) * dpr; cv.height = (alvo ? alvo.clientHeight : innerHeight) * dpr; }
   function nascer(x, y) {
     if (parts.length >= MAX) parts.shift();
     const bolha = tipo === 'bolhas' ? Math.random() < .55 : false, folha = tipo === 'folhas';
@@ -306,7 +306,8 @@ function fazerRastro(alvo) {
     anim = 0;
     if (!cv) return;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.clearRect(0, 0, cv.width / dpr, cv.height / dpr);
+    // apaga só onde o quadro anterior desenhou (a tela inteira a cada quadro custava à toa)
+    if (sujo) g.clearRect(sujo[0], sujo[1], sujo[2] - sujo[0], sujo[3] - sujo[1]);
     parts = parts.filter((p) => agora - p.ini < p.vida);
     // luz: o fio dos últimos 0,32 s, mais fino e apagado na ponta, somado à cor de trás (brilha)
     fio = fio.filter((q) => agora - q.t < 110);
@@ -351,6 +352,10 @@ function fazerRastro(alvo) {
         g.restore();
       }
     }
+    sujo = null;
+    const marca = (x, y, m) => { if (!sujo) sujo = [x - m, y - m, x + m, y + m]; else { sujo[0] = Math.min(sujo[0], x - m); sujo[1] = Math.min(sujo[1], y - m); sujo[2] = Math.max(sujo[2], x + m); sujo[3] = Math.max(sujo[3], y + m); } };
+    if (fio.length > 1) for (const q of fio) marca(q.x, q.y, 18);
+    for (const p of parts) marca(p.x, p.y, p.r * 6 + 10);
     if (parts.length || fio.length > 1) anim = requestAnimationFrame(quadro);
   }
   function mover(x, y) {

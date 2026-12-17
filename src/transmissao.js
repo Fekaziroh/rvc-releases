@@ -245,7 +245,20 @@ function escolherFonteNativa() {
   });
 }
 
-async function iniciarCapturaNativa() {
+/** Abre (ou reabre) a captura. Pedidos seguidos (vários cliques em qualidade) não correm juntos:
+ *  enquanto um abre, o próximo espera e só o último é refeito, com o que estiver escolhido no fim. */
+let capturaAbrindo = null, capturaDeNovo = false;
+function iniciarCapturaNativa() {
+  if (capturaAbrindo) { capturaDeNovo = true; return capturaAbrindo; }
+  capturaAbrindo = (async () => {
+    let r;
+    do { capturaDeNovo = false; r = await iniciarCapturaJa(); } while (capturaDeNovo && r);
+    return r;
+  })().finally(() => { capturaAbrindo = null; });
+  return capturaAbrindo;
+}
+async function iniciarCapturaJa() {
+  if (!st.fonteSel) return false;
   const q = QUALIDADES[eu.qualidade] || QUALIDADES['1080'];
   const hevc = querHevc();
   // só o áudio: a imagem vai mínima (quem tem versão antiga ainda vê a janela, parada)
@@ -998,7 +1011,7 @@ function medirVolumes() {
     sobreporFalando(id, falando);
   }
   // fora de sala (ou sem ninguém medindo): nenhuma aura fica acesa
-  if (!st.sala) for (const a of document.querySelectorAll('.avatar.falando[data-fala]')) a.classList.remove('falando');
+  if (!st.sala) { for (const a of document.querySelectorAll('.avatar.falando[data-fala]')) a.classList.remove('falando'); falandoAgora.clear(); }
 }
 
 // ------------------------------------------------------------ estatísticas
@@ -1016,15 +1029,19 @@ async function coletar(par) {
     info.caminho = caminhoDe(info.endereco);
     if (pair.currentRoundTripTime != null) info.ms = Math.round(pair.currentRoundTripTime * 1000);
   }
+  // a câmera vai e vem pelo mesmo par: os números da live são só os da tela (antes, o último lido ganhava)
+  let camMid = null, camTrilha = null;
+  try { camMid = par.sCam ? par.pc.getTransceivers().find((x) => x.sender === par.sCam)?.mid ?? null : null; } catch {}
+  if (par.remoto?.cam) camTrilha = par.streams.get(par.remoto.cam)?.getVideoTracks()[0]?.id || null;
   r.forEach((s) => {
-    if (s.type === 'outbound-rtp' && s.kind === 'video') {
+    if (s.type === 'outbound-rtp' && s.kind === 'video' && (camMid == null || s.mid !== camMid)) {
       info.envio = {
         bytes: s.bytesSent, t: s.timestamp, w: s.frameWidth, h: s.frameHeight, fps: s.framesPerSecond,
         enc: s.encoderImplementation, hw: s.powerEfficientEncoder, lim: s.qualityLimitationReason,
         codec: r.get(s.codecId)?.mimeType?.replace('video/', ''),
       };
     }
-    if (s.type === 'inbound-rtp' && s.kind === 'video' && (s.bytesReceived || 0) > 0) {
+    if (s.type === 'inbound-rtp' && s.kind === 'video' && (s.bytesReceived || 0) > 0 && (!camTrilha || s.trackIdentifier !== camTrilha)) {
       info.receb = {
         bytes: s.bytesReceived, t: s.timestamp, w: s.frameWidth, h: s.frameHeight, fps: s.framesPerSecond,
         dec: s.decoderImplementation, hw: s.powerEfficientDecoder, codec: r.get(s.codecId)?.mimeType?.replace('video/', ''),

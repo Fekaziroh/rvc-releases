@@ -179,7 +179,11 @@ function mostrarSecSrv(sec) {
   for (const s of $('dlg-servidor').querySelectorAll('.config-sec')) {
     const mostrar = s.dataset.srv === sec;
     if (mostrar) { s.classList.add('entrando'); setTimeout(() => s.classList.remove('entrando'), 600); }
-    if (mostrar && s.classList.contains('oculto')) UI.animar(s, [{ opacity: 0, transform: `translateY(${14 * dir}px)` }, { opacity: 1, transform: 'none' }], { duration: 300, easing: UI.SUAVE });
+    // igual às Configurações: desliza do lado certo, desfoca de leve e as partes entram em onda
+    if (mostrar && s.classList.contains('oculto')) {
+      requestAnimationFrame(() => ondaEntrada(s.querySelectorAll(':scope > :not(h2)'), 40, 45, true));
+      UI.animar(s, [{ opacity: 0, transform: `translateY(${18 * dir}px) scale(.985)`, filter: 'blur(3px)' }, { opacity: 1, filter: 'blur(0)', offset: .6 }, { opacity: 1, transform: 'none', filter: 'none' }], { duration: 380, easing: UI.SUAVE });
+    }
     s.classList.toggle('oculto', !mostrar);
   }
   renderCfgServidor();
