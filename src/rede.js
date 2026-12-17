@@ -143,6 +143,13 @@ async function iniciar() {
   eu.ptt = pttValido(eu.ptt);
   eu.colunas = colunasValidas(eu.colunas);
   eu.divSalas = fracaoSalas(eu.divSalas);
+  // volume de cada pessoa (0 a 200%) fica de uma vez para a outra
+  eu.volPes = Object.fromEntries(Object.entries(eu.volPes && typeof eu.volPes === 'object' && !Array.isArray(eu.volPes) ? eu.volPes : {})
+    .filter(([k, v]) => idOk(k) && Number.isFinite(v) && v >= 0 && v <= 200 && v !== 100).slice(-200));
+  Object.assign(st.volumes, eu.volPes);
+  eu.volTela = Object.fromEntries(Object.entries(eu.volTela && typeof eu.volTela === 'object' && !Array.isArray(eu.volTela) ? eu.volTela : {})
+    .filter(([k, v]) => idOk(k) && Number.isFinite(v) && v >= 0 && v < 100).slice(-200));
+  Object.assign(st.volumesTela, eu.volTela);
   eu.conhecidos = conhecidosValidos(eu.conhecidos);
   eu.amizade = amizadeValida(eu.amizade);
   eu.codigoGrupo = codigoGrupoValido(eu.codigoGrupo);
@@ -1146,7 +1153,7 @@ function alternarSurdo() {
 
 /** "Silenciar áudio" (todo mundo) e "Silenciar só para mim" (uma pessoa). */
 function aplicarSilencios() {
-  for (const a of $('audios').children) a.muted = st.surdo || st.silenciados.has(a.dataset.par);
+  for (const a of $('audios').children) aplicarVolumePar(a);
   for (const box of st.midia.values()) if (box._video && box._par) box._video.muted = st.surdo || st.silenciados.has(box._par.id);
 }
 

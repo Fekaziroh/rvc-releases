@@ -609,7 +609,7 @@ function criarTileNativo({ par, ip, porta, chave, diretos = [] }) {
     vol.type = 'range'; vol.min = 0; vol.max = 100; vol.value = st.volumesTela[par.id] ?? 100;
     vol.title = 'Volume do som da transmissão';
     visor.definirVolume(vol.value / 100);
-    vol.oninput = () => { visor.definirVolume(vol.value / 100); st.volumesTela[par.id] = +vol.value; };
+    vol.oninput = () => { visor.definirVolume(vol.value / 100); st.volumesTela[par.id] = +vol.value; guardarVolumeTela(par.id, +vol.value); };
     ctrl.append(grupoVolume(vol));
   }
   const fs = el('button', 'icone'); fs.append(icone('telaCheia'));
@@ -828,7 +828,7 @@ function atualizarMidia() {
   }
 
   for (const [k, e] of st.midia) {
-    if (!quer.has(k)) { e._visor?.fechar(); e.remove(); st.midia.delete(k); }
+    if (!quer.has(k)) { e._visor?.fechar(); e._fecharAudio?.(); e.remove(); st.midia.delete(k); }
   }
   for (const [k, q] of quer) {
     if (st.midia.has(k)) { if (q.tipo === 'nativo') marcarSoAudio(st.midia.get(k)); continue; }
@@ -843,14 +843,35 @@ function atualizarMidia() {
   $('divisor-telas').classList.toggle('oculto', !$('telas').children.length);
 }
 
+/** Volume da live de cada pessoa fica guardado (100% não precisa). */
+function guardarVolumeTela(id, v) {
+  if (!idOk(id)) return;
+  if (v >= 100) delete eu.volTela[id]; else eu.volTela[id] = v;
+  salvarEmBreve();
+}
+/** Volume de quem fala: até 100% no próprio áudio; acima disso (até 200%) passa por um ganho (o áudio fica mudo, só mantendo o som vivo). */
+let ctxVozes = null;
+function aplicarVolumePar(a) {
+  const id = a.dataset.par, v = st.volumes[id] ?? 100, mudo = st.surdo || st.silenciados.has(id);
+  if (v > 100 && !a._ganho && a.srcObject) {
+    try {
+      if (!ctxVozes) { ctxVozes = new AudioContext({ latencyHint: 'interactive' }); if (eu.saida) ctxVozes.setSinkId?.(eu.saida).catch(() => {}); }
+      ctxVozes.resume().catch(() => {});
+      const src = ctxVozes.createMediaStreamSource(a.srcObject), g = ctxVozes.createGain();
+      src.connect(g); g.connect(ctxVozes.destination);
+      a._ganho = g; a._fecharAudio = () => { try { src.disconnect(); g.disconnect(); } catch {} };
+    } catch (e) { registrar('aviso', 'volume acima de 100%: ' + e); }
+  }
+  if (a._ganho) { a.muted = true; a.volume = 1; a._ganho.gain.value = mudo ? 0 : v / 100; }
+  else { a.muted = mudo; a.volume = Math.min(1, v / 100); }
+}
 function criarAudio({ s, par }) {
   const a = el('audio');
   a.autoplay = true;
   a.srcObject = s;
-  a.volume = Math.min(1, (st.volumes[par.id] ?? 100) / 100);
   if (eu.saida) a.setSinkId?.(eu.saida).catch(() => {});
-  a.muted = st.surdo || st.silenciados.has(par.id);
   a.dataset.par = par.id;
+  aplicarVolumePar(a);
   $('audios').append(a);
   a.play().catch(() => {});
   medir('par:' + par.id, s);
@@ -874,7 +895,7 @@ function criarTile({ s, par }) {
     const vol = el('input');
     vol.type = 'range'; vol.min = 0; vol.max = 100; vol.value = st.volumesTela[par.id] ?? 100;
     vol.title = 'Volume do som da transmissão';
-    vol.oninput = () => { v.volume = vol.value / 100; st.volumesTela[par.id] = +vol.value; };
+    vol.oninput = () => { v.volume = vol.value / 100; st.volumesTela[par.id] = +vol.value; guardarVolumeTela(par.id, +vol.value); };
     ctrl.append(grupoVolume(vol));
   }
   const fs = el('button', 'icone'); fs.append(icone('telaCheia'));

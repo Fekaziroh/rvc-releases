@@ -609,7 +609,15 @@ function verAgendadas() {
   if (!venceu.length) return;
   eu.agendadas = l.filter((a) => a.ate > agora);
   salvarEmBreve(); marcarAgendadas();
-  for (const a of venceu) enviarMsg(a.conv, a.txt).catch((e) => registrar('aviso', 'agendada: ' + e));
+  for (const a of venceu) {
+    // o app estava fechado na hora: não manda atrasado; volta para o rascunho da conversa
+    if (agora - a.ate > 10 * 60e3) {
+      guardarRascunho(a.conv, [rascunho(a.conv), a.txt].filter(Boolean).join('\n'));
+      aviso(eu.idioma === 'en' ? 'A scheduled message was not sent (the app was closed). It is back in the draft.' : 'Uma mensagem agendada não foi enviada (o app estava fechado). Ela voltou para o rascunho.');
+      continue;
+    }
+    enviarMsg(a.conv, a.txt).catch((e) => registrar('aviso', 'agendada: ' + e));
+  }
 }
 
 /** Chamado a cada 15 s (rede.js): os lembretes que venceram. */
@@ -697,7 +705,13 @@ function renderPendentes(box) {
   }));
 }
 function irParaMsg(box, msgId) {
-  const alvo = box._msgs.querySelector(`.msg[data-id="${CSS.escape(msgId)}"]`);
+  const sel = `.msg[data-id="${CSS.escape(msgId)}"]`;
+  let alvo = box._msgs.querySelector(sel);
+  // a lista mostra só as últimas: se a mensagem está carregada mas fora da tela, abre o bastante para ela aparecer
+  if (!alvo && box._conv) {
+    const c = convs.get(box._conv), pos = c ? c.msgs.findIndex((m) => m.id === msgId) : -1;
+    if (pos >= 0) { box._limite = Math.max(box._limite || 0, c.msgs.length - pos + 20); desenharPainel(box, box._conv); alvo = box._msgs.querySelector(sel); }
+  }
   if (!alvo) { aviso('Essa mensagem não está mais no histórico.'); return; }
   alvo.scrollIntoView({ block: 'center', behavior: UI.semMovimento() ? 'auto' : 'smooth' });
   alvo.classList.remove('destacada'); void alvo.offsetWidth; alvo.classList.add('destacada');
@@ -1380,23 +1394,7 @@ function montarPainel(box) {
     }
     if (!pend.length) enviarMsg(conv, t, null, resp ? { resp } : {});
   };
-  // Ctrl+B / Ctrl+I / Ctrl+U: negrito, itálico e sublinhado em volta do que está selecionado
-  campo.addEventListener('keydown', (e) => {
-    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
-    const marca = { b: '**', i: '*', u: '__' }[e.key.toLowerCase()];
-    if (!marca) return;
-    e.preventDefault();
-    const { selectionStart: a, selectionEnd: b } = campo, sel = campo.value.slice(a, b);
-    // já está marcado: tira
-    if (campo.value.slice(a - marca.length, a) === marca && campo.value.slice(b, b + marca.length) === marca) {
-      campo.setRangeText(sel, a - marca.length, b + marca.length, 'select');
-    } else {
-      campo.setRangeText(marca + sel + marca, a, b, 'end');
-      if (!sel) campo.selectionStart = campo.selectionEnd = a + marca.length;
-      else { campo.selectionStart = a + marca.length; campo.selectionEnd = b + marca.length; }
-    }
-    campo.dispatchEvent(new Event('input'));
-  });
+  atalhosMarca(campo);
   // ↑ com o campo vazio: edita a sua última mensagem
   campo.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowUp' || campo.value || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || box._pend.length) return;
@@ -1765,6 +1763,26 @@ function ligarEmojiRapido(campo, box, conv) {
   campo.addEventListener('blur', () => setTimeout(fechar, 120));
 }
 
+/** Ctrl+B / Ctrl+I / Ctrl+U: negrito, itálico e sublinhado em volta do que está selecionado (no campo e ao editar). */
+function atalhosMarca(campo) {
+  campo.addEventListener('keydown', (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+    const marca = { b: '**', i: '*', u: '__' }[e.key.toLowerCase()];
+    if (!marca) return;
+    e.preventDefault();
+    const { selectionStart: a, selectionEnd: b } = campo, sel = campo.value.slice(a, b);
+    // já está marcado: tira
+    if (campo.value.slice(a - marca.length, a) === marca && campo.value.slice(b, b + marca.length) === marca) {
+      campo.setRangeText(sel, a - marca.length, b + marca.length, 'select');
+    } else {
+      campo.setRangeText(marca + sel + marca, a, b, 'end');
+      if (!sel) campo.selectionStart = campo.selectionEnd = a + marca.length;
+      else { campo.selectionStart = a + marca.length; campo.selectionEnd = b + marca.length; }
+    }
+    campo.dispatchEvent(new Event('input'));
+  });
+}
+
 function botaoIcone(nome, titulo) {
   const b = el('button', 'gota sem-borda'); b.type = 'button';
   b.append(icone(nome)); b.title = titulo; b.setAttribute('aria-label', titulo);
@@ -2052,6 +2070,7 @@ function editarNaTela(d, id, m) {
   if (!p) return;
   const campo = el('textarea', 'editar-msg'); campo.value = semTokensEmoji(m.txt); campo.maxLength = MAX_TEXTO;
   const dica = el('span', 'sub', 'Enter salva · Esc cancela');
+  atalhosMarca(campo);
   p.replaceWith(campo); campo.after(dica);
   campo.style.height = Math.min(160, campo.scrollHeight + 2) + 'px';
   campo.focus(); campo.setSelectionRange(campo.value.length, campo.value.length);
@@ -2378,7 +2397,38 @@ async function abrirMidias(conv) {
     b.onclick = () => { dlg.close(); if (a.mime.startsWith('image/') && tem) abrirImagem(a, m); else { const box = [...document.querySelectorAll('.conversa')].find((x) => x._conv === conv && x.offsetParent); if (box) irParaMsg(box, m.id); } };
     grade.append(b);
   }
-  f.append(x, el('h2', '', 'Mídias'), grade);
+  // abas: mídias, arquivos (documentos, áudios e o resto) e links
+  const irMsg = (m) => { dlg.close(); const box = [...document.querySelectorAll('.conversa')].find((y) => y._conv === conv && y.offsetParent); if (box) irParaMsg(box, m.id); };
+  const quando = (m) => new Date(m.ts).toLocaleDateString(local(), { day: '2-digit', month: '2-digit', year: '2-digit' });
+  const listaArq = el('div', 'midias-lista oculto'), listaLinks = el('div', 'midias-lista oculto');
+  const arqs = c.msgs.filter((m) => m.anexo && !m.apagada && !m.anexo.fig && !lista.includes(m)).reverse().slice(0, 300);
+  for (const m of arqs) {
+    const a = m.anexo, b = el('button', 'midias-linha'); b.type = 'button';
+    b.append(icone(a.mime.startsWith('audio/') ? 'musica' : 'arquivo'), el('span', 'ml-nome', a.original), el('small', '', tamanho(a.tam || 0) + ' · ' + quando(m)));
+    b.onclick = () => irMsg(m);
+    listaArq.append(b);
+  }
+  if (!arqs.length) listaArq.append(estadoVazio('arquivo', 'Nenhum arquivo', 'pequeno'));
+  let nLinks = 0;
+  for (const m of [...c.msgs].reverse()) {
+    if (m.apagada || !m.txt || !m.txt.includes('://')) continue;
+    for (const [url] of m.txt.matchAll(RE_LINK)) {
+      if (++nLinks > 300) break;
+      const b = el('button', 'midias-linha'); b.type = 'button'; b.title = url;
+      b.append(icone('link'), el('span', 'ml-nome', url), el('small', '', (m.de === eu.id ? eu.nome : m.nome) + ' · ' + quando(m)));
+      b.onclick = () => invoke('abrir_url', { url }).catch(() => {});
+      b.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); UI.abrirMenu({ x: e.clientX, y: e.clientY }, [{ texto: 'Ir para a mensagem', icone: icone('balao'), acao: () => irMsg(m) }, { texto: 'Copiar link', icone: icone('copiar'), acao: () => navigator.clipboard.writeText(url).then(() => aviso('Link copiado.', 'ok')).catch(() => {}) }]); };
+      listaLinks.append(b);
+    }
+  }
+  if (!nLinks) listaLinks.append(estadoVazio('link', 'Nenhum link', 'pequeno'));
+  const abas = el('div', 'abas'), partes = [grade, listaArq, listaLinks];
+  ['Mídias', 'Arquivos', 'Links'].forEach((t, i) => {
+    const b = el('button', 'aba' + (i ? '' : ' sel'), t); b.type = 'button';
+    b.onclick = () => { abas.querySelectorAll('.aba').forEach((y, j) => y.classList.toggle('sel', j === i)); partes.forEach((y, j) => y.classList.toggle('oculto', j !== i)); };
+    abas.append(b);
+  });
+  f.append(x, el('h2', '', 'Mídias'), abas, grade, listaArq, listaLinks);
   dlg.append(f); document.body.append(dlg);
   dlg.addEventListener('close', () => dlg.remove());
   dlg.showModal();
@@ -2773,6 +2823,8 @@ function ligarConversa() {
   $('btn-sala-buscar').replaceChildren(icone('lupa'));
   $('btn-sala-buscar').onclick = () => { const c = convDaSala(); if (c) abrirBuscaConversa(c, $('btn-sala-buscar')); };
   $('btn-dm-midias').replaceChildren(icone('imagem'));
+  $('btn-sala-midias').replaceChildren(icone('imagem'));
+  $('btn-sala-midias').onclick = () => { const c = convDaSala(); if (c) abrirMidias(c); };
   $('btn-dm-midias').onclick = () => { const c = convVisivel(); if (c) abrirMidias(c); };
   $('btn-dm-chamar').onclick = () => {
     if (st.verSala) { entrarSala(st.verSala.id, st.verSala.nome); return; }

@@ -543,6 +543,7 @@ function aplicarSaida() {
   for (const a of document.querySelectorAll('audio, video')) a.setSinkId?.(id).catch(() => {});
   st.audioCtx?.setSinkId?.(id).catch(() => {});
   ctxSomTela?.setSinkId?.(id).catch(() => {});
+  ctxVozes?.setSinkId?.(id).catch(() => {});
   UI.definirSaida(id);
 }
 

@@ -146,9 +146,16 @@ function receberMover(m) {
   entrarSala(id, nome || id);
 }
 
+/** Guarda o volume da pessoa (100% não precisa guardar). */
+function guardarVolume(id, v) {
+  if (!idOk(id)) return;
+  if (v === 100) delete eu.volPes[id]; else eu.volPes[id] = v;
+  salvarEmBreve();
+}
 function definirVolume(id, v) {
   st.volumes[id] = v;
-  for (const a of $('audios').children) if (a.dataset.par === id) a.volume = Math.min(1, v / 100);
+  guardarVolume(id, v);
+  for (const a of $('audios').children) if (a.dataset.par === id) aplicarVolumePar(a);
   const r = st.membros.get(id)?.querySelector('input[type=range]');
   if (r) r.value = v;
 }

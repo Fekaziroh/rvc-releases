@@ -708,7 +708,8 @@ function renderMembros() {
         vol.oninput = () => {
           vv.textContent = `${vol.value}%`;
           st.volumes[m.id] = +vol.value;
-          for (const a of $('audios').children) if (a.dataset.par === m.id) a.volume = Math.min(1, vol.value / 100);
+          guardarVolume(m.id, +vol.value);
+          for (const a of $('audios').children) if (a.dataset.par === m.id) aplicarVolumePar(a);
         };
         const vl = el('div', 'vol-linha'); vl.append(vol, vv);
         info.append(vl);
