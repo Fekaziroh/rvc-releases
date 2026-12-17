@@ -834,6 +834,16 @@ fn fotos_limite(max: usize) {
 }
 
 #[tauri::command]
+fn jogos_guardar(dono: String, l: Vec<(String, String, String)>) -> Result<(), String> {
+    arquivos::guardar_jogos(&dono, &l)
+}
+
+#[tauri::command]
+fn jogos_ler(dono: String) -> Vec<(String, String, String)> {
+    arquivos::ler_jogos(&dono)
+}
+
+#[tauri::command]
 fn foto_ler(dono: String) -> Value {
     arquivos::ler_foto(&dono).map(|(id, foto)| json!({ "id": id, "foto": foto })).unwrap_or(Value::Null)
 }
@@ -2136,6 +2146,8 @@ fn main() {
             foto_guardar,
             fotos_limite,
             foto_ler,
+            jogos_guardar,
+            jogos_ler,
             conversa_gravar,
             conversa_apagar,
             armazenamento_uso,

@@ -324,6 +324,49 @@ pub fn podar_fotos(max: usize) {
     }
 }
 
+// ---------------- ícones e capas dos jogos de quem já passou pelo grupo ----------------
+// (para o perfil continuar mostrando a coleção quando a pessoa fica offline)
+
+fn arquivo_jogos(dono: &str) -> Result<PathBuf, String> {
+    if dono.is_empty() || dono.len() > 64 || !dono.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
+        return Err("pessoa inválida".into());
+    }
+    let p = pasta("jogos")?;
+    let _ = std::fs::create_dir_all(&p);
+    Ok(p.join(format!("{dono}.json")))
+}
+
+/// Guarda os ícones e capas (nome, ícone PNG, capa JPEG) dos jogos de uma pessoa. Até 12, do tamanho que o anúncio aceita.
+pub fn guardar_jogos(dono: &str, l: &[(String, String, String)]) -> Result<(), String> {
+    let ok = |s: &str, pre: &str, max: usize| s.is_empty() || (s.len() < max && s.starts_with(pre));
+    let l: Vec<_> = l
+        .iter()
+        .filter(|(n, ic, cp)| !n.is_empty() && n.chars().count() <= 48 && ok(ic, "data:image/png;base64,", 24_000) && ok(cp, "data:image/jpeg;base64,", 30_000) && !(ic.is_empty() && cp.is_empty()))
+        .take(12)
+        .collect();
+    let p = arquivo_jogos(dono)?;
+    if l.is_empty() {
+        let _ = std::fs::remove_file(&p);
+        return Ok(());
+    }
+    std::fs::write(&p, serde_json::to_string(&l).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    // só os 80 mais recentes (quem não aparece há muito tempo sai primeiro)
+    if let Ok(lista) = std::fs::read_dir(pasta("jogos")?) {
+        let mut v: Vec<_> = lista.flatten().filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path()))).collect();
+        if v.len() > 80 {
+            v.sort();
+            for (_, velho) in v.iter().take(v.len() - 80) {
+                let _ = std::fs::remove_file(velho);
+            }
+        }
+    }
+    Ok(())
+}
+
+pub fn ler_jogos(dono: &str) -> Vec<(String, String, String)> {
+    arquivo_jogos(dono).ok().and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+}
+
 /// A foto guardada de uma pessoa: (id da foto, foto).
 pub fn ler_foto(dono: &str) -> Option<(String, String)> {
     let t = std::fs::read_to_string(arquivo_foto(dono).ok()?).ok()?;

@@ -443,6 +443,8 @@ function ondeEsta(p) { return [STATUS[p.status] || 'Disponível', lugar(p)].filt
 
 /** Cartão de perfil ao clicar numa pessoa. */
 function abrirCartaoPerfil(p, ancora, deNovo = false) {
+  // offline: o perfil inteiro que ficou guardado (insígnias, coleção, banner...), não só nome e foto
+  if (p.offline && !p.eu && eu.conhecidos[p.id]) p = { ...eu.conhecidos[p.id], ...Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined)) };
   const c = $('cartao-perfil');
   c._pessoa = p; c._ancora = ancora;
   if (!deNovo && !p.eu && !p.offline) pedirAmigosEmComum(st.presenca.get(p.id));

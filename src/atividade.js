@@ -192,16 +192,34 @@ function atividadeDe(p) {
     return { icones: new Map(Object.entries(eu.jogos).filter(([, v]) => v.ic || v.cp).map(([n, v]) => [n, { ic: v.ic, cp: v.cp }])), jogo: st.atv.jogo, jogoDesde: st.atv.desde, musica: st.atv.musica, musArt: m?.artista, musApp: m?.app, musIni: m?.ini, musDur: m?.dur, capaImg: m?.capa?.img, tst: !!eu.atualizar?.experimentais,
       col: minhaColecao(), nj: totalJogos(), fixos: eu.jogosFixos };
   }
-  if (p.offline) return { col: [] };
+  if (p.offline) { // o que ficou guardado da última vez que a pessoa apareceu
+    const c = eu.conhecidos[p.id];
+    return { col: c?.col || [], nj: c?.nj || c?.col?.length || 0, tst: !!c?.tst, icones: iconesGuardados(p.id) };
+  }
   const x = st.presenca.get(p.id) || p;
   return { ...x, capaImg: capaDe(x), icones: iconesDe(x) };
 }
 /** Ícones dos jogos de outra pessoa (pede os que faltam, no máximo a cada minuto). */
 function iconesDe(p) {
-  const c = (st.icones ||= new Map()).get(p.id) || { l: new Map(), pedida: 0 };
-  st.icones.set(p.id, c);
+  iconesGuardados(p.id); // o que ficou no disco aparece na hora; o que faltar é pedido
+  const c = st.icones.get(p.id);
   const nomes = [...(p.col || []).map((x) => x[0]), p.jogo].filter(Boolean);
   if (p.porta && nomes.some((n) => !c.l.has(n)) && Date.now() - c.pedida > 60000) { c.pedida = Date.now(); enviarDireto(p.ip, p.porta, { tipo: 'pedir-icones' }); }
+  return c.l;
+}
+/** Ícones e capas guardados no disco (pessoa offline, ou recém-chegada antes de responder). Lê uma vez por pessoa. */
+function iconesGuardados(id) {
+  const c = (st.icones ||= new Map()).get(id) || { l: new Map(), pedida: 0 };
+  st.icones.set(id, c);
+  if (!c.disco) {
+    c.disco = true;
+    invoke('jogos_ler', { dono: id }).then((l) => {
+      let veio = false;
+      for (const x of Array.isArray(l) ? l : []) if (Array.isArray(x) && !c.l.has(x[0]) && (icValido(x[1]) || cpValido(x[2]))) { c.l.set(x[0], { ic: icValido(x[1]) ? x[1] : null, cp: cpValido(x[2]) ? x[2] : null }); veio = true; }
+      const cp = $('cartao-perfil');
+      if (veio && cp?._pessoa?.id === id && cp.isConnected && cp.querySelector('.perfil-atv')) abrirCartaoPerfil(cp._pessoa, cp._ancora, true);
+    }).catch(() => {});
+  }
   return c.l;
 }
 function enviarIcones(ip, porta) {
@@ -216,6 +234,11 @@ function receberIcones(m) {
   const c = (st.icones ||= new Map()).get(m.de) || { l: new Map(), pedida: Date.now() };
   for (const x of m.l.slice(0, COL_ANUNCIO + 1)) if (Array.isArray(x) && texto(x[0], 48).trim() && (icValido(x[1]) || cpValido(x[2]))) c.l.set(texto(x[0], 48).trim(), { ic: icValido(x[1]) ? x[1] : null, cp: cpValido(x[2]) ? x[2] : null });
   st.icones.set(m.de, c);
+  // guarda no disco: o perfil continua com a coleção quando a pessoa sair
+  if (typeof m.de === 'string' && !st.presenca.get(m.de)?.teste) {
+    const l = [...c.l].slice(-12).map(([n, v]) => [n, v.ic || '', v.cp || '']), assin = l.map((x) => x[0] + x[1].length + x[2].length).join('|');
+    if (c.salvo !== assin) { c.salvo = assin; invoke('jogos_guardar', { dono: m.de, l }).catch(() => {}); }
+  }
   const cp = $('cartao-perfil');
   if (cp?._pessoa?.id === m.de && cp.isConnected && cp.querySelector('.perfil-atv')) abrirCartaoPerfil(cp._pessoa, cp._ancora, true);
 }
