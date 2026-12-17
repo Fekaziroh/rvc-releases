@@ -424,7 +424,7 @@ function insigniasDe(p) {
   if (pt) l.push(['hexagono', 'veterano', pt.simbolo, pt.nome, pt.sub, pt.nivel]);
   const horas = p.eu ? Math.floor(eu.horasLive / 36e5) : p.hl || 0, ns = nivelDe(horas, [5, 25, 100]);
   if (ns) l.push(['circulo', 'streamer', SIMBOLOS.live, `Streamer ${NOME_NIVEL[ns]}`, `${horas} horas ao vivo`, ns]);
-  if (a.tst) l.push(['losango', 'tester', SIMBOLOS.frasco, 'Tester', 'Atualizações experimentais ativas', null]);
+  if (a.tst) l.push(['losango', 'tester', SIMBOLOS.frasco, 'Tester', '', null]); // só o título: o nome diz por si
   const jogos = Math.max(a.nj || 0, a.col?.length || 0), nj = nivelDe(jogos, [5, 15, 30]);
   if (nj) l.push(['quadrado', 'jogador', SIMBOLOS.controle, `Colecionador ${NOME_NIVEL[nj]}`, `${jogos} jogos na coleção`, nj]);
   if (!l.length) return null;
@@ -432,7 +432,7 @@ function insigniasDe(p) {
   for (const [forma, tom, simb, nome, sub, nivel] of l) {
     const s = el('span', 'insignia ' + tom + (nivel ? ' ' + nivel : ''));
     s.innerHTML = emblema(forma, tom, simb, nivel); // desenho nosso, sem nada vindo de outra pessoa
-    s.dataset.dica = `${nome}|${sub}`; s.setAttribute('aria-label', nome);
+    s.dataset.dica = sub ? `${nome}|${sub}` : nome; s.setAttribute('aria-label', nome);
     const esc = ESCADAS[tom];
     if (esc) { // clicar mostra a escada inteira (o que já tem e o que falta)
       s.classList.add('clicavel'); s.tabIndex = 0; s.setAttribute('role', 'button');
