@@ -159,6 +159,8 @@ pub struct Servidor {
     /// IPv4 direto: socket próprio (sem o Radmin) e o endereço da internet dele, pelo STUN
     udp4n: Option<Arc<UdpSocket>>,
     pub mapa4: Mutex<Option<SocketAddrV4>>,
+    /// fechado de vez (repasse trocado ou parado): as threads saem e a porta volta a ficar livre
+    fechado: AtomicBool,
 }
 
 impl Servidor {
@@ -197,18 +199,32 @@ impl Servidor {
             udp6: udp6.clone(),
             udp4n: udp4n.clone(),
             mapa4: Mutex::new(mapa4),
+            fechado: AtomicBool::new(false),
         });
         let s2 = srv.clone();
+        // sem bloquear para sempre no accept: assim dá para ver que o servidor fechou e soltar a porta
+        let _ = ouvinte.set_nonblocking(true);
         thread::spawn(move || {
-            for c in ouvinte.incoming().flatten() {
+            loop {
+                if s2.fechado.load(Ordering::SeqCst) {
+                    break;
+                }
+                let Ok((c, _)) = ouvinte.accept() else {
+                    thread::sleep(Duration::from_millis(250)); // nada chegando (ou erro passageiro)
+                    continue;
+                };
+                let _ = c.set_nonblocking(false);
                 let Ok(SocketAddr::V4(de)) = c.peer_addr() else { continue };
-                if de.ip().octets()[0] != 26 && !de.ip().is_loopback() {
-                    continue; // só a rede Radmin (ou a própria prévia, sem o Radmin)
+                if !crate::eh_radmin(de.ip()) && !de.ip().is_loopback() {
+                    continue; // só a rede virtual, Radmin ou Tailscale (ou a própria prévia, sem ela)
                 }
                 let s3 = s2.clone();
                 let caminho = format!("/{chave}");
                 thread::spawn(move || {
                     let _ = c.set_nodelay(true);
+                    // sem prazo, uma conexão que não manda nada (ou um espectador que parou de ler) prendia a thread para sempre
+                    let _ = c.set_read_timeout(Some(Duration::from_secs(5)));
+                    let _ = c.set_write_timeout(Some(Duration::from_secs(10)));
                     // sem o código certo no endereço, a conexão é recusada (alguém da rede Radmin fora da sala)
                     let confere = |req: &tungstenite::handshake::server::Request, resp| {
                         if req.uri().path() == caminho { Ok(resp) } else { Err(tungstenite::http::Response::builder().status(403).body(None).unwrap()) }
@@ -383,13 +399,20 @@ impl Servidor {
     fn sock_para(&self, de: &SocketAddr) -> &UdpSocket {
         let s = match de {
             SocketAddr::V6(_) => self.udp6.as_ref(),
-            SocketAddr::V4(a) if a.ip().octets()[0] != 26 => self.udp4n.as_ref(),
+            SocketAddr::V4(a) if !crate::eh_radmin(a.ip()) => self.udp4n.as_ref(),
             _ => None,
         };
         s.unwrap_or(&self.udp)
     }
 
     /// Desliga todos os espectadores (fim da transmissão).
+    /// Para de vez: tira todo mundo e deixa as threads saírem (sem isso, cada repasse trocado prendia uma porta,
+    /// e depois de uns 19 a sua própria live não achava porta livre).
+    pub fn fechar(&self) {
+        self.fechado.store(true, Ordering::SeqCst);
+        self.desconectar_todos();
+    }
+
     pub fn desconectar_todos(&self) {
         let mut lista = self.espectadores.lock().unwrap();
         for e in lista.iter() {
@@ -416,6 +439,9 @@ fn ouvir_udp(srv: Arc<Servidor>, sock: Arc<UdpSocket>) {
     let stun = if direto4 { live_udp::servidor_stun() } else { None };
     let mut ult_stun = Instant::now();
     loop {
+        if srv.fechado.load(Ordering::SeqCst) {
+            return;
+        }
         if let Some(s) = stun {
             if ult_stun.elapsed() >= Duration::from_secs(20) {
                 ult_stun = Instant::now();
@@ -447,7 +473,7 @@ fn ouvir_udp(srv: Arc<Servidor>, sock: Arc<UdpSocket>) {
         }
         // só a rede Radmin, o IPv6 da internet ou (no socket do IPv4 direto) a internet
         match de {
-            SocketAddr::V4(a) if a.ip().octets()[0] == 26 && !direto4 => {}
+            SocketAddr::V4(a) if crate::eh_radmin(a.ip()) && !direto4 => {}
             SocketAddr::V4(a) if direto4 && crate::previa::publico(&IpAddr::V4(*a.ip())) => {}
             SocketAddr::V6(a) if live_udp::ipv6_da_internet(a.ip()) => {}
             _ => continue,

@@ -121,7 +121,7 @@ struct Tela {
 }
 
 /// Endereço da rede virtual em uso (Radmin 26.x, ou Tailscale 100.64.0.0/10). O nome ficou da época só do Radmin.
-fn eh_radmin(ip: &Ipv4Addr) -> bool {
+pub(crate) fn eh_radmin(ip: &Ipv4Addr) -> bool {
     #[cfg(windows)]
     if usar_ts() {
         return tailscale::contem(ip);
@@ -216,14 +216,25 @@ fn enviar_anuncio(r: &Rede) {
     }
 }
 
+static UDP_RX: AtomicBool = AtomicBool::new(false);
+
 fn iniciar_udp(app: AppHandle, ip: Ipv4Addr) -> std::io::Result<UdpSocket> {
     use socket2::{Domain, Protocol, Socket, Type};
+    // Envia: preso ao IP do Radmin, para o broadcast sair pela interface certa.
+    let tx = UdpSocket::bind((ip, 0))?;
+    tx.set_broadcast(true)?;
+    // Recebe: uma vez só (escuta em todas as interfaces e o filtro segue a rede escolhida). Antes, cada troca
+    // Radmin/Tailscale ou nova tentativa abria mais um receptor, e cada anúncio chegava duas, três vezes.
+    if UDP_RX.load(std::sync::atomic::Ordering::SeqCst) {
+        return Ok(tx);
+    }
     // Recebe: todas as interfaces, porta compartilhada (permite 2 instancias no mesmo PC).
     let s = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))?;
     s.set_reuse_address(true)?;
     s.set_broadcast(true)?;
     s.bind(&SocketAddr::from((Ipv4Addr::UNSPECIFIED, PORTA_UDP)).into())?;
     let rx: UdpSocket = s.into();
+    UDP_RX.store(true, std::sync::atomic::Ordering::SeqCst);
 
     thread::spawn(move || {
         let mut buf = vec![0u8; MAX_UDP + 1];
@@ -258,9 +269,6 @@ fn iniciar_udp(app: AppHandle, ip: Ipv4Addr) -> std::io::Result<UdpSocket> {
         }
     });
 
-    // Envia: preso ao IP do Radmin, para o broadcast sair pela interface certa.
-    let tx = UdpSocket::bind((ip, 0))?;
-    tx.set_broadcast(true)?;
     Ok(tx)
 }
 
@@ -302,6 +310,12 @@ fn ler_conexao(app: AppHandle, c: TcpStream) {
     }
 }
 
+static POR_IP: OnceLock<Mutex<HashMap<std::net::IpAddr, usize>>> = OnceLock::new();
+fn por_ip() -> std::sync::MutexGuard<'static, HashMap<std::net::IpAddr, usize>> {
+    POR_IP.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
+}
+const MAX_POR_IP: usize = 12;
+
 fn iniciar_tcp(app: AppHandle, ip: Ipv4Addr) -> Option<u16> {
     for porta in PORTA_TCP_BASE..PORTA_TCP_BASE + 20 {
         if let Ok(l) = TcpListener::bind((ip, porta)) {
@@ -311,11 +325,28 @@ fn iniciar_tcp(app: AppHandle, ip: Ipv4Addr) -> Option<u16> {
                     if CONEXOES.load(O::SeqCst) >= MAX_CONEXOES {
                         continue; // fecha na hora (o "c" sai daqui)
                     }
+                    // por pessoa também: uma só abrindo dezenas de conexões paradas lotava o limite e ninguém mais chamava
+                    let Ok(de) = c.peer_addr().map(|a| a.ip()) else { continue };
+                    {
+                        let mut m = por_ip();
+                        let n = m.entry(de).or_insert(0);
+                        if *n >= MAX_POR_IP {
+                            continue;
+                        }
+                        *n += 1;
+                    }
                     CONEXOES.fetch_add(1, O::SeqCst);
                     let app = app.clone();
                     thread::spawn(move || {
                         ler_conexao(app, c);
                         CONEXOES.fetch_sub(1, O::SeqCst);
+                        let mut m = por_ip();
+                        if let Some(n) = m.get_mut(&de) {
+                            *n = n.saturating_sub(1);
+                            if *n == 0 {
+                                m.remove(&de);
+                            }
+                        }
                     });
                 }
             });
@@ -393,7 +424,8 @@ fn vigiar_rede(app: AppHandle, rede: Arc<Mutex<Rede>>, perfil: String) {
         if precisa {
             if let Some(ip) = ip_radmin() {
                 let udp = iniciar_udp(app.clone(), ip);
-                let tcp = iniciar_tcp(app.clone(), ip);
+                // sem o UDP não adianta abrir o TCP: a cada tentativa ficava mais um ouvinte preso numa porta
+                let tcp = if udp.is_ok() { iniciar_tcp(app.clone(), ip) } else { None };
                 let mut r = rede.lock().unwrap();
                 match (udp, tcp) {
                     (Ok(tx), Some(porta)) => {
@@ -817,7 +849,7 @@ fn anexo_abrir(nome: String, pasta: bool) -> Result<(), String> {
     if !p.exists() {
         return Err("arquivo não encontrado".into());
     }
-    let pasta = pasta || arquivos::executavel(&nome);
+    let pasta = pasta || !arquivos::abre_direto(&nome);
     let mut cmd = std::process::Command::new("explorer");
     if pasta { cmd.arg(format!("/select,{}", p.display())); } else { cmd.arg(&p); }
     cmd.spawn().map(|_| ()).map_err(|e| e.to_string())
@@ -946,7 +978,7 @@ fn repassar_live(estado: State<Estado>, ip: String, porta: u16, chave: String) -
     }
     if let Some((_, srv, parar)) = g.take() {
         parar.store(true, std::sync::atomic::Ordering::SeqCst);
-        srv.desconectar_todos();
+        srv.fechar();
     }
     let local = estado.rede.lock().unwrap().ip.ok_or("Radmin VPN não está conectado")?;
     let srv = transmissao::Servidor::iniciar(local)?;
@@ -994,7 +1026,7 @@ fn repassar_live(estado: State<Estado>, ip: String, porta: u16, chave: String) -
 fn parar_repasse() {
     if let Some((_, srv, parar)) = REPASSE.lock().unwrap().take() {
         parar.store(true, std::sync::atomic::Ordering::SeqCst);
-        srv.desconectar_todos();
+        srv.fechar();
     }
 }
 
@@ -2004,7 +2036,10 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_notification::init())
         // anexos das conversas, servidos para a interface em http://anexo.localhost/<nome>
-        .register_uri_scheme_protocol("anexo", |_ctx, req| arquivos::responder(&req))
+        // fora da thread da janela: um anexo grande (vídeo, GIF pesado) lido inteiro travava o app enquanto lia
+        .register_asynchronous_uri_scheme_protocol("anexo", |_ctx, req, resp| {
+            std::thread::spawn(move || resp.respond(arquivos::responder(&req)));
+        })
         .setup(move |app| {
             let _ = APP.set(app.handle().clone());
             let base = app.path().app_local_data_dir()?;

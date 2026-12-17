@@ -407,16 +407,25 @@ async function receberMsgs(m, ip) {
   enviarDireto(ip, p.porta, { tipo: 'msg-ok', ids: lista.map((x) => x.id), ts: Date.now(), ...marcaConv(id) });
   if (!novas.length) { if (novas.mudou) { gravarConv(c); renderConversas(); } return; }
   gravarConv(c);
-  if (ehPriv(id)) lembrarDm(chavePriv(id), novas[novas.length - 1], true);
+  // várias de uma vez (a fila de quem estava offline chega num pacote só): o contador soma todas, não 1
+  if (ehPriv(id)) lembrarDm(chavePriv(id), novas[novas.length - 1], true, novas.length);
   for (const x of novas) if (x.anexo) baixarSePequeno(x);
   const vendo = convVisivel() === id && janelaAtiva();
   if (vendo) marcarVistas(id);
-  else avisarNova(id, novas[novas.length - 1], p);
+  else avisarNova(id, novas[novas.length - 1], p, novas.length, novas.filter((x) => mencionaEu(x.txt)).length);
   renderConversas();
 }
 
 // ------------------------------------------------------------ editar, apagar e reagir
 function acharMsg(id, msgId) { return convs.get(id)?.msgs.find((x) => x.id === msgId); }
+/** A conversa de um pacote (edição, reação, fixar, recibo), lida do disco se ainda não abriu nesta sessão:
+ *  antes, um "apagar para todos" ou um "visto" numa conversa não aberta era jogado fora. Só conversas que já existem aqui. */
+async function convDoDisco(id) {
+  const c = convs.get(id);
+  if (c?.carregada) return c;
+  const existe = id.startsWith('g:') || (id.startsWith('p:') && eu.dms[chavePriv(id)]) || (id.startsWith('s:') && (!!c || salaConhecida(id.slice(2))));
+  return existe ? carregarConv(id) : c || null;
+}
 
 async function editarMsg(id, m, txt) {
   txt = trocarEmojisSrv((txt || '').trim(), id).slice(0, MAX_TEXTO);
@@ -443,6 +452,9 @@ async function apagarMsg(id, m) {
 function apagarParaMim(id, m) {
   const c = convs.get(id);
   c.ocultas.add(m.id);
+  // uma do arquivo (lá de cima): a marca do que é "velho" anda junto, senão a gravação cortava uma mensagem a mais do disco
+  const i = c.msgs.findIndex((x) => x.id === m.id);
+  if (i >= 0 && i < (c.velhas || 0)) c.velhas--;
   c.msgs = c.msgs.filter((x) => x.id !== m.id);
   gravarConv(c);
   renderConversas();
@@ -450,8 +462,11 @@ function apagarParaMim(id, m) {
 async function limparConversa(id) {
   const c = await carregarConv(id);
   if (!(await confirmar('Limpar a conversa?', 'Apaga só neste PC.', 'Limpar'))) return;
-  c.limpoAte = Math.max(Date.now(), ...c.msgs.map((m) => m.ts));
-  c.msgs = []; c.ocultas.clear();
+  // pela hora das próprias mensagens, não pelo relógio deste PC: com o relógio do amigo atrasado, a resposta dele
+  // logo depois de limpar parecia "antes" e sumia (e ele via como entregue)
+  c.limpoAte = Math.max(c.limpoAte || 0, ...(c.msgs.length ? c.msgs.map((m) => m.ts) : [Date.now()]));
+  c.ocultas = new Set(c.msgs.map((m) => m.id).slice(-2000));
+  c.msgs = []; c.velhas = 0; // sem zerar, nada novo era gravado até fechar o app
   const d = ehPriv(id) && eu.dms[chavePriv(id)];
   if (d) { d.previa = ''; d.nl = 0; d.pend = false; salvarEmBreve(); }
   gravarConv(c);
@@ -488,10 +503,11 @@ function festejarReacao(b, minha) {
     }
   });
 }
-function receberMudanca(m) {
+const erroPacote = (e) => registrar('aviso', 'pacote da conversa: ' + e);
+async function receberMudanca(m) {
   const id = convDoPacote(m);
   if (!id) return;
-  const x = acharMsg(id, m.id);
+  const x = (await convDoDisco(id))?.msgs.find((y) => y.id === m.id);
   const ed = Number(m.ed) || 0;
   if (!x || x.de !== m.de || ed <= (x.ed || 0)) return; // só quem escreveu muda a mensagem
   x.ed = ed;
@@ -503,10 +519,10 @@ function receberMudanca(m) {
   gravarConv(convs.get(id));
   renderConversas();
 }
-function receberReacao(m) {
+async function receberReacao(m) {
   const id = convDoPacote(m);
   if (!id) return;
-  const x = acharMsg(id, m.id);
+  const x = (await convDoDisco(id))?.msgs.find((y) => y.id === m.id);
   const e = texto(m.emoji, 16);
   if (!x || !e) return;
   x.reac ||= {};
@@ -529,10 +545,10 @@ function fixarMsg(id, m) {
   for (const p of destinatarios(id)) enviarDireto(p.ip, p.porta, { tipo: 'msg-fixar', ...marcaConv(id), id: m.id, fix: m.fix, fts: m.fts });
   renderConversas();
 }
-function receberFixar(m) {
+async function receberFixar(m) {
   const id = convDoPacote(m);
   if (!id) return;
-  const x = acharMsg(id, m.id);
+  const x = (await convDoDisco(id))?.msgs.find((y) => y.id === m.id);
   const fts = Number(m.fts) || 0;
   if (!x || fts <= (x.fts || 0)) return;
   x.fts = fts; x.fix = Number(m.fix) || 0;
@@ -754,11 +770,11 @@ function escolherReacao(ancora, id, m) {
   UI.abrirMenu({ ancora }, [{ elemento: linha }]);
 }
 
-function receberRecibo(m, tipo) {
+async function receberRecibo(m, tipo) {
   const de = m.de;
   const id = convDoPacote(m);
   if (!id) return;
-  const c = convs.get(id);
+  const c = await convDoDisco(id);
   if (!c || !Array.isArray(m.ids)) return;
   if (typeof de !== 'string' || CHAVE_PROIBIDA.has(de)) return;
   const ids = new Map(m.ids.slice(0, 200).map((x, i) => [x, Array.isArray(m.tss) ? tsRecibo(m.tss[i]) : 0]));
@@ -820,11 +836,11 @@ function marcarLinhaNovas(id, c) {
   if (box && (recente(box._trocouEm) || recente(st.voltouEm))) st.novasDe.set(id, primeira.id);
 }
 
-function avisarNova(id, m, p) {
+function avisarNova(id, m, p, n = 1, nm = mencionaEu(m.txt) ? 1 : 0) {
   if (id.startsWith('s:')) {
     st.naoLidasSala ||= new Map();
-    st.naoLidasSala.set(id, (st.naoLidasSala.get(id) || 0) + 1);
-    if (mencionaEu(m.txt)) (st.mencoesSala ||= new Map()).set(id, (st.mencoesSala.get(id) || 0) + 1);
+    st.naoLidasSala.set(id, (st.naoLidasSala.get(id) || 0) + n);
+    if (nm) (st.mencoesSala ||= new Map()).set(id, (st.mencoesSala.get(id) || 0) + nm);
   }
   // silenciada (essa conversa ou todas) ou ocupado: só o contador. Menção a você avisa mesmo na conversa silenciada
   if (ocupado() || eu.avisarMsgs === false || (silenciada(id) && !mencionaEu(m.txt))) return;
@@ -993,7 +1009,11 @@ async function responderHistorico(m, ip) {
   if (msgs.length) enviarDireto(ip, p.porta, { tipo: 'hist', salaId: m.salaId, msgs });
 }
 async function receberHistorico(m) {
-  if (typeof m.salaId !== 'string' || !Array.isArray(m.msgs)) return;
+  if (typeof m.salaId !== 'string' || m.salaId.length > 64 || !Array.isArray(m.msgs)) return;
+  // as mesmas regras de uma mensagem nova: cópia de teste não escreve no app de verdade, sala escondida que não é minha não entra
+  const p = st.presenca.get(m.de);
+  if (!p || (p.teste && !souCopiaTeste())) return;
+  if (m.salaId !== st.sala && !salaConhecida(m.salaId)) return;
   const id = convSala(m.salaId);
   let lista = m.msgs.slice(0, 200).map(msgValida).filter((x) => x?.de); // sem autor (registro de chamada) só existe localmente
   // mensagens de outras pessoas, repassadas por quem respondeu: só ficam as que conferem com a assinatura do autor
@@ -1022,12 +1042,12 @@ function avisarDigitando(id) {
 }
 
 // ------------------------------------------------------------ conversas privadas recentes (embaixo das salas)
-function lembrarDm(pessoa, m, recebida = false) {
+function lembrarDm(pessoa, m, recebida = false, n = 1) {
   const p = st.presenca.get(pessoa) || eu.conhecidos[pessoa] || {};
   const d = eu.dms[pessoa] || { nl: 0 };
   d.nome = p.nome || d.nome || 'Sem nome'; d.cor = corValida(p.cor || d.cor); d.ts = m.ts;
   d.previa = (m.de === eu.id ? (eu.idioma === 'en' ? 'You: ' : 'Você: ') : '') + resumoMsg(m).slice(0, 60);
-  if (recebida && !(convVisivel() === convDm(pessoa) && janelaAtiva())) d.nl = (d.nl || 0) + 1;
+  if (recebida && !(convVisivel() === convDm(pessoa) && janelaAtiva())) d.nl = (d.nl || 0) + n;
   if (m.de === eu.id) d.pend = true;
   eu.dms[pessoa] = d;
   salvarEmBreve();
@@ -1916,7 +1936,8 @@ function assinaturaMsg(m, cont, id, prox) {
   const link = m.txt && RE_LINK.test(m.txt) ? st.previasVersao || 0 : 0;
   RE_LINK.lastIndex = 0;
   const bx = m.anexo ? st.baixando?.get(m.anexo.nome) : null;
-  return [m.ed || 0, m.rts || 0, m.fts || 0, m.fix || 0, !!m.apagada, !!cont, p.nome, p.cor, p.fotoId, p.formato, p.corModo, p.semCor, link,
+  // as reações entram inteiras: com relógios diferentes, uma reação nova podia vir com a mesma hora e não aparecer
+  return [m.ed || 0, m.rts || 0, m.reac ? JSON.stringify(m.reac) : '', m.fts || 0, m.fix || 0, !!m.apagada, !!cont, p.nome, p.cor, p.fotoId, p.formato, p.corModo, p.semCor, link,
     m.anexo ? `${temAnexo.get(m.anexo.nome) || 0}:${bx ? bx.feito + (bx.erro || '') : ''}` : '', // só o estado deste anexo (antes qualquer download refazia todos, e o áudio tocando perdia o player)
     minha ? estadoRecibo(m, id) : '', minha && prox ? `${prox.de === eu.id}${!!prox.apagada}${prox.de === eu.id ? estadoRecibo(prox, id) : ''}` : '', eu.estiloMsg, !!eu.calmo, (({ eb, bp }) => eb + (eb === 'pers' ? JSON.stringify(bp) : ''))(extrasDe(minha ? { eu: true } : { id: m.de }))].join('|');
 }
@@ -2845,14 +2866,14 @@ function ligarConversa() {
 function tratarSinalConversa(m, ip) {
   switch (m.tipo) {
     case 'msg': receberMsgs(m, ip); return true;
-    case 'msg-ok': receberRecibo(m, 'entr'); return true;
-    case 'msg-visto': receberRecibo(m, 'vist'); return true;
+    case 'msg-ok': receberRecibo(m, 'entr').catch(erroPacote); return true;
+    case 'msg-visto': receberRecibo(m, 'vist').catch(erroPacote); return true;
     case 'hist-pedir': responderHistorico(m, ip); return true;
     case 'hist': receberHistorico(m); return true;
     case 'digitando': receberDigitando(m); return true;
-    case 'msg-mudar': receberMudanca(m); return true;
-    case 'msg-reagir': receberReacao(m); return true;
-    case 'msg-fixar': receberFixar(m); return true;
+    case 'msg-mudar': receberMudanca(m).catch(erroPacote); return true;
+    case 'msg-reagir': receberReacao(m).catch(erroPacote); return true;
+    case 'msg-fixar': receberFixar(m).catch(erroPacote); return true;
     case 'cutucar': receberCutucada(m); return true;
     case 'grupo': aceitarGrupo(m.grupoId, m.grupo, m.de); return true;
     case 'chave-gif': receberChaveGif(m); return true;

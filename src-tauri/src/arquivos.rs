@@ -212,11 +212,13 @@ fn marcar_da_internet(p: &Path) {
     let _ = std::fs::write(format!("{}:Zone.Identifier", p.display()), "[ZoneTransfer]\r\nZoneId=3\r\n");
 }
 
-/// Programas e scripts: nunca abrem direto pelo app (só mostrando na pasta).
-pub fn executavel(nome: &str) -> bool {
-    const EXT: &[&str] = &["exe", "com", "scr", "bat", "cmd", "pif", "msi", "msix", "msp", "appx", "ps1", "psm1", "vbs", "vbe", "js", "jse",
-        "wsf", "wsh", "hta", "lnk", "url", "reg", "cpl", "jar", "dll", "sys", "inf", "scf", "chm", "iso", "img", "vhd", "vhdx", "appref", "application", "gadget", "msc", "settingcontent"];
-    nome.rsplit_once('.').is_some_and(|(_, e)| EXT.contains(&e))
+/// O que abre direto pelo app: só tipos de mídia e documento conhecidos. O resto (programas, scripts, atalhos e
+/// qualquer extensão que não esteja aqui) só aparece na pasta: uma lista do que é perigoso sempre esquece algum
+/// (.py com Python instalado, .rdp, .theme, .xll...).
+pub fn abre_direto(nome: &str) -> bool {
+    const EXT: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "bmp", "avif", "mp4", "m4v", "webm", "mov", "mkv", "avi", "mp3", "ogg", "opus",
+        "wav", "m4a", "flac", "aac", "pdf", "txt", "md", "log", "csv", "json", "docx", "xlsx", "pptx", "odt", "ods", "odp", "zip", "7z", "rar"];
+    nome.rsplit_once('.').is_some_and(|(_, e)| EXT.contains(&e.to_ascii_lowercase().as_str()))
 }
 
 pub fn tipo(nome: &str) -> &'static str {

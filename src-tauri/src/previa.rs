@@ -22,6 +22,17 @@ pub fn publico(ip: &IpAddr) -> bool {
         }
         IpAddr::V6(v) => {
             let s = v.segments();
+            // formas de IPv6 que levam a um IPv4 de dentro: NAT64 (64:ff9b::), 6to4 (2002::) com IPv4 local,
+            // IPv4-compatível (::a.b.c.d) e o antigo site-local (fec0::)
+            if (s[0] == 0x64 && s[1] == 0xff9b) || (s[0] & 0xffc0) == 0xfec0 || s[..6].iter().all(|&x| x == 0) {
+                return false;
+            }
+            if s[0] == 0x2002 {
+                let v4 = std::net::Ipv4Addr::new((s[1] >> 8) as u8, s[1] as u8, (s[2] >> 8) as u8, s[2] as u8);
+                if !publico(&IpAddr::V4(v4)) {
+                    return false;
+                }
+            }
             !(v.is_loopback() || v.is_unspecified() || v.is_multicast() || (s[0] & 0xfe00) == 0xfc00 || (s[0] & 0xffc0) == 0xfe80)
                 && v.to_ipv4_mapped().map_or(true, |m| publico(&IpAddr::V4(m)))
         }
@@ -105,7 +116,7 @@ fn imagem(url: &str) -> Option<String> {
     if !tipo.starts_with("image/") {
         return None;
     }
-    let dados = ler(r, 2 * 1024 * 1024)?;
+    let dados = ler(r, 1024 * 1024)?; // em base64 no cache: 2 MB por imagem somava centenas de MB
     Some(format!("data:{tipo};base64,{}", base64::engine::general_purpose::STANDARD.encode(dados)))
 }
 
@@ -151,7 +162,9 @@ pub fn previa(url: &str) -> Value {
     }
     let v = buscar(url).unwrap_or(Value::Null);
     let mut c = cache.lock().unwrap();
-    if c.len() > 300 {
+    // pelo tamanho também: 300 prévias com imagem grande passavam de meio giga na memória
+    let bytes: usize = c.values().map(|x| x.to_string().len()).sum();
+    if c.len() > 300 || bytes > 48 * 1024 * 1024 {
         c.clear();
     }
     c.insert(url.to_string(), v.clone());
