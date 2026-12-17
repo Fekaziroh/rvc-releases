@@ -4325,3 +4325,13 @@ img.gif-fora { visibility: hidden; }
 .versao-logo.tem-build { opacity: 1; color: #4fb8ff; text-shadow: 0 0 6px color-mix(in srgb, #4fb8ff 60%, transparent); }
 .ini-barra-fim .marca-icone.tem-build, .marca-icone.tem-build { opacity: 1; filter: drop-shadow(0 0 3px #4fb8ff) drop-shadow(0 0 8px color-mix(in srgb, #4fb8ff 70%, transparent)); }
 .balao-logo.build { color: #fff; background: linear-gradient(180deg, #6cc8ff, #2a8fd6); border-color: rgba(255,255,255,.4); }
+
+/* Dados da mensagem: enviada, entregue e lida, com a hora */
+.dados-msg { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px 8px; min-width: 220px; max-width: 300px; max-height: 360px; overflow-y: auto; }
+.dados-msg .dm-titulo { font-weight: 700; font-size: 13px; padding: 2px 2px 6px; }
+.dados-msg .dm-sec { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--texto2); padding: 8px 2px 2px; }
+.dados-msg .dm-linha { display: flex; align-items: center; gap: 8px; padding: 3px 2px; font-size: 12.5px; }
+.dados-msg .dm-ic { display: grid; place-items: center; width: 16px; flex: none; }
+.dados-msg .dm-ic .icone-svg { width: 15px; height: 15px; }
+.dados-msg .dm-rot { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dados-msg .dm-hora { color: var(--texto2); font-variant-numeric: tabular-nums; }

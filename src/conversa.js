@@ -132,12 +132,14 @@ function juntar(c, lista, fonte = null) {
       if (fonte && fonte !== ja.de) {
         // terceiro passando adiante: só recibos, reações e fixar (a edição de texto tem que vir do autor)
         for (const k of ['entr', 'vist']) if (m[k]?.length) ja[k] = [...new Set([...(ja[k] || []), ...m[k]])];
+        juntarHorasRecibo(ja, m);
         if (m.reac && (m.rts || 0) > (ja.rts || 0)) { ja.reac = m.reac; ja.rts = m.rts; mudou = true; }
         if ((m.fts || 0) > (ja.fts || 0)) { ja.fts = m.fts; ja.fix = m.fix || 0; mudou = true; }
         continue;
       }
       // recibos: só somam
       for (const k of ['entr', 'vist']) if (m[k]?.length) ja[k] = [...new Set([...(ja[k] || []), ...m[k]])];
+      juntarHorasRecibo(ja, m);
       // edição/apagada e reações: vale a mais recente
       if ((m.ed || 0) > (ja.ed || 0)) { ja.ed = m.ed; ja.txt = m.txt; ja.apagada = !!m.apagada; if (m.apagada) delete ja.anexo; mudou = true; }
       if (m.reac && (m.rts || 0) > (ja.rts || 0)) { ja.reac = m.reac; ja.rts = m.rts; mudou = true; }
@@ -168,6 +170,19 @@ function reacoesValidas(r) {
 }
 /** O que vai pela rede de cada mensagem (sem os recibos, que são de cada PC). */
 const campos = ({ id, de, nome, cor, ts, txt, anexo, ed, apagada, reac, rts, resp, enc, fix, fts, enq, ev, sig, gal, gk }) => ({ id, de, nome, cor, ts, txt, anexo, ed, apagada, reac, rts, resp, enc, fix, fts, enq, ev, sig, gal, gk });
+
+/** Hora de um recibo (ms): número válido, nunca muito no futuro. 0 = sem hora. */
+const tsRecibo = (t) => { const n = Number(t); return Number.isFinite(n) && n > 1.5e12 ? Math.min(n, Date.now() + 60000) : 0; };
+function juntarHorasRecibo(ja, m) {
+  for (const k of ['entrTs', 'vistTs']) for (const [x, t] of Object.entries(m[k] || {})) if (!ja[k]?.[x] || t < ja[k][x]) (ja[k] ||= {})[x] = t;
+}
+/** Leitura em grupos e servidores fica sempre ligada (como no WhatsApp); a opção vale só para as privadas. */
+const leituraLigada = (conv) => eu.confirmaLeitura !== false || !conv.startsWith('p:');
+/** Vistos guardados para quem estava offline: [id, hora] (os antigos eram só o id). */
+function juntarVistosPend(de, conv, ids) {
+  const pend = ((eu.vistosPend ||= {})[de] ||= {}), agora = Date.now();
+  pend[conv] = [...(pend[conv] || []), ...ids.map((x) => [x, agora])].slice(-200); salvarEmBreve();
+}
 
 function msgValida(m) {
   if (!m || typeof m !== 'object' || typeof m.id !== 'string' || m.id.length > 40 || typeof m.de !== 'string' || m.de.length > 64) return null;
@@ -213,6 +228,13 @@ function msgValida(m) {
   const fts = Number(m.fts) || 0;
   if (fts) { v.fts = fts; if (Number(m.fix)) v.fix = Number(m.fix); }
   for (const k of ['para', 'entr', 'vist']) if (Array.isArray(m[k])) v[k] = m[k].filter((x) => typeof x === 'string' && x.length <= 64).slice(0, 32);
+  // hora de entrega e de leitura de cada pessoa (só no seu PC, como os recibos)
+  for (const k of ['entrTs', 'vistTs']) {
+    if (!m[k] || typeof m[k] !== 'object') continue;
+    const o = {};
+    for (const [x, t] of Object.entries(m[k]).slice(0, 32)) { const n = tsRecibo(t); if (x.length <= 64 && n) o[x] = n; }
+    if (Object.keys(o).length) v[k] = o;
+  }
   if (m.lida) v.lida = true;
   return v;
 }
@@ -305,7 +327,10 @@ function reenviarPendentes() {
   for (const [de, porConv] of Object.entries(eu.vistosPend || {})) {
     const p = st.presenca.get(de);
     if (!p?.porta) continue;
-    for (const [conv, ids] of Object.entries(porConv)) enviarDireto(p.ip, p.porta, { tipo: 'msg-visto', ids: ids.slice(-200), ...marcaConv(conv) });
+    for (const [conv, lista] of Object.entries(porConv)) {
+      const pares = (Array.isArray(lista) ? lista : []).map((x) => (Array.isArray(x) ? x : [x, 0])).slice(-200);
+      enviarDireto(p.ip, p.porta, { tipo: 'msg-visto', ids: pares.map((x) => x[0]), tss: pares.map((x) => x[1] || 0), ...marcaConv(conv) });
+    }
     delete eu.vistosPend[de]; salvarEmBreve();
   }
   for (const c of convs.values()) {
@@ -358,7 +383,7 @@ async function receberMsgs(m, ip) {
   const c = await carregarConv(id);
   const novas = juntar(c, lista, de);
   // confirma a entrega (mesmo as repetidas: o recibo anterior pode ter se perdido)
-  enviarDireto(ip, p.porta, { tipo: 'msg-ok', ids: lista.map((x) => x.id), ...marcaConv(id) });
+  enviarDireto(ip, p.porta, { tipo: 'msg-ok', ids: lista.map((x) => x.id), ts: Date.now(), ...marcaConv(id) });
   if (!novas.length) { if (novas.mudou) { gravarConv(c); renderConversas(); } return; }
   gravarConv(c);
   if (ehPriv(id)) lembrarDm(chavePriv(id), novas[novas.length - 1], true);
@@ -596,13 +621,17 @@ function receberRecibo(m, tipo) {
   if (!id) return;
   const c = convs.get(id);
   if (!c || !Array.isArray(m.ids)) return;
-  const ids = new Set(m.ids.slice(0, 200));
+  const ids = new Map(m.ids.slice(0, 200).map((x, i) => [x, Array.isArray(m.tss) ? tsRecibo(m.tss[i]) : 0]));
+  const quando = tsRecibo(m.ts) || Date.now(); // a hora que o outro PC mandou (o visto pode ter ficado guardado)
   let mudou = false;
   for (const x of c.msgs) {
     if (x.de !== eu.id || !ids.has(x.id)) continue;
+    const t = Math.max(x.ts, ids.get(x.id) || quando);
     for (const k of tipo === 'vist' ? ['entr', 'vist'] : ['entr']) {
       x[k] ||= [];
       if (!x[k].includes(de)) { x[k].push(de); mudou = true; }
+      const kt = k + 'Ts';
+      if (!x[kt]?.[de] || t < x[kt][de]) { (x[kt] ||= {})[de] = t; mudou = true; }
     }
   }
   if (mudou) {
@@ -627,13 +656,10 @@ function marcarVistas(id) {
   const nlDm = ehPriv(id) && eu.dms[chavePriv(id)]?.nl;
   if (!porPessoa.size && !nlDm && !st.naoLidasSala?.has(id)) return;
   gravarConv(c);
-  for (const [de, ids] of eu.confirmaLeitura === false ? [] : porPessoa) {
+  for (const [de, ids] of leituraLigada(id) ? porPessoa : []) {
     const p = st.presenca.get(de);
-    if (p?.porta) enviarDireto(p.ip, p.porta, { tipo: 'msg-visto', ids: ids.slice(-200), ...marcaConv(id) });
-    else if (eu.conhecidos[de]) { // offline: guarda e manda quando voltar
-      const pend = ((eu.vistosPend ||= {})[de] ||= {});
-      pend[id] = [...(pend[id] || []), ...ids].slice(-200); salvarEmBreve();
-    }
+    if (p?.porta) enviarDireto(p.ip, p.porta, { tipo: 'msg-visto', ids: ids.slice(-200), ts: Date.now(), ...marcaConv(id) });
+    else if (eu.conhecidos[de]) juntarVistosPend(de, id, ids); // offline: guarda (com a hora da leitura) e manda quando voltar
   }
   if (nlDm) { eu.dms[chavePriv(id)].nl = 0; salvarEmBreve(); }
   if (id.startsWith('s:')) { st.naoLidasSala?.delete(id); st.mencoesSala?.delete(id); }
@@ -1670,6 +1696,7 @@ function desenharMsg(m, cont, id, proxima, fim = true) {
       ];
       if (m.txt && !m.enq && !m.ev) itens.push({ texto: 'Copiar texto', icone: icone('copiar'), acao: () => navigator.clipboard.writeText(m.txt).then(() => aviso('Copiado.', 'ok')).catch(() => {}) });
       if (minha && m.txt && !m.enq && !m.ev) itens.push({ texto: 'Editar', icone: icone('lapis'), acao: () => editarNaTela(d, id, m) });
+      if (minha && !m.ev && dadosRecibo(m, id)) itens.push({ texto: 'Dados da mensagem', icone: icone('checks'), acao: () => dadosDaMensagem(mais, id, m) });
       itens.push('-');
       if (minha) itens.push({ texto: 'Apagar para todos', icone: icone('lixo'), perigo: true, acao: () => apagarMsg(id, m) });
       itens.push({ texto: 'Apagar para mim', icone: icone('lixo'), perigo: true, acao: () => apagarParaMim(id, m) });
@@ -1747,12 +1774,12 @@ function editarNaTela(d, id, m) {
 /** O estado do recibo, sem desenhar: [ícone, classe, dica] (ou null). */
 function dadosRecibo(m, id) {
   let para = m.para || [];
-  const entr = m.entr || [], vist = eu.confirmaLeitura === false ? [] : m.vist || [];
+  const entr = m.entr || [], vist = leituraLigada(id) ? m.vist || [] : [];
   let nome, cls, dica;
   if (id.startsWith('p:')) {
     const alvo = id.slice(2);
-    if (vist.includes(alvo)) { nome = 'checks'; cls = 'visto'; dica = 'Visto'; }
-    else if (entr.includes(alvo)) { nome = 'checks'; cls = ''; dica = 'Entregue'; }
+    if (vist.includes(alvo)) { nome = 'checks'; cls = 'visto'; dica = m.vistTs?.[alvo] ? 'Lida ' + quandoRecibo(m.vistTs[alvo]) : 'Visto'; }
+    else if (entr.includes(alvo)) { nome = 'checks'; cls = ''; dica = m.entrTs?.[alvo] ? 'Entregue ' + quandoRecibo(m.entrTs[alvo]) : 'Entregue'; }
     else {
       const p = st.presenca.get(alvo);
       const quem = eu.conhecidos[alvo]?.nome || p?.nome || 'A pessoa';
@@ -1783,6 +1810,45 @@ function dadosRecibo(m, id) {
     dica = linhas.join('\n');
   }
   return [nome, cls, dica];
+}
+/** Hora de um recibo para ler: hoje só a hora, ontem "Ontem 14:32", antes "16/12 14:32". */
+function quandoRecibo(ts) {
+  if (!ts) return '—';
+  const d = new Date(ts), dias = Math.round((new Date(new Date().toDateString()) - new Date(d.toDateString())) / 864e5);
+  if (dias <= 0) return hora(ts);
+  if (dias === 1) return 'Ontem ' + hora(ts);
+  return d.toLocaleDateString(local(), { day: '2-digit', month: '2-digit' }) + ' ' + hora(ts);
+}
+/** Dados da mensagem (como no WhatsApp): enviada, entregue e lida, com a hora de cada pessoa nos grupos e salas. */
+function dadosDaMensagem(ancora, id, m) {
+  const box = el('div', 'dados-msg');
+  const linha = (ic, cls, rot, quando) => {
+    const l = el('div', 'dm-linha');
+    const i = el('span', 'dm-ic'); i.append(icone(ic, 'recibo ' + cls));
+    l.append(i, el('span', 'dm-rot', rot), el('span', 'dm-hora', quando));
+    return l;
+  };
+  box.append(el('div', 'dm-titulo', 'Dados da mensagem'), linha('relogio', '', 'Enviada', quandoRecibo(m.ts)));
+  const entr = m.entr || [], vistOn = leituraLigada(id), vist = vistOn ? m.vist || [] : [];
+  const et = m.entrTs || {}, vt = m.vistTs || {};
+  if (id.startsWith('p:')) {
+    const alvo = id.slice(2);
+    if (vistOn) box.append(linha('checks', 'visto', 'Lida', vist.includes(alvo) ? quandoRecibo(vt[alvo]) : '—'));
+    box.append(linha('checks', '', 'Entregue', entr.includes(alvo) ? quandoRecibo(et[alvo]) : '—'));
+  } else {
+    const nomeDe = (x) => st.presenca.get(x)?.nome || eu.conhecidos[x]?.nome || '?';
+    const para = (m.para || []).filter(contaNoVisto);
+    const grupo = (titulo, ic, cls, quem, ts) => {
+      if (!quem.length) return;
+      box.append(el('div', 'dm-sec', titulo));
+      for (const x of quem.sort((a, b) => (ts[a] || 0) - (ts[b] || 0))) box.append(linha(ic, cls, nomeDe(x), quandoRecibo(ts[x])));
+    };
+    grupo('Lida por', 'checks', 'visto', para.filter((x) => vist.includes(x)), vt);
+    grupo('Entregue a', 'checks', '', para.filter((x) => entr.includes(x) && !vist.includes(x)), et);
+    const falta = para.filter((x) => !entr.includes(x));
+    if (falta.length) { box.append(el('div', 'dm-sec', 'Ainda não recebeu')); for (const x of falta) box.append(linha('relogio', 'pend', nomeDe(x), '')); }
+  }
+  UI.abrirMenu({ ancora }, [{ elemento: box }]);
 }
 /** Sem chegar depois disso: "Não enviada" com Reenviar, como no WhatsApp (em vez do relógio para sempre). */
 const ESPERA_ENVIO = 15000;
