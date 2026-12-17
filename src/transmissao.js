@@ -15,7 +15,7 @@ function alvo() {
     w = s?.largura || s?.width || Math.round(screen.width * devicePixelRatio);
     h = s?.altura || s?.height || Math.round(screen.height * devicePixelRatio);
   }
-  // Teto de taxa como o do TeamSpeak (1080p 5 Mbps, origem 8 Mbps): quem transmite manda uma cópia para cada
+  // Teto de taxa (1080p 5 Mbps, origem 8 Mbps): quem transmite manda uma cópia para cada
   // espectador, então com 3 ou 4 assistindo o upload soma rápido e a voz sofre. 1080p60 ~5, 1440p60 ~7, 4K ~10.
   // É o teto: a taxa é variável, tela parada gasta bem menos.
   const pixels = (w * h) / (1920 * 1080);

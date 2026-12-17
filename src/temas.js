@@ -244,6 +244,12 @@ function pintarNome(e, p, noServidor = false) {
   const fonte = FONTES_NOME.find(([k]) => k && k === extrasDe(p).fn);
   e.style.fontFamily = fonte ? fonte[2] : '';
   e.style.fontSynthesis = fonte ? 'none' : ''; // Impact e cia. não têm negrito: o falso borrava diferente no claro e no escuro
+  // contorno e sombra: drop-shadow segue o desenho das letras (funciona também com o gradiente, que é fundo recortado no texto)
+  const { nct, nsb } = extrasDe(p), fx = [];
+  if (nct) for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) fx.push(`drop-shadow(${x}px ${y}px 0 ${nct})`);
+  if (nsb) fx.push(`drop-shadow(1px 2px 2px ${nsb})`);
+  e.style.filter = fx.join(' ');
+  e.classList.toggle('nome-fx', fx.length > 0);
   return e;
 }
 /** Fundo do app em gradiente (Aparência > Fundo > Gradiente). */
@@ -273,7 +279,32 @@ function escolhedorGrad(box, atual, aoEscolher, comNenhum = true) {
   for (const [c, v] of [[c1, atual?.[0] || '#1b8be0'], [c2, atual?.at(-1) || '#46b52a']]) { c.type = 'color'; c.value = v; c.setAttribute('aria-label', 'Cor'); ligarCor(c, (_, fim) => { marcar(null); aoEscolher([c1.value, c2.value], fim); }); livre.append(c); }
   box.append(livre);
 }
+/** Uma cor só (contorno e sombra do nome): "Nenhum", algumas prontas e a cor à mão. */
+const CORES_FX = [['Preto', '#000000'], ['Branco', '#ffffff'], ['Azul', '#1b8be0'], ['Verde', '#2d8a14'], ['Rosa', '#e0457a'], ['Ouro', '#ffd76a']];
+function escolhedorCor(box, atual, aoEscolher, livrePadrao) {
+  if (!box || corAberta(box)) return;
+  box.replaceChildren();
+  const marcar = (alvo) => { for (const x of box.querySelectorAll('.grad-am')) x.classList.toggle('sel', x === alvo); livre.classList.toggle('sel', !alvo && !!atual); };
+  const n = el('button', 'grad-am nenhum' + (!atual ? ' sel' : '')); n.type = 'button'; n.dataset.dica = 'Nenhum'; n.setAttribute('aria-label', 'Nenhum');
+  n.onclick = () => { atual = null; marcar(n); aoEscolher(null, true); };
+  box.append(n);
+  for (const [nome, c] of CORES_FX) {
+    const b = el('button', 'grad-am' + (atual === c ? ' sel' : '')); b.type = 'button';
+    b.style.background = c; b.dataset.dica = nome; b.setAttribute('aria-label', nome);
+    b.onclick = () => { atual = c; marcar(b); aoEscolher(c, true); };
+    box.append(b);
+  }
+  const livre = el('span', 'grad-livre' + (atual && !CORES_FX.some(([, c]) => c === atual) ? ' sel' : ''));
+  const inp = el('input'); inp.type = 'color'; inp.value = atual || livrePadrao; inp.setAttribute('aria-label', 'Cor');
+  ligarCor(inp, (c, fim) => { atual = c; marcar(null); livre.classList.add('sel'); aoEscolher(c, fim); });
+  livre.append(inp); box.append(livre);
+}
+function renderEfeitosNome() {
+  escolhedorCor($('cfg-nome-contorno'), corFxValida(eu.nomeContorno), (c, fim) => { eu.nomeContorno = c; mudouGrad(fim); }, '#000000');
+  escolhedorCor($('cfg-nome-sombra'), corFxValida(eu.nomeSombra), (c, fim) => { eu.nomeSombra = c; mudouGrad(fim); }, '#000000');
+}
 function renderGradientes() {
+  renderEfeitosNome();
   if (!$('grad-nome')) return;
   escolhedorGrad($('grad-nome'), gradValido(eu.gradNome), (g, fim) => { eu.gradNome = g; mudouGrad(fim); });
   escolhedorGrad($('grad-perfil'), gradValido(eu.gradPerfil), (g, fim) => { eu.gradPerfil = g; mudouGrad(fim); });

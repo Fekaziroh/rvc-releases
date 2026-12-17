@@ -947,7 +947,7 @@ function renderChamando() {
   if (!ativo) { box._c = null; return; }
   if (box._c !== c) {
     box._c = c;
-    // as duas fotos, com ondas indo de você até a outra pessoa (como no Skype)
+    // as duas fotos, com ondas indo de você até a outra pessoa
     const ondas = el('span', 'ch-ondas'); ondas.append(el('i'), el('i'), el('i'));
     $('chamando-foto').replaceChildren(avatar({ id: eu.id, eu: true, nome: eu.nome, cor: eu.cor }, 'gg'), ondas, avatar(st.presenca.get(c.id) || { id: c.id, nome: c.nome }, 'gg'));
     $('chamando-nome').textContent = c.nome;

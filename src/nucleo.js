@@ -142,7 +142,7 @@ const eu = {
   atualizar: { auto: true, horas: 6, experimentais: false }, ultimaVersao: '',
   // 1.1
   bio: '', tag: null, tags: {}, fala: 'voz', ptt: { vk: 0x56, nome: 'V' }, colunas: { salas: false, meio: false, online: false }, conhecidos: {},
-  dms: {}, conversaAberta: true, emojisRecentes: [], tomPele: 0, fundo: 'leve', ceu: false, agora: true, agoraVazio: 'relogio', figurinhas: [], assin: null, vistosPend: {}, gruposSaidos: [], temaPers: null, temasSalvos: null, meio: null, gradNome: null, gradPerfil: null, fundoGrad: false, bolhas: true, parados: [], paradosPadrao: false, gradFundo: null, pacoteSom: 'aero', sonsManual: {}, cenario: null, horaDia: true, fundo13: false, servidor: null, servidores: [], srvsFim: [], barraSrvs: [], inicio: null, srvAtual: 'geral', idioma: 'pt', auditoria: [], luzMouse: true, rastro: 'luz', liveAuto: false, atalhoFala: null, corRastro: 'auto', moldura: '', fonteNome: '', banner: null, bannerId: null, placa: false, placaImg: null, placaImgId: null, jogosFixos: [], jogosOcultos: [], amizade: null, codigoGrupo: null, jogos: {}, mostrarAtv: true, redeVirtual: 'radmin', estiloMsg: 'bolhas', caixasPadrao: false, estiloBolha: 'vidro', confirmaLeitura: true, bolhaPers: null, botoes: 'padrao', relogio: true, clima: { ligado: false, cidade: '', lat: null, lon: null }, formato: '', nomesSalas: { ts: 0, nomes: {} }, silenciadas: [], avisarMsgs: true, camera: '', layoutSala: { conversa: 300, telas: 68 },
+  dms: {}, conversaAberta: true, emojisRecentes: [], tomPele: 0, fundo: 'leve', ceu: false, agora: true, agoraVazio: 'relogio', figurinhas: [], assin: null, vistosPend: {}, gruposSaidos: [], temaPers: null, temasSalvos: null, meio: null, gradNome: null, gradPerfil: null, fundoGrad: false, bolhas: true, parados: [], paradosPadrao: false, gradFundo: null, pacoteSom: 'aero', sonsManual: {}, cenario: null, horaDia: true, fundo13: false, servidor: null, servidores: [], srvsFim: [], barraSrvs: [], inicio: null, srvAtual: 'geral', idioma: 'pt', auditoria: [], luzMouse: true, rastro: 'luz', liveAuto: false, atalhoFala: null, corRastro: 'auto', moldura: '', fonteNome: '', nomeContorno: null, nomeSombra: null, banner: null, bannerId: null, placa: false, placaImg: null, placaImgId: null, jogosFixos: [], jogosOcultos: [], amizade: null, codigoGrupo: null, jogos: {}, mostrarAtv: true, redeVirtual: 'radmin', estiloMsg: 'bolhas', caixasPadrao: false, estiloBolha: 'vidro', confirmaLeitura: true, bolhaPers: null, botoes: 'padrao', relogio: true, clima: { ligado: false, cidade: '', lat: null, lon: null }, formato: '', nomesSalas: { ts: 0, nomes: {} }, silenciadas: [], avisarMsgs: true, camera: '', layoutSala: { conversa: 300, telas: 68 },
   // 1.3.1: gravados, mas não voltavam ao abrir o app (só o que está aqui é lido do perfil): a chave do GIPHY sumia a cada atualização
   giphy: null, desde: 0, patenteVista: '', horasLive: 0, pacotes: {}, volSoundboard: 70, conexao: 'auto', codigos: [], vistos6: {}, previaLinks: true, atalhosNum: true, sobrepor: null, fundoCor: null, temaCor: null, molduraCor: null, tocVideo: true, tocVol: 60, atalhos: {},
   // gravados pelo chat e pelas listas (sem estar aqui, sumiam ao reabrir o app)
@@ -340,6 +340,8 @@ function aplicarMoldura(a, mo) {
   for (const [k] of MOLDURAS) if (k) a.classList.toggle('mold-' + k, f === k);
   a.classList.toggle('mold-b', !!f && v === 'b');
 }
+/** Cor do contorno ou da sombra do nome ("#rrggbb" ou nada). */
+const corFxValida = (c) => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : null);
 const fonteValida = (f) => (FONTES_NOME.some(([k]) => k === f) ? f : '');
 /** O que a pessoa escolheu (moldura, fonte, banner): a sua, a de quem está online ou a de quem já passou. */
 /** "Mexendo" é de cada fundo (antes era um só: parar as bolhas parava o céu, o pasto e a onda). */
@@ -347,11 +349,11 @@ const fundoDaVez = () => (eu.ceu ? 'ceu' : eu.cenario === 'colina' || eu.cenario
 const fundoParado = (k = fundoDaVez()) => Array.isArray(eu.parados) && eu.parados.includes(k);
 function extrasDe(p) {
   if (!p) return {};
-  if (p.eu || p.id === eu.id) return { mo: minhaMoldura(), fn: fonteValida(eu.fonteNome), bannerId: eu.bannerId, eb: bolhaValida(eu.estiloBolha) || 'vidro', bp: bolhaPersValida(eu.bolhaPers) };
+  if (p.eu || p.id === eu.id) return { mo: minhaMoldura(), fn: fonteValida(eu.fonteNome), nct: corFxValida(eu.nomeContorno), nsb: corFxValida(eu.nomeSombra), bannerId: eu.bannerId, eb: bolhaValida(eu.estiloBolha) || 'vidro', bp: bolhaPersValida(eu.bolhaPers) };
   // modo calmo: o que os outros personalizaram aparece no padrão, sem animação
-  if (eu.calmo) return { mo: '', fn: '', bannerId: null, eb: 'vidro', bp: null };
+  if (eu.calmo) return { mo: '', fn: '', nct: null, nsb: null, bannerId: null, eb: 'vidro', bp: null };
   const o = st.presenca.get(p.id) || eu.conhecidos?.[p.id] || p;
-  return { mo: molduraValida(o.mo), fn: fonteValida(o.fn), bannerId: o.bannerId || null, eb: bolhaValida(o.eb) || 'vidro', bp: bolhaPersValida(o.bp) };
+  return { mo: molduraValida(o.mo), fn: fonteValida(o.fn), nct: corFxValida(o.nct), nsb: corFxValida(o.nsb), bannerId: o.bannerId || null, eb: bolhaValida(o.eb) || 'vidro', bp: bolhaPersValida(o.bp) };
 }
 /** A imagem atrás do nome na lista (a própria, se escolheu uma; se não, o banner). */
 function placaDe(p) {

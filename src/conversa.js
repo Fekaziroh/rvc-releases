@@ -200,7 +200,7 @@ const tsRecibo = (t) => { const n = Number(t); return Number.isFinite(n) && n > 
 function juntarHorasRecibo(ja, m) {
   for (const k of ['entrTs', 'vistTs']) for (const [x, t] of Object.entries(m[k] || {})) if (!ja[k]?.[x] || t < ja[k][x]) (ja[k] ||= {})[x] = t;
 }
-/** Leitura em grupos e servidores fica sempre ligada (como no WhatsApp); a opção vale só para as privadas. */
+/** Leitura em grupos e servidores fica sempre ligada; a opção vale só para as privadas. */
 const leituraLigada = (conv) => eu.confirmaLeitura !== false || !conv.startsWith('p:');
 /** Vistos guardados para quem estava offline: [id, hora] (os antigos eram só o id). */
 function juntarVistosPend(de, conv, ids) {
@@ -2191,7 +2191,7 @@ function dadosRecibo(m, id) {
       const p = st.presenca.get(alvo);
       const quem = eu.conhecidos[alvo]?.nome || p?.nome || 'A pessoa';
       if (p && podeConversar(p) && tentouHa(m) < ESPERA_ENVIO) { nome = 'relogio'; cls = 'pend'; dica = 'Enviando…'; }
-      // offline: fica no relógio, como no WhatsApp, e vai sozinha quando a pessoa entrar
+      // offline: fica no relógio e vai sozinha quando a pessoa entrar
       else if (!p) { nome = 'relogio'; cls = 'pend espera'; dica = `Vai quando ${quem} entrar`; }
       else {
         nome = 'naoEnviada'; cls = 'falhou';
@@ -2226,7 +2226,7 @@ function quandoRecibo(ts) {
   if (dias === 1) return 'Ontem ' + hora(ts);
   return d.toLocaleDateString(local(), { day: '2-digit', month: '2-digit' }) + ' ' + hora(ts);
 }
-/** Dados da mensagem (como no WhatsApp): enviada, entregue e lida, com a hora de cada pessoa nos grupos e salas. */
+/** Dados da mensagem: enviada, entregue e lida, com a hora de cada pessoa nos grupos e salas. */
 function dadosDaMensagem(ancora, id, m) {
   const box = el('div', 'dados-msg');
   const linha = (ic, cls, rot, quando) => {
@@ -2257,7 +2257,7 @@ function dadosDaMensagem(ancora, id, m) {
   }
   UI.abrirMenu({ ancora }, [{ elemento: box }]);
 }
-/** Sem chegar depois disso: "Não enviada" com Reenviar, como no WhatsApp (em vez do relógio para sempre). */
+/** Sem chegar depois disso: "Não enviada" com Reenviar (em vez do relógio para sempre). */
 const ESPERA_ENVIO = 15000;
 const tentouHa = (m) => Date.now() - (m.tent || m.ts);
 let tReciboPend = null;

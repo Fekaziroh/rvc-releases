@@ -449,9 +449,8 @@ function escadaDe(tom, valor) {
 }
 function insigniasDe(p) {
   const id = p.eu ? eu.id : p.id, a = atividadeDe(p), l = [];
-  // coroa só para o dono DESTE servidor (antes aparecia para quem tinha criado qualquer servidor)
-  const srvAqui = st.srv !== 'geral' && eu.servidores.find((e) => e.id === st.srv);
-  if (srvAqui && (srvAqui.rec?.dono || srvAqui.dono) === id) l.push(['escudo', 'dono', SIMBOLOS.coroa, 'Dono do servidor', 'Criou este servidor', null]);
+  // coroa só para o dono DESTE servidor, o Geral incluído (antes o Geral ficava de fora)
+  if (id && donoServidor() === id) l.push(['escudo', 'dono', SIMBOLOS.coroa, 'Dono do servidor', 'Criou este servidor', null]);
   const desde = p.eu ? eu.desde : (p.dg || 0) * 864e5;
   if (desde && desde < FUNDADOR_ATE) l.push(['estrela', 'fundador', SIMBOLOS.estrela, 'Fundador', 'No grupo desde o começo do RVC!', null]);
   const pt = patenteDe(desde);

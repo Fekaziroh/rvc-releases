@@ -1690,7 +1690,7 @@ button:hover > .icone-svg[data-ic="figurinha"] { animation: ic-descola .45s var(
 .ceu-arco { opacity: 0; }
 
 
-/* ---------- mensagem não enviada (como no WhatsApp) ---------- */
+/* ---------- mensagem não enviada ---------- */
 .msg.falhou { background: color-mix(in srgb, #e5484d 8%, transparent); padding-bottom: 22px; }
 .msg.falhou:hover { background: color-mix(in srgb, #e5484d 12%, transparent); }
 .icone-svg.recibo.falhou { color: var(--vivo); width: 14px; height: 14px; }
@@ -1768,7 +1768,7 @@ button:hover > .icone-svg[data-ic="figurinha"] { animation: ic-descola .45s var(
 @media (prefers-reduced-motion: reduce) { .tela-inicio { animation: none; } }
 
 /* ---------- gradientes (temas.js) ---------- */
-.nome-grad { width: fit-content; max-width: 100%; background: var(--gn); -webkit-background-clip: text; background-clip: text; color: transparent !important; -webkit-text-fill-color: transparent; }
+.nome-grad { width: fit-content; max-width: 100%; background: var(--gn); -webkit-background-clip: text; background-clip: text; color: transparent !important; -webkit-text-fill-color: transparent; text-shadow: none; }
 :root.fundo-grad body { background: var(--fundo-grad); }
 .grads { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
 .config-sec .perfil-form .grads { justify-content: flex-start; }
@@ -1795,7 +1795,7 @@ button:hover > .icone-svg[data-ic="figurinha"] { animation: ic-descola .45s var(
 .perfil-banner.com-imagem::after, .ini-doca .banner.com-imagem::after { opacity: .35; }
 #sel-fonte-nome { max-width: 240px; }
 
-/* ---------- mensagens em bolhas (as suas à direita, como no WhatsApp) ---------- */
+/* ---------- mensagens em bolhas (as suas à direita) ---------- */
 :root.msgs-bolhas .msg { column-gap: 8px; }
 :root.msgs-bolhas .msg p:not(.so-emoji):not(.apagada) { padding: 7px 12px; border-radius: 16px 16px 16px 6px; max-width: min(560px, 100%);
   background: linear-gradient(180deg, color-mix(in srgb, var(--vidro-forte) 96%, transparent), var(--vidro-campo));
@@ -1895,7 +1895,7 @@ button:hover > .icone-svg[data-ic="figurinha"] { animation: ic-descola .45s var(
 .tem-mais-cima { -webkit-mask-image: linear-gradient(0deg, #000 calc(100% - 18px), transparent); mask-image: linear-gradient(0deg, #000 calc(100% - 18px), transparent); }
 .tem-mais-cima.tem-mais-baixo { -webkit-mask-image: linear-gradient(180deg, transparent, #000 18px, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(180deg, transparent, #000 18px, #000 calc(100% - 26px), transparent); }
 
-/* ---------- conversa privada: só as mensagens (sem foto e sem nome), como no WhatsApp ---------- */
+/* ---------- conversa privada: só as mensagens (sem foto e sem nome) ---------- */
 :root:not(.msgs-msn) .conv-privada .msg { grid-template-columns: minmax(0, 1fr) !important; column-gap: 0; padding-left: 8px; padding-right: 8px; }
 :root:not(.msgs-msn) .conv-privada .msg > .avatar { display: none; }
 :root:not(.msgs-msn) .conv-privada .msg > .corpo { grid-column: 1 !important; }
@@ -3043,10 +3043,12 @@ dialog:not([open])::backdrop { opacity: 0; }
 /* imagem animada (GIF) atrás do nome: parada num quadro; mexe só com o mouse na coluna ou com o cartão da pessoa aberto */
 .pessoa.placa.placa-gif::before { background-image: var(--placa-parada, none); }
 :root:not(.calmo) :is(.coluna-online:hover .pessoa.placa-gif, .pessoa.placa-gif.gif-solto)::before { background-image: var(--placa); }
-/* realce sutil do texto em cima da imagem: um halo da cor do painel, sem caixa */
-.pessoa.placa { text-shadow: 0 0 2px rgba(255,255,255,.9), 0 0 8px rgba(255,255,255,.65); }
+/* realce sutil do texto em cima da imagem: só na linha de baixo e curtinho (um halo largo era cortado pela caixa e virava um retângulo).
+   O nome fica como a pessoa escolheu (contorno e sombra são dela, na personalização). */
+.pessoa.placa { text-shadow: 0 0 2px rgba(255,255,255,.9); }
+.pessoa.placa .nome { text-shadow: none; }
 .pessoa.placa .icone-svg, .pessoa.placa .status-ponto { filter: drop-shadow(0 0 3px rgba(255,255,255,.8)); }
-:root[data-tema="escuro"] .pessoa.placa { text-shadow: 0 0 2px rgba(0,0,0,.85), 0 0 8px rgba(0,0,0,.55); }
+:root[data-tema="escuro"] .pessoa.placa { text-shadow: 0 0 2px rgba(0,0,0,.85); }
 :root[data-tema="escuro"] .pessoa.placa .icone-svg, :root[data-tema="escuro"] .pessoa.placa .status-ponto { filter: drop-shadow(0 0 3px rgba(0,0,0,.7)); }
 /* amizade */
 .btn.amigo-sim { display: inline-flex; align-items: center; gap: 5px; color: var(--verde-escuro); }
