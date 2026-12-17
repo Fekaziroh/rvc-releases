@@ -17,6 +17,16 @@ const itemValido = (x) => x && ((x.t === 'yt' && /^[\w-]{11}$/.test(x.id || ''))
 /** Ao vivo: sem posição (Twitch e Kick sempre; YouTube quando o player diz que é live). */
 const aoVivo = (it) => !!it && (it.t === 'tw' || it.t === 'kk' || it.ao === true);
 
+/** "90", "90s", "1m30s", "1h2m3s" -> segundos (0 se não der). */
+function segundosLink(v) {
+  if (!v) return 0;
+  const m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/.exec(String(v).trim());
+  const s = m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0;
+  return s > 0 && s < 86400 ? s : 0;
+}
+/** Onde o item começa: o tempo do link (youtu.be/...?t=90), ou do começo. */
+const inicioDe = (it) => (it && !aoVivo(it) && Number.isFinite(it.ini) ? it.ini : 0);
+
 /** Link colado -> { t: 'yt' | 'sc' | 'tw' | 'kk', id } (null se não for de nenhum desses). */
 function linkTocavel(txt) {
   let u;
@@ -26,7 +36,10 @@ function linkTocavel(txt) {
   let id = null;
   if (h === 'youtu.be') id = u.pathname.slice(1, 12);
   else if (h === 'youtube.com') id = u.searchParams.get('v') || (/^\/(shorts|embed|live)\/([\w-]{11})/.exec(u.pathname) || [])[2];
-  if (id && /^[\w-]{11}$/.test(id)) return { t: 'yt', id, ...(/^\/live\//.test(u.pathname) && { ao: true }) };
+  if (id && /^[\w-]{11}$/.test(id)) {
+    const ini = segundosLink(u.searchParams.get('t') || u.searchParams.get('start'));
+    return { t: 'yt', id, ...(/^\/live\//.test(u.pathname) && { ao: true }), ...(ini > 0 && { ini }) };
+  }
   const caminho = u.pathname.replace(/\/$/, '');
   if (h === 'soundcloud.com' && scValido(caminho)) return { t: 'sc', id: caminho };
   // Twitch e Kick: só o canal (ao vivo); vídeo gravado não tem como tocar junto
@@ -41,7 +54,8 @@ function tocadorValido(o) {
   if (!o || typeof o !== 'object' || !Array.isArray(o.fila)) return null;
   const fila = o.fila.slice(0, TOC_FILA_MAX)
     .filter(itemValido)
-    .map((x) => ({ t: x.t, id: x.id, tit: texto(x.tit, 100).trim() || null, por: idOk(x.por) ? x.por : null, ...(x.ao === true && { ao: true }) }));
+    .map((x) => ({ t: x.t, id: x.id, tit: texto(x.tit, 100).trim() || null, por: idOk(x.por) ? x.por : null, ...(x.ao === true && { ao: true }),
+      ...(x.t === 'yt' && Number.isInteger(x.ini) && x.ini > 0 && x.ini < 86400 && { ini: x.ini }) }));
   const ts = Number(o.ts), pos = Number(o.pos);
   if (!tsValido(ts) || !Number.isFinite(pos) || pos < 0 || pos > 86400 || !idOk(o.por)) return null;
   return { fila, i: Math.max(0, Math.min(Number(o.i) | 0, fila.length)), tocando: o.tocando === true, pos, ts, por: o.por };
@@ -208,7 +222,7 @@ function fimDoItem() {
   const i = st.toc?.i;
   if (i == null || toc.chave !== chaveItem(i)) return;
   toc.chave = 'fim';
-  mudarTocador((s) => { if (s.i === i) { s.i = i + 1; s.pos = 0; } });
+  mudarTocador((s) => { if (s.i === i) { s.i = i + 1; s.pos = inicioDe(s.fila[s.i]); } });
 }
 const chaveItem = (i) => { const it = st.toc?.fila[i]; return it ? `${i}:${it.t}:${it.id}` + (aoVivo(it) && !st.toc.tocando ? ':p' : '') : null; };
 /** Ao vivo travou ou ficou para trás: abre o player de novo, na ponta (só neste PC). */
@@ -280,13 +294,14 @@ function desenharPainelTocador(p) {
     const it = linkTocavel(link.value);
     if (!it) { aviso('Link do YouTube, SoundCloud, Twitch ou Kick.', true); return; }
     if ((st.toc?.fila.length || 0) - (st.toc?.i || 0) >= TOC_FILA_MAX) { aviso('Fila cheia.', true); return; }
+    if (st.toc?.fila.slice(st.toc.i).some((x) => x.t === it.t && x.id === it.id)) { aviso('Já está na fila.', true); return; }
     link.value = '';
     mudarTocador((s) => {
       // o que já tocou sai da lista (a fila não cresce sem fim)
       if (s.i > 0) { s.fila = s.fila.slice(s.i); s.i = 0; }
       const vazia = s.i >= s.fila.length;
       s.fila.push({ ...it, tit: null, por: eu.id });
-      if (vazia) { s.tocando = true; s.pos = 0; }
+      if (vazia) { s.tocando = true; s.pos = inicioDe(it); }
     });
   };
   p.append(topo, add);
@@ -303,7 +318,7 @@ function desenharPainelTocador(p) {
     const tp = botaoIcone(s.tocando ? 'pausar' : 'tocar', s.tocando ? 'Pausar' : 'Tocar');
     tp.onclick = () => mudarTocador((x) => { x.tocando = !x.tocando; });
     const pula = botaoIcone('pular', 'Pular');
-    pula.onclick = () => mudarTocador((x) => { x.i++; x.pos = 0; x.tocando = true; });
+    pula.onclick = () => mudarTocador((x) => { x.i++; x.pos = inicioDe(x.fila[x.i]); x.tocando = true; });
     const para = botaoIcone('pararToc', 'Parar');
     para.onclick = () => mudarTocador((x) => { x.fila = []; x.i = 0; });
     bt.append(tp, pula, para);
@@ -362,9 +377,17 @@ function desenharPainelTocador(p) {
         const j = s.i + 1 + k;
         const linha = el('div', 'toc-item');
         linha.append(el('span', 'toc-item-nome', x.tit || SITES[x.t] + ' · ' + (x.t === 'sc' ? x.id.slice(1) : x.id)));
+        // tocar agora: o item passa para a frente e o que tocava fica para trás
+        const ja = botaoIcone('tocar', 'Tocar agora');
+        ja.onclick = () => mudarTocador((y) => {
+          if (y.fila[j]?.id !== x.id) return;
+          const [item] = y.fila.splice(j, 1);
+          y.fila.splice(y.i + 1, 0, item);
+          y.i++; y.pos = inicioDe(item); y.tocando = true;
+        });
         const tira = botaoIcone('fechar', 'Tirar da fila');
         tira.onclick = () => mudarTocador((y) => { if (y.fila[j]?.id === x.id) y.fila.splice(j, 1); });
-        linha.append(tira);
+        linha.append(ja, tira);
         l.append(linha);
       });
       p.append(l);

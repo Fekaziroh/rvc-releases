@@ -2599,9 +2599,14 @@ async function sairDoGrupo(k) {
   if (st.dm === k) fecharDm();
   salvarEmBreve(); renderConversas();
 }
+/** Item "Marcar como lida" do botão direito na lista de Conversas (só com não lidas). Avisa quem mandou, como abrir a conversa. */
+function itemMarcarLida(pessoa) {
+  if (!eu.dms[pessoa]?.nl) return null;
+  return { texto: 'Marcar como lida', icone: icone('checks'), acao: () => carregarConv(convDm(pessoa)).then(() => marcarVistas(convDm(pessoa))).catch(() => {}) };
+}
 function menuGrupo(pos, k) {
   const id = k;
-  UI.abrirMenu(pos, [{ texto: 'Abrir', icone: icone('balao'), acao: () => abrirDm(k) },
+  UI.abrirMenu(pos, [{ texto: 'Abrir', icone: icone('balao'), acao: () => abrirDm(k) }, itemMarcarLida(k),
     { texto: 'Editar grupo', icone: icone('lapis'), acao: () => abrirGrupoConversa(k) },
     { texto: silenciada(id) ? 'Avisar mensagens' : 'Silenciar mensagens', icone: icone(silenciada(id) ? 'altoFalante' : 'somPcOff'), acao: () => alternarSilenciarConv(id) },
     { texto: 'Limpar conversa', icone: icone('lixo'), acao: () => limparConversa(id) },

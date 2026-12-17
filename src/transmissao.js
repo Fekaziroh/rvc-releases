@@ -434,7 +434,10 @@ function previaAoPassar(alvo, id) {
     else pop.querySelector('.previa-espera').textContent = (meu || p?.prv) ? 'Carregando prévia…' : 'Sem prévia';
     const r = alvo.getBoundingClientRect(), meio = r.top + r.height / 2;
     const topo = Math.max(8, Math.min(innerHeight - 150, meio - 68));
-    pop.style.left = Math.min(innerWidth - 254, r.right + 12) + 'px';
+    // sem espaço à direita (AO VIVO perto da borda): o balão sai para a esquerda, com o bico do outro lado
+    const esq = r.right + 12 + 242 > innerWidth && r.left - 254 >= 8;
+    pop.classList.toggle('esq', esq);
+    pop.style.left = (esq ? r.left - 252 : Math.min(innerWidth - 254, r.right + 12)) + 'px';
     pop.style.top = topo + 'px';
     pop.style.setProperty('--seta', Math.max(14, Math.min(121, meio - topo)) + 'px');
   };
@@ -455,7 +458,6 @@ function pararNativo() {
   render();
 }
 
-/** No lugar da live de quem está numa versão diferente: explica por que não abre. */
 /** "80%" ao lado da barra de volume, atualiza enquanto arrasta. */
 function grupoVolume(vol) {
   const g = el('span', 'vol-grupo');

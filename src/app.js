@@ -90,15 +90,15 @@ function menuPessoa(pos, id, ancora) {
   const p = st.presenca.get(id) || (par && { id, nome: par.nome, cor: corValida(par.cor) });
   if (!p) {
     const c = eu.conhecidos[id];
-    if (!c && eu.dms[id]) return UI.abrirMenu(pos, [{ texto: 'Mensagem', icone: icone('balao'), acao: () => abrirDm(id) },
+    if (!c && eu.dms[id]) return UI.abrirMenu(pos, [{ texto: 'Mensagem', icone: icone('balao'), acao: () => abrirDm(id) }, itemMarcarLida(id),
       { texto: 'Limpar conversa', icone: icone('lixo'), acao: () => limparConversa(convDm(id)) },
       '-', { texto: 'Remover da lista', icone: icone('fechar'), perigo: true, acao: () => removerDaConversas(id) }]);
-    if (c) UI.abrirMenu(pos, [{ texto: 'Mensagem', icone: icone('balao'), acao: () => abrirDm(id) }, { texto: 'Ver perfil', icone: icone('pessoa'), acao: () => abrirCartaoPerfil({ id, ...c, offline: true }, ancora) },
+    if (c) UI.abrirMenu(pos, [{ texto: 'Mensagem', icone: icone('balao'), acao: () => abrirDm(id) }, itemMarcarLida(id), { texto: 'Ver perfil', icone: icone('pessoa'), acao: () => abrirCartaoPerfil({ id, ...c, offline: true }, ancora) },
       eu.dms[id] && { texto: 'Limpar conversa', icone: icone('lixo'), acao: () => limparConversa(convDm(id)) },
       '-', { texto: 'Remover da lista', icone: icone('fechar'), perigo: true, acao: () => removerConhecido(id) }]);
     return;
   }
-  const itens = [{ texto: 'Mensagem', icone: icone('balao'), acao: () => abrirDm(id) }, { texto: 'Ver perfil', icone: icone('pessoa'), acao: () => abrirCartaoPerfil(p, ancora) }];
+  const itens = [{ texto: 'Mensagem', icone: icone('balao'), acao: () => abrirDm(id) }, itemMarcarLida(id), { texto: 'Ver perfil', icone: icone('pessoa'), acao: () => abrirCartaoPerfil(p, ancora) }].filter(Boolean);
   if (tagDe(id)) itens.push({ texto: 'Copiar nome de usuário', icone: icone('copiar'), acao: () => navigator.clipboard.writeText('@' + tagDe(id)).then(() => aviso('Copiado.', 'ok')).catch(() => {}) });
   if (p.porta && chaveGiphy()) itens.push({ texto: 'Enviar chave do GIF', icone: icone('figurinha'), acao: () => enviarChaveGif(p) });
   if (eu.dms[id]) itens.push({ texto: 'Limpar conversa', icone: icone('lixo'), acao: () => limparConversa(convDm(id)) });
@@ -273,6 +273,23 @@ document.addEventListener('keydown', (e) => {
   if (!ok) return;
   e.preventDefault();
   ok.click();
+});
+
+// Alt+↑ / Alt+↓: conversa de cima / de baixo na lista de Conversas; com Shift, a próxima não lida
+document.addEventListener('keydown', (e) => {
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.repeat || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+  if (document.querySelector('dialog[open]') || typeof dmsRecentes !== 'function') return;
+  const lista = dmsRecentes().map(([id, d]) => ({ id, nl: d.nl }));
+  if (!lista.length) return;
+  e.preventDefault();
+  const passo = e.key === 'ArrowUp' ? -1 : 1, agora = lista.findIndex((x) => x.id === st.dm);
+  for (let k = 1; k <= lista.length; k++) {
+    const i = agora < 0 ? (passo > 0 ? k - 1 : lista.length - k) : (agora + passo * k + lista.length * k) % lista.length;
+    if (!e.shiftKey && agora >= 0 && (agora + passo < 0 || agora + passo >= lista.length)) return; // sem dar a volta
+    if (e.shiftKey && !lista[i].nl) continue;
+    if (lista[i].id !== st.dm) abrirDm(lista[i].id);
+    return;
+  }
 });
 
 // ------------------------------------------------------------ atalhos: Ctrl+K busca, Ctrl+Shift+M microfone, Ctrl+Shift+D fone
