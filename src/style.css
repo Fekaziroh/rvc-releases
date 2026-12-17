@@ -329,7 +329,7 @@ input:not([type]), input[type=text], select, textarea {
   width: 100%; background: var(--vidro-campo); border: 1px solid var(--linha); border-radius: var(--r-campo); padding: 8px 10px; color: var(--texto); user-select: text;
   box-shadow: inset 0 1px 2px var(--sombra);
 }
-input:focus, select:focus, textarea:focus { outline: none; border-color: var(--acento); }
+:is(input:not([type]), input[type=text], input[type=search], input[type=password], input[type=number], input[type=email], input[type=url], select, textarea):focus { outline: none; border-color: var(--acento); box-shadow: inset 0 1px 2px var(--sombra), 0 0 0 3px color-mix(in srgb, var(--acento) 20%, transparent); }
 select option { background: var(--ceu-2); color: var(--texto); }
 textarea { resize: vertical; font-family: var(--f-mono); font-size: 12.5px; }
 input[type=range] { width: 100%; accent-color: var(--verde); }
@@ -468,7 +468,7 @@ label.check input { width: 16px; height: 16px; accent-color: var(--verde); }
 .bv-campo { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; flex: 1; }
 .bv-entrada { width: 100%; font: 400 16px var(--f-texto); color: var(--texto); background: var(--vidro-campo); border: 1px solid var(--linha); border-radius: 10px; padding: 11px 13px; box-shadow: inset 0 1px 2px var(--sombra); user-select: text; }
 select.bv-entrada { font-size: 14px; padding: 9px 11px; }
-.bv-entrada:focus { outline: none; border-color: var(--acento); }
+.bv-entrada:focus { outline: none; border-color: var(--acento); box-shadow: inset 0 1px 2px var(--sombra), 0 0 0 3px color-mix(in srgb, var(--acento) 20%, transparent); }
 .bv-linha-foto { display: flex; align-items: center; gap: 20px; }
 .bv-linha-foto .avatar.gg { margin: 0; box-shadow: 0 6px 16px var(--sombra); }
 .bv-botoes-foto { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
@@ -837,7 +837,8 @@ label.check.grande { font-size: 15px; padding: 4px 0; }
 .msg a.link { color: var(--acento-texto); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .recibo-wrap { display: inline-flex; vertical-align: -2px; margin-left: 6px; cursor: default; }
 .icone-svg.recibo { width: 14px; height: 14px; color: var(--texto2); }
-.icone-svg.recibo.visto { color: #2f9bff; }
+.icone-svg.recibo.visto { color: var(--acento); }
+:root[data-tema="escuro"] .icone-svg.recibo.visto { color: var(--acento-texto); }
 .icone-svg.recibo.pend { width: 12px; height: 12px; }
 .dia { display: flex; align-items: center; gap: 10px; margin: 10px 6px 2px; font: 600 11px/1 var(--f-texto); text-transform: uppercase; letter-spacing: .08em; color: var(--texto2); }
 .dia::before, .dia::after { content: ""; flex: 1; height: 1px; background: var(--linha); }
@@ -1217,7 +1218,7 @@ body { padding-top: var(--barra); }
    e o alto (título e seu cartão) ia para baixo da barra de título. Agora quem rola é a lista e o conteúdo, cada um no seu lugar. */
 .dlg-config { overflow: hidden; }
 .config { grid-template-rows: minmax(0, 1fr); min-height: 0; }
-.config-nav { overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
+.config-nav { overflow-y: auto; overflow-x: hidden; }
 /* a coluna das abas sobe até o alto da janela, por baixo da barra de título (antes parava nela e parecia cortada) */
 .dlg-config .config-nav { margin-top: calc(-1 * var(--barra)); padding-top: calc(48px + var(--barra)); }
 
@@ -1692,11 +1693,10 @@ button:hover > .icone-svg[data-ic="figurinha"] { animation: ic-descola .45s var(
 /* ---------- mensagem não enviada (como no WhatsApp) ---------- */
 .msg.falhou { background: color-mix(in srgb, #e5484d 8%, transparent); padding-bottom: 22px; }
 .msg.falhou:hover { background: color-mix(in srgb, #e5484d 12%, transparent); }
-.icone-svg.recibo.falhou { color: #e5484d; width: 14px; height: 14px; }
-.recibo-wrap.falhou { align-items: center; gap: 5px; font-size: 11.5px; color: #d83a40; }
+.icone-svg.recibo.falhou { color: var(--vivo); width: 14px; height: 14px; }
+.recibo-wrap.falhou { align-items: center; gap: 5px; font-size: 11.5px; color: var(--vivo); }
 .recibo-wrap .reenviar { font: 600 11.5px var(--f-texto); color: var(--acento); background: none; border: 0; padding: 0 2px; cursor: pointer; }
 .recibo-wrap .reenviar:hover { text-decoration: underline; }
-:root[data-tema="escuro"] .recibo-wrap.falhou { color: #ff7a80; }
 
 /* ---------- temas que mudam sozinhos (temas.js) ---------- */
 .tema-opcao[data-tema="ceu"] .tema-amostra { background: linear-gradient(115deg, #8ecaf5 10%, #f6b08a 50%, #1d2a4c 90%); }
@@ -2033,7 +2033,7 @@ button:hover > .icone-svg[data-ic="figurinha"] { animation: ic-descola .45s var(
 .tela-convite { display: grid; place-items: center; background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--acento) 22%, transparent), transparent 70%), linear-gradient(180deg, var(--vidro-forte), var(--vidro)); }
 .convite-live { display: grid; justify-items: center; gap: 8px; padding: 18px; text-align: center; }
 .convite-live b { font: 600 15px var(--f-titulo); color: var(--texto); }
-.selo-vivo { padding: 2px 8px; border-radius: 6px; font: 700 10px var(--f-texto); letter-spacing: .08em; color: #fff; background: linear-gradient(180deg, #ff7a8c, var(--vivo)); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 1px 2px rgba(0,0,0,.25); }
+.selo-vivo { padding: 2px 8px; border-radius: 6px; font: 700 10px var(--f-texto); letter-spacing: .08em; color: #fff; background: linear-gradient(180deg, color-mix(in srgb, var(--vivo) 60%, #fff), var(--vivo)); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 1px 2px rgba(0,0,0,.25); }
 .convite-live .btn { margin-top: 4px; }
 
 /* ---------- Configurações: seu cartão na lateral e orbes de vidro em cada seção ---------- */
@@ -2394,7 +2394,7 @@ button:hover > .icone-svg[data-ic="figurinha"] { animation: ic-descola .45s var(
 
 /* servidor na doca: online discreto embaixo; aviso vermelho (bolinha ou @) em cima */
 .doca-item .online-n { position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 3px; height: 13px; padding: 0 5px 0 4px; border-radius: 7px;
-  font: 600 9px/13px var(--f-texto); color: var(--texto-2, #5a6478); background: var(--vidro-forte, rgba(255,255,255,.9)); box-shadow: 0 1px 3px rgba(0,30,60,.18); }
+  font: 600 9px/13px var(--f-texto); color: var(--texto2); background: var(--vidro-forte, rgba(255,255,255,.9)); box-shadow: 0 1px 3px rgba(0,30,60,.18); }
 .doca-item .online-n::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--verde); }
 .doca-item .conta.aviso { background: linear-gradient(180deg, #ff6b7f, #e5384f); }
 .doca-item .ponto-aviso { position: absolute; right: -2px; top: -2px; width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(180deg, #ff6b7f, #e5384f); box-shadow: 0 0 0 2px var(--vidro-forte, #fff); }
@@ -2478,7 +2478,7 @@ dialog { border-radius: 26px; }
 .dica { border-radius: 14px; }
 /* o escolhido: uma lente clara que flutua */
 .sala-item { border-radius: 16px; }
-.sala-item.atual, .config-aba.sel, .menu-app .item:hover:not(:disabled), .menu-app .item:focus-visible, .busca-item.sel {
+.sala-item.atual, .conv-item.atual, .config-aba.sel, .menu-app .item:hover:not(:disabled), .menu-app .item:focus-visible, .busca-item.sel {
   background: var(--lente); border-color: transparent; box-shadow: var(--lente-sombra); }
 .pessoa, .conv-item { border-radius: 14px; }
 /* botões (Padrão): cápsulas de vidro liso; o Gel continua brilhante */
@@ -2730,7 +2730,7 @@ body.sem-rede .doca-item .online-n { opacity: .7; }
 .aud-item { display: grid; grid-template-columns: 30px 1fr; column-gap: 10px; align-items: center; padding: 8px 10px; border-radius: 12px; background: color-mix(in srgb, var(--vidro-forte) 55%, transparent); box-shadow: inset 0 1px 0 rgba(255,255,255,.4); }
 .aud-item small { grid-column: 2; color: var(--texto2); font-size: 11.5px; }
 .aud-ic { grid-row: span 2; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: var(--acento); background: color-mix(in srgb, var(--acento) 14%, transparent); }
-.aud-ic.perigo { color: var(--ao-vivo, #e5484d); background: color-mix(in srgb, var(--ao-vivo, #e5484d) 14%, transparent); }
+.aud-ic.perigo { color: var(--vivo); background: color-mix(in srgb, var(--vivo) 14%, transparent); }
 .aud-ic .icone-svg { width: 16px; height: 16px; }
 .aud-txt { font-size: 13px; line-height: 1.35; }
 :root:not(.calmo) .aud-item { animation: vazio-txt .35s var(--suave) both; }
@@ -2760,17 +2760,17 @@ body.sem-rede .doca-item .online-n { opacity: .7; }
   background: color-mix(in srgb, var(--cor) 14%, var(--vidro-forte)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cor) 35%, transparent); }
 .chip-cargo i { width: 8px; height: 8px; border-radius: 50%; background: var(--cor); box-shadow: 0 0 6px var(--cor); }
 .chip-cargo .nome { font-size: inherit; }
-.chip-dono { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #c98a00; background: color-mix(in srgb, #ffc857 25%, transparent); }
+.chip-dono { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: color-mix(in srgb, var(--ambar) 70%, var(--texto)); background: color-mix(in srgb, var(--ambar) 25%, transparent); }
 .chip-dono .icone-svg { width: 13px; height: 13px; }
 .chip-x { display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--texto2); cursor: pointer; }
-.chip-x:hover { background: color-mix(in srgb, var(--ao-vivo, #e5484d) 18%, transparent); color: var(--ao-vivo, #e5484d); }
+.chip-x:hover { background: color-mix(in srgb, var(--vivo) 18%, transparent); color: var(--vivo); }
 .chip-x .icone-svg { width: 11px; height: 11px; }
 .srv-canal-ic { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; color: var(--acento); background: color-mix(in srgb, var(--acento) 12%, transparent); }
 .srv-canal-ic .icone-svg { width: 16px; height: 16px; }
 .ic-btn { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--texto2); cursor: pointer; opacity: 0; transition: opacity var(--rapido), background var(--rapido), color var(--rapido); }
 .srv-canal:hover .ic-btn, .cargo-cab .ic-btn, .ic-btn:focus-visible { opacity: 1; }
 .ic-btn:hover { background: color-mix(in srgb, var(--acento) 14%, transparent); color: var(--acento); }
-.ic-btn.perigo:hover { background: color-mix(in srgb, var(--ao-vivo, #e5484d) 14%, transparent); color: var(--ao-vivo, #e5484d); }
+.ic-btn.perigo:hover { background: color-mix(in srgb, var(--vivo) 14%, transparent); color: var(--vivo); }
 .ic-btn .icone-svg { width: 16px; height: 16px; }
 .srv-novo { display: flex; gap: 8px; }
 .srv-novo input { flex: 1; }
@@ -2795,7 +2795,7 @@ body.sem-rede .doca-item .online-n { opacity: .7; }
 :root:not(.calmo) .entrando .srv-membro, :root:not(.calmo) .entrando .srv-canal { animation: vazio-txt .3s var(--suave) both; }
 /* alguém ficou online: a foto sobe com mola e solta um anel de luz */
 :root:not(.calmo) .ini-pessoa.chegou { animation: chegou-online .55s var(--mola) both; }
-:root:not(.calmo) .ini-pessoa.chegou .ini-av::after { content: ''; position: absolute; inset: -4px; border-radius: 18px; box-shadow: 0 0 0 2px var(--ok, #3fbf75); opacity: 0; animation: chegou-anel .9s .15s var(--suave) both; pointer-events: none; }
+:root:not(.calmo) .ini-pessoa.chegou .ini-av::after { content: ''; position: absolute; inset: -4px; border-radius: 18px; box-shadow: 0 0 0 2px var(--verde); opacity: 0; animation: chegou-anel .9s .15s var(--suave) both; pointer-events: none; }
 @keyframes chegou-online { 0% { opacity: 0; transform: translateY(10px) scale(.6); } 60% { opacity: 1; } 100% { opacity: 1; transform: none; } }
 @keyframes chegou-anel { 0% { opacity: .9; transform: scale(.85); } 100% { opacity: 0; transform: scale(1.35); } }
 /* armazenamento */
@@ -2851,8 +2851,8 @@ body.sem-rede .doca-item .online-n { opacity: .7; }
 .versao-linha { display: grid; grid-template-columns: 190px 1fr 110px; align-items: center; gap: 12px; padding: 6px 8px; border-radius: 10px; transition: background var(--rapido); }
 .versao-linha:hover { background: color-mix(in srgb, var(--vidro-forte) 60%, transparent); }
 .versao-nome { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
-.versao-tag { font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; color: #2d8a14; background: color-mix(in srgb, #2fb36d 16%, transparent); }
-.versao-tag.voce { color: var(--acento); background: color-mix(in srgb, var(--acento) 14%, transparent); }
+.versao-tag { font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; color: var(--verde-escuro); background: color-mix(in srgb, var(--verde) 16%, transparent); }
+.versao-tag.voce { color: var(--acento-texto); background: color-mix(in srgb, var(--acento) 14%, transparent); }
 .versao-barra { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--vidro-forte) 60%, transparent); box-shadow: inset 0 1px 2px rgba(0,0,0,.12); }
 .versao-barra i { width: 0; transition: width .9s var(--suave); box-shadow: inset 0 1px 0 rgba(255,255,255,.55); }
 .versao-barra .on { background: linear-gradient(180deg, #8fe07a, #2d9a1c); }
@@ -3091,7 +3091,8 @@ dialog:not([open])::backdrop { opacity: 0; }
 .amigo-linha.off { opacity: .6; }
 .amigo-linha .gota { opacity: 0; transition: opacity var(--rapido); }
 .amigo-linha:hover .gota, .amigo-linha:focus-within .gota { opacity: 1; }
-.perfil-cartao.com-tema .perfil-corpo .btn:not(.primario) { color: #10202e; }
+:root .perfil-cartao.com-tema .perfil-corpo .btn:not(.primario):not(.verde):not(.perigo) { color: #10202e; background: rgba(255,255,255,.55); border-color: rgba(255,255,255,.6); }
+:root .perfil-cartao.tema-escuro .perfil-corpo .btn:not(.primario):not(.verde):not(.perigo) { color: #f3f6fb; background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.22); }
 /* pedidos acima do Online; adicionar amigo pelo @ */
 .coluna-online .pedidos-amizade { margin: 0 0 8px; }
 .amigos-cab { flex-wrap: wrap; }
@@ -3595,9 +3596,9 @@ textarea, input[type="text"], input[type="search"] { transition: border-color .2
 .aviso-pop { background: linear-gradient(180deg, color-mix(in srgb, var(--vidro-forte) 94%, #fff), var(--vidro-forte));
   border-color: var(--borda-vidro); box-shadow: inset 0 1px 0 var(--brilho), 0 10px 26px -12px var(--sombra), 0 2px 6px -2px var(--sombra); }
 .aviso-pop::before { display: none; }
-.aviso-pop { --c1: #8ec5ee; --c2: #4b93d4; }
-.aviso-pop.ok { --c1: #9fdcb0; --c2: #4fae6e; }
-.aviso-pop.erro { --c1: #f4a3ad; --c2: #dc5d6e; }
+.aviso-pop { --c1: color-mix(in srgb, var(--acento) 50%, #fff); --c2: var(--acento); }
+.aviso-pop.ok { --c1: color-mix(in srgb, var(--verde) 50%, #fff); --c2: var(--verde); }
+.aviso-pop.erro { --c1: color-mix(in srgb, var(--vivo) 50%, #fff); --c2: var(--vivo); }
 .aviso-orbe { background: radial-gradient(120% 80% at 50% 0%, rgba(255,255,255,.45), transparent 60%), linear-gradient(180deg, var(--c1), var(--c2));
   box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 3px 8px -3px var(--c2); }
 .aviso-orbe::after { display: none; }
@@ -3772,7 +3773,7 @@ dialog:not(.dlg-config) .fechar:hover { color: #fff; background: radial-gradient
 /* cartões de escolha nas janelas (ex.: Transmitir): vidro com luz que acende embaixo ao passar o mouse */
 .fonte { transition: transform .22s var(--mola), box-shadow .22s, border-color .22s, background .22s; }
 .fonte:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--acento) 45%, var(--borda-vidro));
-  box-shadow: inset 0 1px 0 #fff, 0 10px 22px -12px color-mix(in srgb, var(--acento) 55%, transparent); }
+  box-shadow: inset 0 1px 0 var(--brilho), 0 10px 22px -12px color-mix(in srgb, var(--acento) 55%, transparent); }
 .fonte-audio { background: radial-gradient(80% 120% at 50% 130%, color-mix(in srgb, var(--acento) 0%, transparent), transparent), linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.6)); border: 1px solid var(--borda-vidro); border-radius: 16px; box-shadow: inset 0 1px 0 #fff, 0 3px 10px -6px var(--sombra); }
 .fonte-audio:hover { background: radial-gradient(80% 120% at 50% 130%, color-mix(in srgb, var(--acento) 22%, transparent), transparent 70%), linear-gradient(180deg, #fff, rgba(255,255,255,.7)); }
 :root[data-tema="escuro"] .fonte-audio { background: linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,.04)); box-shadow: inset 0 1px 0 rgba(255,255,255,.1); }
@@ -3804,7 +3805,7 @@ button.armaz-leg { flex: 1; font: inherit; cursor: pointer; }
 .armaz-lista { display: flex; flex-direction: column; gap: 2px; max-height: 320px; overflow: auto; margin: 2px -6px 8px; padding: 2px 6px; }
 .armaz-item { flex: none; display: flex; align-items: center; gap: 10px; padding: 5px 6px; border-radius: 10px; overflow: hidden; transition: background var(--rapido) var(--suave); }
 .armaz-item:hover { background: color-mix(in srgb, var(--vidro-forte) 55%, transparent); }
-.armaz-prev { flex: none; width: 36px; height: 36px; border-radius: 9px; display: grid; place-items: center; overflow: hidden; font: 700 10px var(--f-texto); color: var(--texto2); background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.15)), color-mix(in srgb, var(--vidro-forte) 70%, transparent); box-shadow: inset 0 1px 0 var(--brilho), 0 1px 3px var(--sombra); }
+.armaz-prev { flex: none; width: 36px; height: 36px; border-radius: 9px; display: grid; place-items: center; overflow: hidden; font: 700 10px var(--f-texto); color: var(--texto2); background: linear-gradient(180deg, var(--gota-1), var(--gota-2)); box-shadow: inset 0 1px 0 var(--brilho), 0 1px 3px var(--sombra); }
 .armaz-prev img { width: 100%; height: 100%; object-fit: cover; }
 .armaz-item-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .armaz-item-t b { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -4030,7 +4031,7 @@ dialog.ver-imagem::before, dialog.ver-imagem::after { display: none !important; 
 .toc-tempo input[type=range] { flex: 1; min-width: 0; accent-color: var(--acento); }
 .toc-tempo.sem-dur input[type=range] { opacity: .4; pointer-events: none; }
 .toc-site { display: inline-flex; align-items: center; gap: 6px; }
-.toc-aovivo { display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: .02em; color: #fff; background: linear-gradient(180deg, #ff7a8c, #e8344d); box-shadow: inset 0 1px 0 rgba(255,255,255,.4); }
+.toc-aovivo { display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: .02em; color: #fff; background: linear-gradient(180deg, color-mix(in srgb, var(--vivo) 60%, #fff), var(--vivo)); box-shadow: inset 0 1px 0 rgba(255,255,255,.4); }
 .toc-pausado { position: absolute; inset: 0; display: grid; place-items: center; color: rgba(255,255,255,.75); font-size: 14px; font-weight: 600; background: #000; }
 
 /* ---------- 1.3.1: emojis e sons do servidor ---------- */
@@ -4076,7 +4077,7 @@ dialog.ver-imagem::before, dialog.ver-imagem::after { display: none !important; 
 .versao-logo { font: 500 11px/1 var(--f-mono); font-variant-numeric: tabular-nums; color: var(--texto2); opacity: .3; cursor: pointer; user-select: none;
   transition: opacity .35s var(--suave), color .35s var(--suave), text-shadow .35s var(--suave); }
 .versao-logo:empty { display: none; }
-.marca-coluna:hover .versao-logo { opacity: .9; color: var(--texto); }
+.marca-coluna:hover .versao-logo:not(.tem-nova):not(.tem-build) { opacity: .9; color: var(--texto); }
 .versao-logo.tem-nova { opacity: 1; color: #3fd47f; text-shadow: 0 0 6px color-mix(in srgb, #3fd47f 60%, transparent); }
 /* fotos em leque, como cartas (Salas com gente, e o Online quando o cartão fica pequeno) */
 .ini-pilha { display: flex; align-items: center; order: 2; padding-left: 12px; }
@@ -4195,7 +4196,7 @@ dialog:not(.dlg-config) .fechar::after { background: radial-gradient(120% 70% at
 :root:not(.calmo) .cart:hover:not(.pego) { translate: 0 -3px; }
 :root:not(.calmo) :is(.cartao-sala, .membro.vidro):hover { translate: 0 -2px; }
 .cartao-sala, .membro.vidro { transition: translate .45s var(--mola), box-shadow .3s var(--suave), border-color .3s var(--suave); }
-.ini-pilula .srv:hover .grupo-foto, .t-sala:hover .t-orbe { box-shadow: 0 6px 16px -4px color-mix(in srgb, var(--acento) 70%, transparent); }
+.ini-pilula .srv:hover .grupo-foto { box-shadow: 0 6px 16px -4px color-mix(in srgb, var(--acento) 70%, transparent); }
 
 /* ---------- 1.3.1 (8ª lista): cores e degradês ---------- */
 /* luz do alto igual em tudo: vem de cima à esquerda, com a mesma força nos painéis, cartões e diálogos */
@@ -4390,3 +4391,31 @@ img.gif-fora { visibility: hidden; }
 /* Enviar com mensagem agendada nessa conversa: um pontinho de relógio */
 .tem-agendada { position: relative; }
 .tem-agendada::after { content: ''; position: absolute; right: 2px; top: 2px; width: 7px; height: 7px; border-radius: 50%; background: var(--ambar); box-shadow: 0 0 0 2px var(--vidro-forte); pointer-events: none; }
+
+/* ------------------------------------------------------------ acabamento (17/12): foco, temas, estados */
+/* botões fantasma (Voltar, Pular, Fechar) voltam a ser discretos: os degradês dos botões comuns passavam por cima */
+:root:root .btn.fantasma { background: none; box-shadow: none; border-color: transparent; color: var(--texto2); }
+:root:root .btn.fantasma:hover:not(:disabled) { color: var(--texto); background: color-mix(in srgb, var(--texto) 6%, transparent); }
+:root.botoes-gel .btn.fantasma::before { display: none; }
+/* número da versão nova legível nos temas claros */
+:root:not([data-tema="escuro"]) .versao-logo.tem-nova { color: var(--verde-escuro); }
+:root:not([data-tema="escuro"]) .versao-logo.tem-build { color: #1a7fc4; }
+/* diálogo fechando: o fundo desfocado some junto, em vez de ficar um instante */
+dialog.fechando[open]::backdrop { animation: fundo .16s var(--sai) reverse both; }
+/* seleção de texto, dica dos campos e cursor na cor do tema */
+::selection { background: color-mix(in srgb, var(--acento) 32%, transparent); color: inherit; }
+::placeholder { color: var(--texto2); opacity: .7; }
+input, textarea { caret-color: var(--acento); }
+:is(input, textarea, select):disabled { opacity: .55; cursor: not-allowed; box-shadow: none; }
+/* o anel de foco não é cortado no primeiro item das listas */
+:is(.sala-item, .conv-item, .pessoa, .amigo-linha, .t-sala, .menu-app .item):focus-visible { outline-offset: -2px; }
+/* cantos iguais em todos os campos de texto */
+:is(.num, .bv-entrada, .emoji-busca, .perfil-conversar, .amigos-add, .campo-chave) { border-radius: var(--r-campo); }
+/* chave desligada visível no Claro e no petróleo */
+.sw:not(.on) { background: color-mix(in srgb, var(--texto2) 24%, transparent); box-shadow: inset 0 1px 2px var(--sombra); }
+/* mensagens acendem suave ao passar o mouse, como as outras listas */
+.msg { transition: background var(--rapido); }
+/* itens de menu que apagam ou saem acendem em vermelho */
+.menu-app .item.perigo:hover:not(:disabled), .menu-app .item.perigo:focus-visible { background: color-mix(in srgb, var(--vivo) 13%, transparent); box-shadow: none; }
+/* Grafite: o botão de ir ao fim também fica cinza (só o petróleo tinha o seu) */
+:root[data-tema="escuro"].grafite .ir-ao-fim { background: linear-gradient(180deg, #2c2f36, #202227); }

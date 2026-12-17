@@ -659,7 +659,7 @@ static VISORES: AtomicU64 = AtomicU64::new(0);
 /// `flutuante`: pequena e sempre por cima das outras janelas (para ver jogando).
 /// (async: criar janela num comando síncrono trava o Windows)
 #[tauri::command]
-async fn abrir_visor(app: AppHandle, ip: String, porta: u16, chave: String, nome: String, flutuante: bool, saida: String, udp: Option<bool>, diretos: Option<Vec<String>>) -> Result<String, String> {
+async fn abrir_visor(app: AppHandle, ip: String, porta: u16, chave: String, nome: String, flutuante: bool, saida: String, udp: Option<bool>, diretos: Option<Vec<String>>, surdo: Option<bool>) -> Result<String, String> {
     // caminhos diretos (IPv6 / IPv4 da internet) para tentar antes do Radmin
     let diretos: Vec<String> = diretos.unwrap_or_default().iter().filter_map(|d| d.parse::<std::net::SocketAddr>().ok())
         .filter(|a| previa::publico(&a.ip()) && a.port() != 0).take(3).map(|a| a.to_string()).collect();
@@ -678,7 +678,7 @@ async fn abrir_visor(app: AppHandle, ip: String, porta: u16, chave: String, nome
     let nome: String = nome.chars().filter(|c| !c.is_control()).take(40).collect();
     let rotulo = format!("visor-{}", VISORES.fetch_add(1, Ordering::Relaxed));
     let cod = |s: &str| s.bytes().map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") }).collect::<String>();
-    let url = format!("visor.html?ip={ip}&porta={porta}&chave={chave}&nome={}&saida={}&udp={}&diretos={}", cod(&nome), cod(&saida), udp.unwrap_or(false) as u8, cod(&diretos.join(",")));
+    let url = format!("visor.html?ip={ip}&porta={porta}&chave={chave}&nome={}&saida={}&udp={}&diretos={}&surdo={}", cod(&nome), cod(&saida), udp.unwrap_or(false) as u8, cod(&diretos.join(",")), surdo.unwrap_or(false) as u8);
     let (w, h) = if flutuante { (480.0, 290.0) } else { (1280.0, 760.0) };
     WebviewWindowBuilder::new(&app, &rotulo, WebviewUrl::App(url.into()))
         .on_navigation(so_do_app)
@@ -973,7 +973,7 @@ static REPASSE: Mutex<Option<(String, Arc<transmissao::Servidor>, Arc<AtomicBool
 
 #[cfg(windows)]
 #[tauri::command]
-fn repassar_live(estado: State<Estado>, ip: String, porta: u16, chave: String) -> Result<Value, String> {
+async fn repassar_live(estado: State<'_, Estado>, ip: String, porta: u16, chave: String) -> Result<Value, String> {
     let origem = format!("{ip}:{porta}/{chave}");
     if !chave.chars().all(|c| c.is_ascii_alphanumeric()) || chave.len() > 64 {
         return Err("código inválido".into());
@@ -982,55 +982,69 @@ fn repassar_live(estado: State<Estado>, ip: String, porta: u16, chave: String) -
     if !eh_radmin(&destino) {
         return Err("só na rede Radmin".into());
     }
-    let mut g = REPASSE.lock().unwrap();
-    if let Some((o, srv, _)) = g.as_ref() {
-        if *o == origem {
-            return Ok(json!({ "porta": srv.porta, "chave": srv.chave }));
-        }
-    }
-    if let Some((_, srv, parar)) = g.take() {
-        parar.store(true, std::sync::atomic::Ordering::SeqCst);
-        srv.fechar();
-    }
     let local = estado.rede.lock().unwrap().ip.ok_or("Radmin VPN não está conectado")?;
-    let srv = transmissao::Servidor::iniciar(local)?;
-    let parar = Arc::new(AtomicBool::new(false));
-    let (s2, p2) = (srv.clone(), parar.clone());
-    let url = format!("ws://{origem}");
-    std::thread::spawn(move || {
-        use std::sync::atomic::Ordering;
-        let Ok((mut ws, _)) = tungstenite::connect(&url) else {
-            s2.desconectar_todos();
-            return;
-        };
-        if let tungstenite::stream::MaybeTlsStream::Plain(s) = ws.get_ref() {
-            let _ = s.set_read_timeout(Some(std::time::Duration::from_secs(1)));
-            let _ = s.set_nodelay(true);
-        }
-        let mut sem_nada = 0;
-        while !p2.load(Ordering::SeqCst) {
-            match ws.read() {
-                Ok(tungstenite::Message::Binary(b)) => {
-                    sem_nada = 0;
-                    s2.repassar(Arc::new(b.to_vec()));
-                }
-                Ok(tungstenite::Message::Close(_)) => break,
-                Ok(_) => {}
-                Err(tungstenite::Error::Io(e)) if e.kind() == std::io::ErrorKind::WouldBlock || e.kind() == std::io::ErrorKind::TimedOut => {
-                    sem_nada += 1;
-                    if sem_nada > 15 {
-                        break; // 15 s sem nada: a live acabou
-                    }
-                }
-                Err(_) => break,
+    // abrir o servidor consulta o STUN (DNS e até 1 s de espera): fora da linha da janela, que congelava
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut g = REPASSE.lock().unwrap();
+        if let Some((o, srv, _)) = g.as_ref() {
+            if *o == origem {
+                return Ok(json!({ "porta": srv.porta, "chave": srv.chave }));
             }
         }
-        let _ = ws.close(None);
-        s2.desconectar_todos();
-    });
-    let r = json!({ "porta": srv.porta, "chave": srv.chave });
-    *g = Some((origem, srv, parar));
-    Ok(r)
+        if let Some((_, srv, parar)) = g.take() {
+            parar.store(true, std::sync::atomic::Ordering::SeqCst);
+            srv.fechar();
+        }
+        let srv = transmissao::Servidor::iniciar(local)?;
+        let parar = Arc::new(AtomicBool::new(false));
+        let (s2, p2) = (srv.clone(), parar.clone());
+        let url = format!("ws://{origem}");
+        std::thread::spawn(move || {
+            use std::sync::atomic::Ordering;
+            // a conexão com quem transmite caiu (rede, Radmin piscando): conecta de novo em vez de deixar o repasse morto
+            let mut falhas = 0;
+            while !p2.load(Ordering::SeqCst) {
+                let Ok((mut ws, _)) = tungstenite::connect(&url) else {
+                    falhas += 1;
+                    if falhas > 15 {
+                        break; // 30 s sem conseguir: a live acabou
+                    }
+                    std::thread::sleep(std::time::Duration::from_secs(2));
+                    continue;
+                };
+                falhas = 0;
+                if let tungstenite::stream::MaybeTlsStream::Plain(s) = ws.get_ref() {
+                    let _ = s.set_read_timeout(Some(std::time::Duration::from_secs(1)));
+                    let _ = s.set_nodelay(true);
+                }
+                let mut sem_nada = 0;
+                while !p2.load(Ordering::SeqCst) {
+                    match ws.read() {
+                        Ok(tungstenite::Message::Binary(b)) => {
+                            sem_nada = 0;
+                            s2.repassar(Arc::new(b.to_vec()));
+                        }
+                        Ok(tungstenite::Message::Close(_)) => break,
+                        Ok(_) => {}
+                        Err(tungstenite::Error::Io(e)) if e.kind() == std::io::ErrorKind::WouldBlock || e.kind() == std::io::ErrorKind::TimedOut => {
+                            sem_nada += 1;
+                            if sem_nada > 15 {
+                                break; // 15 s sem nada: tenta conectar de novo
+                            }
+                        }
+                        Err(_) => break,
+                    }
+                }
+                let _ = ws.close(None);
+            }
+            s2.desconectar_todos();
+        });
+        let r = json!({ "porta": srv.porta, "chave": srv.chave });
+        *g = Some((origem, srv, parar));
+        Ok(r)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[cfg(windows)]
@@ -1163,6 +1177,7 @@ async fn iniciar_captura(estado: State<'_, Estado>, pedido: captura::Pedido) -> 
             t.servidor = Some(transmissao::Servidor::iniciar(ip)?);
         }
         let srv = t.servidor.clone().unwrap();
+        srv.parado.store(false, std::sync::atomic::Ordering::Relaxed);
         let s2 = srv.clone();
         let fonte = pedido.fonte.clone();
         let c = captura::iniciar(pedido, srv.pedir_chave.clone(), Box::new(move |q| s2.enviar(&q)))?;
@@ -1265,6 +1280,7 @@ async fn parar_captura(estado: State<'_, Estado>) -> Result<(), String> {
         captura::ALTURA_LIVE.store(0, std::sync::atomic::Ordering::Relaxed);
         if let Some(s) = &t.servidor {
             s.desconectar_todos();
+            s.parado.store(true, std::sync::atomic::Ordering::Relaxed);
         }
     })
     .await

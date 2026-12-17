@@ -83,7 +83,16 @@ const UI = (() => {
     clearTimeout(alvo._dicaRapida);
     alvo._dicaRapida = setTimeout(() => { if (!alvoDica) { dica.classList.add('oculto'); fecharPop(); } }, ms);
   }
+  // title vira a dica de vidro (antes, uns 90 botões mostravam a dica cinza do Windows)
+  const deTitulo = (alvo) => {
+    const t = alvo?.closest?.('[title]');
+    if (!t || !t.title || t._dica || (t.dataset.dica && !t._deTitulo)) return;
+    t.dataset.dica = t.title; t._deTitulo = true;
+    if (!t.hasAttribute('aria-label')) t.setAttribute('aria-label', t.title);
+    t.removeAttribute('title');
+  };
   document.addEventListener('pointerover', (e) => {
+    deTitulo(e.target);
     const a = e.target.closest?.('[data-dica], .tem-dica');
     if (a === alvoDica) return;
     esconderDica();
@@ -92,6 +101,15 @@ const UI = (() => {
     relogioDica = setTimeout(() => { if (alvoDica === a && a.isConnected) mostrarDica(a); }, 700); // rápido demais atrapalhava
   });
   document.addEventListener('pointerdown', esconderDica, true);
+  // pelo teclado (Tab) a dica também aparece: os "?" de ajuda eram feitos para isso e não mostravam nada
+  document.addEventListener('focusin', (e) => {
+    deTitulo(e.target);
+    const a = e.target.closest?.('[data-dica], .tem-dica');
+    if (!a || a === alvoDica || !a.matches(':focus-visible')) return;
+    esconderDica(); alvoDica = a;
+    relogioDica = setTimeout(() => { if (alvoDica === a && a.isConnected) mostrarDica(a); }, 300);
+  });
+  document.addEventListener('focusout', (e) => { if (e.target === alvoDica) esconderDica(); });
   // todo clique responde: o botão afunda e volta com mola (só no clique, nada parado)
   document.addEventListener('click', (e) => {
     const b = e.target.closest?.('button:not(.sw):not(.config-aba):not([disabled]), .ini-lin');
@@ -232,7 +250,7 @@ const UI = (() => {
   document.addEventListener('pointerdown', (e) => { if (!menu.contains(e.target)) fecharMenu(); }, true);
   document.addEventListener('keydown', (e) => {
     if (menu.classList.contains('oculto')) return;
-    if (e.key === 'Escape') { e.stopPropagation(); fecharMenu(); return; }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fecharMenu(); return; } // sem o preventDefault, fechava também o diálogo por baixo
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       const bs = [...menu.querySelectorAll('button:not(:disabled)')];
       const i = bs.indexOf(document.activeElement);
@@ -867,7 +885,7 @@ function cancelarSumico(e) { if (e?._sumindo) { clearTimeout(e._tSome); e._sumin
 // Fechar: o X dá um quarto de volta antes de fechar (o clique de verdade vai logo depois da animação).
 document.addEventListener('click', (e) => {
   const b = e.target.closest?.('.fechar');
-  if (!b || b._girou || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!b || b._girou || UI.semMovimento()) return;
   e.preventDefault(); e.stopImmediatePropagation();
   const s = b.querySelector('svg');
   s?.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(90deg)' }], { duration: 160, easing: 'ease-out', fill: 'forwards' });

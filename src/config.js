@@ -546,6 +546,7 @@ function aplicarSaida() {
   ctxSomTela?.setSinkId?.(id).catch(() => {});
   ctxVozes?.setSinkId?.(id).catch(() => {});
   UI.definirSaida(id);
+  T.event.emit('saida', id).catch(() => {}); // janelas destacadas da live
 }
 
 function renderSegTecla() { for (const b of $('seg-tecla').children) b.classList.toggle('sel', b.dataset.tecla === (eu.somTecla || 'padrao')); }

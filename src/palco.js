@@ -284,10 +284,12 @@ function mostrar(base) {
 
 async function destacar(box, flutuante) {
   const v = box._visor, par = box._par;
-  const o = par && origemDaLive(par), ip6 = !!o?.ipv6, ip = par ? o.ip : st.nativo?.ip, diretos = (o?.diretos || []).map((d) => (d.ip.includes(':') ? `[${d.ip}]:${d.porta}` : `${d.ip}:${d.porta}`)), porta = par ? o.porta : st.nativo?.porta, chave = par ? o.chave : st.nativo?.chave;
+  const o = par && origemDaLive(par);
+  if (par && !o) return;
+  const ip6 = !!o?.ipv6, ip = par ? o.ip : st.nativo?.ip, diretos = (o?.diretos || []).map((d) => (d.ip.includes(':') ? `[${d.ip}]:${d.porta}` : `${d.ip}:${d.porta}`)), porta = par ? o.porta : st.nativo?.porta, chave = par ? o.chave : st.nativo?.chave;
   if (!ip || !porta || !chave) return;
   try {
-    const rotulo = await invoke('abrir_visor', { ip, porta, chave, nome: par ? par.nome : 'Sua live', flutuante, saida: eu.saida || '', udp: ip6 || (!!par?.remoto?.udp && eu.liveUdp !== false), diretos });
+    const rotulo = await invoke('abrir_visor', { ip, porta, chave, nome: par ? par.nome : 'Sua live', flutuante, saida: eu.saida || '', surdo: !!st.surdo, udp: ip6 || (!!par?.remoto?.udp && eu.liveUdp !== false), diretos });
     st.destacadas.set(baseTela(box._chave), rotulo);
     if (st.foco === baseTela(box._chave)) st.foco = null;
     atualizarMidia();

@@ -279,7 +279,8 @@ function abrirTocador(botao) {
 function renderTocador() {
   // o botão só aparece no chat da chamada em que estou (canal, ou a conversa na chamada privada)
   for (const x of document.querySelectorAll('.btn-tocador')) { x.classList.toggle('oculto', !st.sala || x._conv?.() !== convDaSala()); x.classList.toggle('ligado', !!itemAtual()); }
-  if (painelExtra?._tocador) desenharPainelTocador(painelExtra);
+  // arrastando a barra do vídeo ou o volume: não refaz o painel no meio (o arraste perdia o lugar e o pulo não acontecia)
+  if (painelExtra?._tocador && !painelExtra._arrastando) desenharPainelTocador(painelExtra);
 }
 function desenharPainelTocador(p) {
   const foco = document.activeElement?.classList.contains('toc-link') ? document.activeElement.value : null;
@@ -336,8 +337,9 @@ function desenharPainelTocador(p) {
       barra = el('div', 'toc-tempo');
       const ini = el('small'), fim = el('small'), r = el('input'); r.type = 'range'; r.min = 0; r.step = 1; r.setAttribute('aria-label', 'Posição');
       let mexendo = false;
-      r.oninput = () => { mexendo = true; ini.textContent = relogioToc(+r.value); };
-      r.onchange = () => { mexendo = false; irPara(+r.value); };
+      r.oninput = () => { mexendo = p._arrastando = true; ini.textContent = relogioToc(+r.value); };
+      r.onchange = () => { mexendo = p._arrastando = false; irPara(+r.value); };
+      r.onblur = () => { mexendo = p._arrastando = false; };
       barra.append(ini, r, fim);
       const pintar = () => {
         const dur = toc.dur, pos = Math.min(dur || Infinity, posAgora(st.toc || s));
@@ -358,8 +360,9 @@ function desenharPainelTocador(p) {
       seg.append(b);
     }
     const vol = el('input'); vol.type = 'range'; vol.min = 0; vol.max = 100; vol.value = tocVolume(); vol.setAttribute('aria-label', 'Volume');
-    vol.oninput = () => { eu.tocVol = +vol.value; cmd('setVolume', [eu.tocVol]); };
-    vol.onchange = () => salvarEmBreve();
+    vol.oninput = () => { p._arrastando = true; eu.tocVol = +vol.value; cmd('setVolume', [eu.tocVol]); };
+    vol.onchange = () => { p._arrastando = false; salvarEmBreve(); };
+    vol.onblur = () => { p._arrastando = false; };
     const vi = el('span', 'toc-vol-ic'); vi.append(icone('volume'));
     // Twitch e Kick: o volume fica no player deles
     if (it.t === 'tw' || it.t === 'kk') meu.append(seg); else meu.append(seg, vi, vol);

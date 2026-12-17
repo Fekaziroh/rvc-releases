@@ -104,7 +104,9 @@ function itemResultado(r, q, mostrarOnde) {
 
 /** Busca dentro de uma conversa: o painel desce do cabeçalho. */
 function abrirBuscaConversa(id, ancora) {
-  document.querySelector('.busca-conv')?.remove();
+  // a anterior fecha direito (antes ficava a escuta do clique fora e a busca pendente)
+  const velha = document.querySelector('.busca-conv');
+  if (velha?._fechar) velha._fechar(); else velha?.remove();
   const p = el('div', 'busca-conv');
   const inp = el('input'); inp.type = 'search'; inp.placeholder = `Buscar em ${nomeDaConv(id)}`; inp.setAttribute('aria-label', inp.placeholder); inp.spellcheck = false;
   const ul = el('ul', 'busca-lista');
@@ -116,7 +118,15 @@ function abrirBuscaConversa(id, ancora) {
   p.style.left = Math.max(12, Math.min(innerWidth - w - 12, r.right - w)) + 'px';
   p.style.top = r.bottom + 8 + 'px';
   let vez = 0, t = null;
-  const fechar = () => { p.classList.add('saindo'); setTimeout(() => p.remove(), 160); document.removeEventListener('pointerdown', fora, true); };
+  const fechar = () => {
+    if (p._fechado) return;
+    p._fechado = true; clearTimeout(t); vez++; clearInterval(vigia);
+    p.classList.add('saindo'); setTimeout(() => p.remove(), 160); document.removeEventListener('pointerdown', fora, true);
+  };
+  p._fechar = fechar;
+  // trocou de conversa pelo teclado (Alt+↑/↓, Ctrl+número): a busca era da anterior, fecha
+  const convAgora = () => (ancora.id === 'btn-sala-buscar' ? convDaSala() : convVisivel());
+  const vigia = setInterval(() => { if (!ancora.isConnected || !ancora.offsetParent || convAgora() !== id) fechar(); }, 500);
   const fora = (e) => { if (!p.contains(e.target) && e.target !== ancora && !ancora.contains(e.target)) fechar(); };
   document.addEventListener('pointerdown', fora, true);
   inp.onkeydown = (e) => {

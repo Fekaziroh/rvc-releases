@@ -608,7 +608,7 @@ function criarTileNativo({ par, ip, porta, chave, diretos = [] }) {
   box.append(visor.canvas);
   const rot = el('div', 'tela-rotulo', par ? par.nome : 'Você');
   box.append(rot);
-  box._rotulo = rot; box._par = par; box._visor = visor;
+  box._rotulo = rot; box._par = par; box._visor = visor; box._criado = Date.now();
   visor.aoMudarTamanho = (w, h) => proporcaoTela(box, w, h);
   marcarSoAudio(box);
   const ctrl = el('div', 'tela-ctrl');
@@ -637,7 +637,8 @@ function numerosLive() {
     // todo mundo na sala recebe a transmissão; o servidor conta também a sua própria prévia
     const ips = Array.isArray(d?.ips) ? new Set(d.ips) : null;
     const viaRepasse = new Set(Object.keys(st.planoRep?.via || {}));
-    const quem = ips ? [...st.pares.values()].filter((p) => ips.has(p.ip) || viaRepasse.has(p.id)) : [];
+    // quem assiste direto (IPv6 ou IPv4 da internet) aparece pelo endereço da internet
+    const quem = ips ? [...st.pares.values()].filter((p) => ips.has(p.ip) || viaRepasse.has(p.id) || [...ips].some((ip) => st.viaDireta?.get(ip) === p.id)) : [];
     const assistindo = ips ? quem.length : Math.min(st.pares.size, Math.max(0, (d?.espectadores || 0) - 1));
     const detalhes = [];
     if (st.soAudio) detalhes.push(['Transmitindo', st.fonteSel?.nomeAudio || 'Som do PC']);
@@ -763,7 +764,8 @@ async function garantirRepasse() {
 }
 /** De onde eu assisto a live dessa pessoa: o próprio repasse, o de um amigo, ou direto dela. */
 function origemDaLive(par) {
-  if (usarIpv6(par)) return { ip: par.remoto.nativa6 || '', porta: par.remoto.nativa, chave: par.remoto.chave, via: '', ipv6: true };
+  // só IPv6 e quem transmite não tem IPv6: não há por onde assistir (antes abria ws://:porta, que dava erro e parava a sala)
+  if (usarIpv6(par)) return par.remoto.nativa6 ? { ip: par.remoto.nativa6, porta: par.remoto.nativa, chave: par.remoto.chave, via: '', ipv6: true } : null;
   // Automática: tenta direto (IPv6, depois IPv4 furando o NAT), sem o túnel do Radmin; o Radmin fica de reserva
   if (eu.conexao !== 'radmin') {
     const diretos = [];
@@ -801,6 +803,7 @@ function quererMidia() {
     if (par.remoto.transmitindo && par.remoto.nativa && !par.remoto.chave) quer.set(`x:${par.id}:${par.g}`, { tipo: 'aviso', par });
     if (par.remoto.transmitindo && par.remoto.nativa && par.remoto.chave) {
       const o = origemDaLive(par);
+      if (!o) continue;
       quer.set(`n:${par.id}:${par.g}:${o.ip}:${o.porta}:${o.chave}`, { tipo: 'nativo', par, ip: o.ip, diretos: o.diretos || [], porta: o.porta, chave: o.chave });
     }
   }
@@ -1107,6 +1110,12 @@ function diagFoco() {
 
 function ajustarTaxaLive() {
   const n = st.nativoInfo;
+  // som em AAC só se todo mundo da sala toca AAC (versão antiga ouviria o AAC como chiado alto). Vale também para a live
+  // só de áudio (antes ela ficava com o que a live anterior tinha deixado)
+  if (st.nativo?.compartilhando) {
+    const aac = [...st.pares.values()].every((p) => p.remoto.aac);
+    if (aac !== st.aacLive) { st.aacLive = aac; invoke('som_aac', { ligado: aac }).catch(() => {}); registrar('info', `live: som ${aac ? 'em AAC' : 'sem compressão (alguém com versão antiga)'}`); }
+  } else st.aacLive = undefined;
   if (!st.nativo?.compartilhando || !n || st.soAudio) { st.taxaLive = null; return; }
   // quem assiste de verdade: a sua prévia (TCP, do seu próprio IP) não conta
   const vis = (n.vis || []).filter((v) => v.udp || v.ip !== st.nativo.ip);
@@ -1174,9 +1183,6 @@ function ajustarTaxaLive() {
     registrar('info', `live: resolução ${alt ? alt + 'p' : 'a escolhida'} (taxa ${(novo / 1000).toFixed(1)} Mbps)`);
     tl.alt = alt; tl.altEm = Date.now(); tl.enviado = false;
   }
-  // som em AAC só se todo mundo da sala toca AAC (versão antiga ouviria o AAC como chiado alto)
-  const aac = [...st.pares.values()].every((p) => p.remoto.aac);
-  if (aac !== tl.aac) { tl.aac = aac; invoke('som_aac', { ligado: aac }).catch(() => {}); registrar('info', `live: som ${aac ? 'em AAC' : 'sem compressão (alguém com versão antiga)'}`); }
   if (novo !== tl.kbps || !tl.enviado) {
     if (novo !== tl.kbps) registrar('info', `live: taxa ${(novo / 1000).toFixed(1)} Mbps (${esp} assistindo, atraso ${Math.round(atraso)} ms${perda ? `, perda ${perda.toFixed(1)}%` : ''}${descartou ? ', descartando' : ''})`);
     tl.kbps = novo; tl.enviado = true;
@@ -1225,12 +1231,20 @@ async function tiqueDeVerdade() {
   for (const par of st.pares.values()) { aplicarParametros(par); aplicarParamCam(par); }
   const ni = st.nativo ? await invoke('info_captura').catch(() => null) : null;
   if (ni !== 'ocupado') st.nativoInfo = ni; // abrindo/fechando a live: fica com a última
+  // a captura não reabriu (trocar qualidade, tela ou codec falhou): sem isso a live ficava AO VIVO com a imagem parada
+  st.semCaptura = st.nativo?.compartilhando && ni === null && !st.trocandoCodec ? (st.semCaptura || 0) + 1 : 0;
   // a captura parou sozinha (janela fechada, tela desligada...): encerra a live em vez de mostrar um quadro parado
-  if (st.nativo?.compartilhando && st.nativoInfo?.info?.erro) {
-    registrar('aviso', 'live parou: ' + st.nativoInfo.info.erro);
-    aviso(st.nativoInfo.info.erro.includes('fechou') ? 'A janela da live fechou.' : 'A live parou.');
+  const erroLive = st.nativoInfo?.info?.erro || (st.semCaptura >= 2 ? 'a captura não reabriu' : '');
+  if (st.nativo?.compartilhando && erroLive) {
+    registrar('aviso', 'live parou: ' + erroLive);
+    aviso(erroLive.includes('fechou') ? 'A janela da live fechou.' : 'A live parou.');
+    st.semCaptura = 0;
     pararTela();
   }
+  // a conexão de uma live que eu assisto caiu (rede, Radmin) e a live segue: abre de novo em vez de ficar com a imagem parada
+  let reabrir = false;
+  for (const [k, e] of st.midia) if (e._visor?.fechado && e._par && agora - (e._criado || 0) > 5000) { e.remove(); st.midia.delete(k); reabrir = true; }
+  if (reabrir) atualizarMidia();
   conferirCodec();
   diagFoco();
   ajustarTaxaLive();

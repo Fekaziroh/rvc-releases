@@ -59,12 +59,18 @@ function gravarTecla(b = $('btn-tecla-ptt'), t = $('tecla-ptt')) {
   if (b._gravando) return;
   b._gravando = true;
   invoke('definir_ptt', { vk: 0 }).catch(() => {});
+  aplicarAtalhosGlobais(true); // enquanto grava, os atalhos globais não disparam
   t.textContent = '…'; b.textContent = 'Aperte a tecla';
   const fim = (vk, nome) => {
     removeEventListener('keydown', tecla, true); removeEventListener('mousedown', mouse, true); parar();
     b._gravando = false; b.textContent = 'Trocar';
-    if (vk) { eu.ptt = { vk, nome }; salvarEmBreve(); }
-    aplicarFala();
+    if (vk) {
+      eu.ptt = { vk, nome };
+      // a mesma tecla num atalho global: cada vez que falasse, também mutava/desmutava. Fica só a de falar
+      for (const [k, a] of Object.entries(eu.atalhos || {})) if (a?.vk === vk && !(a.mods & 7)) delete eu.atalhos[k];
+      salvarEmBreve();
+    }
+    aplicarFala(); aplicarAtalhosGlobais(); renderAtalhos();
   };
   const tecla = (e) => { e.preventDefault(); e.stopPropagation(); if (e.key === 'Escape') return fim(0); const vk = vkDe(e); if (vk) fim(vk, nomeTecla(e)); };
   const mouse = (e) => { const m = BOTOES_MOUSE[e.button]; if (m) { e.preventDefault(); fim(m[0], m[1]); } };
@@ -156,6 +162,7 @@ function gravarAtalhoGlobal(k, b, t) {
     const vk = vkDe(e), mods = (e.ctrlKey ? 1 : 0) | (e.altKey ? 2 : 0) | (e.shiftKey ? 4 : 0);
     if (!vk) return;
     if (!mods && !teclaSozinhaOk(vk)) { t.textContent = 'Use Ctrl, Alt ou Shift junto'; return; }
+    if (!mods && vk === eu.ptt?.vk) { t.textContent = 'Já é a tecla de falar'; return; }
     fim({ vk, mods, nome: [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', nomeTecla(e)].filter(Boolean).join(' + ') });
   };
   const mouse = (e) => {
@@ -163,6 +170,7 @@ function gravarAtalhoGlobal(k, b, t) {
     if (!m) return;
     e.preventDefault(); e.stopPropagation();
     const mods = (e.ctrlKey ? 1 : 0) | (e.altKey ? 2 : 0) | (e.shiftKey ? 4 : 0);
+    if (!mods && m[0] === eu.ptt?.vk) { t.textContent = 'Já é a tecla de falar'; return; }
     fim({ vk: m[0], mods, nome: [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', m[1]].filter(Boolean).join(' + ') });
   };
   setTimeout(() => { addEventListener('keydown', tecla, true); addEventListener('mousedown', mouse, true); }, 0);

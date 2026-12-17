@@ -376,7 +376,9 @@ pub fn assistir(local: IpAddr, destino: SocketAddr, chave: String, perda_teste: 
         let (tx, rx) = sync_channel::<Vec<u8>>(400);
         let parar = Arc::new(AtomicBool::new(false));
         let p2 = parar.clone();
-        thread::spawn(move || receber(sock, destino, chave, tx, p2, perda_teste, banda_teste));
+        let quer_chave = Arc::new(AtomicBool::new(false));
+        let q2 = quer_chave.clone();
+        thread::spawn(move || receber(sock, destino, chave, tx, p2, q2, perda_teste, banda_teste));
         // ponte: entrega ao visor. De vez em quando lê o que vem dele: o pedido de fechar chega por ali
         // (sem ler, a ponte só notava quando um envio falhava, e quem transmite seguia mandando à toa).
         let _ = ws.get_mut().set_read_timeout(Some(Duration::from_millis(1)));
@@ -395,6 +397,7 @@ pub fn assistir(local: IpAddr, destino: SocketAddr, chave: String, perda_teste: 
                 ult_leitura = Instant::now();
                 match ws.read() {
                     Ok(tungstenite::Message::Close(_)) => break,
+                    Ok(tungstenite::Message::Binary(b)) if b.first() == Some(&3) => quer_chave.store(true, Ordering::SeqCst),
                     Ok(_) => {}
                     Err(tungstenite::Error::Io(e)) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {}
                     Err(_) => break,
@@ -614,7 +617,8 @@ impl Recepcao {
     }
 }
 
-fn receber(sock: UdpSocket, destino: SocketAddr, chave: String, tx: SyncSender<Vec<u8>>, parar: Arc<AtomicBool>, perda_teste: u32, banda_teste: u32) {
+#[allow(clippy::too_many_arguments)]
+fn receber(sock: UdpSocket, destino: SocketAddr, chave: String, tx: SyncSender<Vec<u8>>, parar: Arc<AtomicBool>, quer_chave: Arc<AtomicBool>, perda_teste: u32, banda_teste: u32) {
     // balde de teste: enche na taxa limite, até 80 ms de folga
     let mut balde = (Instant::now(), 0f64);
     let _ = sock.set_read_timeout(Some(Duration::from_millis(4)));
@@ -690,6 +694,11 @@ fn receber(sock: UdpSocket, destino: SocketAddr, chave: String, tx: SyncSender<V
             mandar(montar(T_NACK, 0, &corpo));
         }
         let mut pli = r.entregar(agora, &tx);
+        // o visor descartou quadros (fila cheia, erro, janela voltando de minimizada): pede um quadro-chave
+        if quer_chave.swap(false, Ordering::SeqCst) {
+            pli = true;
+            r.pli_ja = false;
+        }
         // ainda esperando um quadro-chave: lembra quem transmite de vez em quando
         if r.esperando_chave && ult_dado.is_some() && !r.pli_ja {
             pli = true;

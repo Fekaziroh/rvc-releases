@@ -161,6 +161,8 @@ pub struct Servidor {
     pub mapa4: Mutex<Option<SocketAddrV4>>,
     /// fechado de vez (repasse trocado ou parado): as threads saem e a porta volta a ficar livre
     fechado: AtomicBool,
+    /// sem live no ar (a principal fica aberta entre uma live e outra): o STUN para de ser consultado
+    pub parado: AtomicBool,
 }
 
 impl Servidor {
@@ -200,6 +202,7 @@ impl Servidor {
             udp4n: udp4n.clone(),
             mapa4: Mutex::new(mapa4),
             fechado: AtomicBool::new(false),
+            parado: AtomicBool::new(false),
         });
         let s2 = srv.clone();
         // sem bloquear para sempre no accept: assim dá para ver que o servidor fechou e soltar a porta
@@ -233,10 +236,24 @@ impl Servidor {
                     let fila = Fila::nova();
                     s3.espectadores.lock().unwrap().push(Espectador { fila: fila.clone(), esperando_chave: true, ip: IpAddr::V4(*de.ip()), udp: None, descartes: 0, sal: [0; 16] });
                     s3.pedir_chave.store(true, Ordering::SeqCst);
+                    // de vez em quando lê o que vem do visor: o pedido de quadro-chave (3) chega por ali
+                    // (sem ele, quem perdia um quadro esperava o próximo quadro-chave, até 4 s parado)
+                    let _ = ws.get_mut().set_read_timeout(Some(Duration::from_millis(1)));
+                    let mut ult_leitura = Instant::now();
                     while let Some(item) = fila.proximo() {
                         let Item::Quadro(msg) = item else { continue };
                         if ws.send(tungstenite::Message::binary(msg.as_ref().clone())).is_err() {
                             break;
+                        }
+                        if ult_leitura.elapsed() >= Duration::from_millis(100) {
+                            ult_leitura = Instant::now();
+                            match ws.read() {
+                                Ok(tungstenite::Message::Binary(b)) if b.first() == Some(&3) => s3.pedir_chave.store(true, Ordering::SeqCst),
+                                Ok(tungstenite::Message::Close(_)) => break,
+                                Ok(_) => {}
+                                Err(tungstenite::Error::Io(e)) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => {}
+                                Err(_) => break,
+                            }
                         }
                     }
                     fila.fechar();
@@ -442,7 +459,7 @@ fn ouvir_udp(srv: Arc<Servidor>, sock: Arc<UdpSocket>) {
         if srv.fechado.load(Ordering::SeqCst) {
             return;
         }
-        if let Some(s) = stun {
+        if let Some(s) = stun.filter(|_| !srv.parado.load(Ordering::Relaxed)) {
             if ult_stun.elapsed() >= Duration::from_secs(20) {
                 ult_stun = Instant::now();
                 let _ = sock.send_to(&live_udp::pedido_stun(), s);

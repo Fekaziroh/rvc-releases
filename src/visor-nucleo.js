@@ -28,6 +28,7 @@ class Tocador extends AudioWorkletProcessor {
     this.buf = new Float32Array(this.L * 2); this.r = 0; this.w = 0; this.n = 0; this.f = 0;
     this.tocando = false; this.g = 0; this.e = 0; this.d = 0; this.vel = 1; this.pular = false;
     this.port.onmessage = (ev) => {
+      if (ev.data === 'fim') { this.fim = true; return; }
       const s = ev.data, L = this.L;
       for (let i = 0; i + 1 < s.length; i += 2) {
         const k = this.w * 2;
@@ -39,6 +40,7 @@ class Tocador extends AudioWorkletProcessor {
     };
   }
   process(_, saidas) {
+    if (this.fim) return false; // visor fechado: o processador pode ser liberado
     const o = saidas[0], E = o[0], D = o[1] || o[0], L = this.L, B = this.buf;
     if (!this.tocando && this.n >= (this.g > 0 ? RECOMECA : ALVO)) this.tocando = true;
     if (this.n > MAXIMO) this.pular = true;
@@ -68,13 +70,19 @@ class Tocador extends AudioWorkletProcessor {
   }
 }
 registerProcessor('tocador', Tocador);`;
-let ctxSomTela = null, moduloTocador = null;
+let ctxSomTela = null, moduloTocador = null, tocadoresAtivos = 0;
+/** Solta um tocador; sem nenhum tocando, o contexto de som para (era uma linha de áudio rodando à toa depois da live). */
+function soltarTocador(t) {
+  try { t.no.port.postMessage('fim'); t.no.disconnect(); t.ganho.disconnect(); t.an.disconnect(); } catch {}
+  if (--tocadoresAtivos <= 0) { tocadoresAtivos = 0; ctxSomTela?.suspend().catch(() => {}); }
+}
 async function novoTocador() {
   if (!ctxSomTela) { ctxSomTela = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' }); if (eu.saida) ctxSomTela.setSinkId?.(eu.saida).catch(() => {}); }
   if (!st.surdo) ctxSomTela.resume().catch(() => {});
   moduloTocador ||= ctxSomTela.audioWorklet.addModule(URL.createObjectURL(new Blob([CODIGO_TOCADOR], { type: 'application/javascript' })));
   await moduloTocador;
   const no = new AudioWorkletNode(ctxSomTela, 'tocador', { outputChannelCount: [2] });
+  tocadoresAtivos++;
   const ganho = ctxSomTela.createGain();
   no.connect(ganho).connect(ctxSomTela.destination);
   // para as ondas da live só de áudio (antes do volume: mexer no volume não achata o desenho)
@@ -115,8 +123,9 @@ function criarVisor(ip, porta, comSom = false, chave = '', udp = false, diretos 
   let dec = null, cfg = '', esperandoChave = true;
   // pela placa de vídeo; se ela não der conta (driver com problema, sem placa), pelo processador
   let acel = acelVideo;
-  const novoDecoder = () => new VideoDecoder({
+  const novoDecoder = () => { const d = new VideoDecoder({
     output: (f) => {
+      v.erro = null; // voltou a mostrar imagem: um erro passageiro (som, um quadro ruim) não fica na tela
       if (canvas.width !== f.displayWidth || canvas.height !== f.displayHeight) {
         canvas.width = f.displayWidth; canvas.height = f.displayHeight;
         v.aoMudarTamanho?.(f.displayWidth, f.displayHeight);
@@ -137,12 +146,16 @@ function criarVisor(ip, porta, comSom = false, chave = '', udp = false, diretos 
       v.quadros++;
     },
     error: (e) => {
+      if (dec !== d) return; // erro de um decodificador que já foi trocado: não solta o novo
       if (acel === 'prefer-hardware' && /unsupported|not supported/i.test(e.message)) { acel = 'no-preference'; v.erro = null; }
       else v.erro = 'erro no vídeo: ' + e.message;
-      dec = null; cfg = ''; esperandoChave = true;
+      dec = null; cfg = ''; esperandoChave = true; pedirChave();
     },
-  });
+  }); return d; };
   let ws = null;
+  // pede um quadro-chave a quem transmite (em vez de esperar o próximo, até 4 s com a imagem parada)
+  let chaveEm = 0;
+  const pedirChave = () => { if (ws?.readyState === 1 && Date.now() - chaveEm > 500) { chaveEm = Date.now(); try { ws.send(new Uint8Array([3])); } catch {} } };
   const aoChegar = (e) => {
     v.total += e.data.byteLength;
     const b = new Uint8Array(e.data);
@@ -199,13 +212,15 @@ function criarVisor(ip, porta, comSom = false, chave = '', udp = false, diretos 
       if (tocador) tocador.no.port.postMessage(pcm);
       else if (!criandoTocador) {
         criandoTocador = true;
-        novoTocador().then((t) => { tocador = t; t.ganho.gain.value = v.volume; if (v.fechado) t.no.disconnect(); })
+        novoTocador().then((t) => { if (v.fechado) { soltarTocador(t); return; } tocador = t; t.ganho.gain.value = v.volume; })
           .catch((err) => { v.erro = 'som: ' + err.message; });
       }
   }
   function aoVideo(e, b) {
     if (b.length < 15 || b[0] !== 1) return;
     v.bytes += b.length;
+    // janela escondida ou minimizada: não decodifica (o som continua); ao voltar, pede um quadro-chave
+    if (document.hidden) { esperandoChave = true; return; }
     const dv = new DataView(e.data);
     const chave = (b[1] & 1) === 1, hevc = (b[1] & 2) !== 0;
     const ts = Number(dv.getBigUint64(2, true));
@@ -223,16 +238,17 @@ function criarVisor(ip, porta, comSom = false, chave = '', udp = false, diretos 
       esperandoChave = false;
     }
     if (!dec || esperandoChave) return;
-    if (dec.decodeQueueSize > 30) { esperandoChave = true; return; } // atrasou muito: pula até o próximo quadro-chave
+    if (dec.decodeQueueSize > 30) { esperandoChave = true; pedirChave(); return; } // atrasou muito: pula até o próximo quadro-chave
     try { dec.decode(new EncodedVideoChunk({ type: chave ? 'key' : 'delta', timestamp: ts, data: dados })); }
-    catch (err) { v.erro = err.message; esperandoChave = true; }
+    catch (err) { v.erro = err.message; esperandoChave = true; pedirChave(); }
   };
   const conectar = (url) => {
-    const w = new WebSocket(url);
+    let w;
+    try { w = new WebSocket(url); } catch { v.erro = 'sem conexão com a live'; return; }
     w.binaryType = 'arraybuffer';
     w.onmessage = aoChegar;
     w.onerror = () => { if (ws === w) v.erro = 'não consegui conectar'; };
-    w.onclose = () => { if (ws === w) v.fechado = true; };
+    w.onclose = () => { if (ws === w) v.fechar(); }; // solta decodificador, som e relógio (a sala abre de novo se a live seguir)
     ws = w;
   };
   // TCP só pelo Radmin (o servidor de TCP da live não ouve na internet)
@@ -294,13 +310,16 @@ function criarVisor(ip, porta, comSom = false, chave = '', udp = false, diretos 
     esperandoChave = true;
     porTcp();
   }
+  const aoVoltar = () => { if (!document.hidden) pedirChave(); };
+  document.addEventListener('visibilitychange', aoVoltar);
   v.fechar = () => {
     if (!v.fechado) resumir();
+    document.removeEventListener('visibilitychange', aoVoltar);
     v.fechado = true;
     clearInterval(relogio);
     try { ws?.close(); } catch {}
     try { if (dec && dec.state !== 'closed') dec.close(); } catch {}
-    try { tocador?.no.disconnect(); } catch {}
+    if (tocador) { soltarTocador(tocador); tocador = null; }
     try { if (adec && adec.state !== 'closed') adec.close(); } catch {}
   };
   return v;

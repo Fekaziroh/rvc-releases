@@ -28,7 +28,12 @@ function nomeEmoji(e) {
 let painelEmoji = null;
 function fecharEmojis() { const p = painelEmoji; painelEmoji = null; if (p) someAnimado(p, true); }
 document.addEventListener('pointerdown', (e) => { if (painelEmoji && !painelEmoji.contains(e.target) && !e.target.closest('[data-abre-emoji]')) fecharEmojis(); }, true);
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && painelEmoji) { e.stopPropagation(); fecharEmojis(); } }, true);
+// (preventDefault: sem ele, o Esc também fechava as Configurações, quando o seletor estava dentro delas)
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !painelEmoji) return;
+  if (e.target.classList?.contains('emoji-busca') && e.target.value) return; // primeiro limpa a busca
+  e.preventDefault(); e.stopPropagation(); fecharEmojis();
+}, true);
 
 /** Abre o seletor ao lado do botão; cada emoji escolhido vai para o campo, onde o cursor está.
  *  op.srv: servidor dos emojis personalizados (só na caixa de mensagem). */

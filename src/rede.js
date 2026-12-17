@@ -1178,6 +1178,7 @@ function alternarSurdo() {
   else st.mudo = st.mudoAntes ?? false;
   aplicarSilencios();
   if (ctxSomTela) (st.surdo ? ctxSomTela.suspend() : ctxSomTela.resume()).catch(() => {});
+  T.event.emit('surdo', st.surdo).catch(() => {}); // janelas destacadas da live
   som(st.surdo ? 'mudo' : 'ligado');
   aplicarMudo();
 }

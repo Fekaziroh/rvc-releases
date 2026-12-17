@@ -103,7 +103,7 @@ function editarImagem(fonte, op = {}) {
     let arrasto = null;
     cv.onpointerdown = (e) => { arrasto = { x: e.clientX, y: e.clientY, cx, cy }; cv.setPointerCapture(e.pointerId); };
     cv.onpointermove = (e) => { if (!arrasto) return; const r = regiao(), k = r.w / VW; cx = arrasto.cx - (e.clientX - arrasto.x) * k; cy = arrasto.cy - (e.clientY - arrasto.y) * k; desenhar(); };
-    cv.onpointerup = () => { arrasto = null; };
+    cv.onpointerup = cv.onpointercancel = cv.onlostpointercapture = () => { arrasto = null; }; // Alt+Tab no meio do arraste não deixa a imagem grudada no mouse
     cv.onwheel = (e) => { e.preventDefault(); zoom = Math.min(4, Math.max(1, zoom * Math.pow(1.0015, -e.deltaY))); zoomR.value = String(zoom); desenhar(); };
     zoomR.oninput = () => { zoom = +zoomR.value; desenhar(); };
     d.onclose = () => {

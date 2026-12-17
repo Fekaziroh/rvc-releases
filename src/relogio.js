@@ -64,12 +64,16 @@ function dicaClima() {
   return f;
 }
 
+// cada pedido tem um número: o que chegar atrasado (cidade antiga, clique duplo) não vale nem deixa uma segunda contagem
+let vezClima = 0;
 async function atualizarClima() {
+  const minha = ++vezClima;
   clearTimeout(relogioClima);
   if (eu.clima.ligado && eu.clima.lat != null) {
     const d = await invoke('clima_agora', { lat: eu.clima.lat, lon: eu.clima.lon }).catch(() => null);
+    if (minha !== vezClima) return;
     if (d && d.temp != null) climaAgora = d;
-    relogioClima = setTimeout(atualizarClima, 30 * 60000);
+    clearTimeout(relogioClima); relogioClima = setTimeout(atualizarClima, 30 * 60000);
   } else climaAgora = null;
   renderRelogio();
   if (typeof CeuFundo !== 'undefined') CeuFundo.atualizar();

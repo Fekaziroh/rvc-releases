@@ -207,11 +207,21 @@ const EN = {
   'Não foi possível adicionar o som.': "Couldn't add the sound.", 'Não foi possível adicionar o emoji.': "Couldn't add the emoji.", 'Emoji grande demais (máximo 256 KB).': 'Emoji too large (256 KB max).',
   'Imagem grande demais.': 'Image too large.', 'De 2 a 24 letras, números ou _': '2 to 24 letters, numbers or _', 'Já existe um emoji com esse nome': 'An emoji with this name already exists',
   'Volume dos sons': 'Sounds volume', 'IPv6 conectado.': 'IPv6 connected.', 'IP público conectado.': 'Public IP connected.', 'Tailscale conectado.': 'Tailscale connected.',
+  'Dispositivos': 'Devices', 'horas': 'hours', 'todo': 'all', 'Buscar salas, pessoas e mensagens': 'Search rooms, people and messages', 'baixando…': 'downloading…',
+  'Copiado': 'Copied', 'Sem conexão': 'No connection', 'procurando…': 'searching…', 'conectado': 'connected', 'não conectado': 'not connected', 'enviado por você': 'sent by you',
+  'ninguém online': 'nobody online', 'sem conexão': 'offline', 'começou': 'started', 'você': 'you', 'microfone sem som': 'mic is silent', 'conectando…': 'connecting…',
+  'reconectando…': 'reconnecting…', 'não chega som': 'no audio coming through', 'em chamada': 'in a call', 'em chamada com você': 'in a call with you',
+  'há mais de um ano': 'over a year ago', 'Shift dir.': 'Right Shift', 'Já é a tecla de falar': 'Already the talk key',
 };
 // textos com partes que mudam (nome, número, hora...): a parte do meio é traduzida também, se der
 const unidadeEn = (n, u) => `${n} ${{ dia: 'day', dias: 'days', 'mês': 'month', meses: 'months', ano: 'year', anos: 'years' }[u] || u}`;
 const PATENTE_EN = { Recruta: 'Recruit', Cabo: 'Corporal', Sargento: 'Sergeant', Tenente: 'Lieutenant', Veterano: 'Veteran', Lenda: 'Legend' };
 const EN_PADROES = [
+  [/^Buscar em (.+)$/, 'Search $1'], [/^Você e (.+) agora são amigos\.$/, 'You and $1 are now friends.'], [/^(.+) deixa de ser seu amigo\.$/, '$1 will no longer be your friend.'],
+  [/^(.+) quer ser seu amigo\.$/, '$1 wants to be your friend.'], [/^(.+) aceitou seu pedido de amizade\.$/, '$1 accepted your friend request.'],
+  [/^(\d[\w.-]*) disponível$/, '$1 available'], [/^@(\S+) já pertence a outro usuário\.?$/, '@$1 already belongs to another user'], [/^Opção (\d+)$/, 'Option $1'],
+  [/^Chave do GIF de (.+) em uso\.$/, "Using $1's GIF key."], [/^começa em (\d+) min$/, 'starts in $1 min'], [/^(.+) não atendeu$/, "$1 didn't answer"],
+  [/^(.+) está ocupado$/, '$1 is busy'], [/^(.+) recusou$/, '$1 declined'], [/^(\d+) qps$/, '$1 fps'], [/^Trocar para (.+)$/, 'Switch to $1'], [/^(.+) desligou\.$/, '$1 hung up.'],
   [/^(\d+) (dias?|mês|meses|anos?) de RVC!(?: · (\S+) em (\d+) (dias?|mês|meses|anos?))?$/, (_, n, u, p, n2, u2) => `${unidadeEn(n, u)} on RVC!` + (p ? ` · ${PATENTE_EN[p] || p} in ${unidadeEn(n2, u2)}` : '')],
   [/^Nova patente: (\S+)$/, (_, p) => `New rank: ${PATENTE_EN[p] || p}`],
   [/^(.{1,40}) ficou online\.$/, '$1 is online.'],

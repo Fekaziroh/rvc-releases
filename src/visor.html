@@ -32,7 +32,7 @@
     const q = new URLSearchParams(location.search);
     function el(tag, cls, texto) { const e = document.createElement(tag); if (cls) e.className = cls; if (texto != null) e.textContent = texto; return e; }
     const eu = { saida: q.get('saida') || '' };
-    const st = { surdo: false };
+    const st = { surdo: q.get('surdo') === '1' };
   </script>
   <script src="visor-nucleo.js"></script>
   <script>
@@ -49,7 +49,9 @@
     v.definirVolume(vol.value / 100); pct.textContent = `${vol.value}%`;
     vol.oninput = () => { v.definirVolume(vol.value / 100); pct.textContent = `${vol.value}%`; try { localStorage.setItem('vol-visor', vol.value); } catch {} };
     const estado = document.getElementById('estado');
-    setInterval(() => { estado.textContent = v.erro || (v.fechado ? 'a live terminou' : v.w ? '' : 'conectando…'); if (v.fechado && !v.erro) setTimeout(() => janela?.close(), 3000); }, 500);
+    // a live acabou: fecha em 3 s (uma vez só; um erro passageiro antigo não segura a janela aberta)
+    let fechando = false;
+    setInterval(() => { estado.textContent = v.fechado ? 'a live terminou' : v.erro || (v.w ? '' : 'conectando…'); if (v.fechado && !fechando) { fechando = true; setTimeout(() => janela?.close(), 3000); } }, 500);
     let fixo = false;
     janela?.isAlwaysOnTop?.().then((x) => { fixo = x; document.getElementById('topo').classList.toggle('ligado', fixo); }).catch(() => {});
     document.getElementById('topo').onclick = async () => { fixo = !fixo; await janela?.setAlwaysOnTop(fixo).catch(() => {}); document.getElementById('topo').classList.toggle('ligado', fixo); };
@@ -59,6 +61,9 @@
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') janela?.setFullscreen(false).catch(() => {}); });
     document.addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('beforeunload', () => v.fechar());
+    // "Silenciar áudio" e a saída de som escolhidos na janela principal valem aqui também
+    window.__TAURI__?.event.listen('surdo', ({ payload }) => { st.surdo = !!payload; if (ctxSomTela) (st.surdo ? ctxSomTela.suspend() : ctxSomTela.resume()).catch(() => {}); });
+    window.__TAURI__?.event.listen('saida', ({ payload }) => { eu.saida = String(payload || ''); ctxSomTela?.setSinkId?.(eu.saida).catch(() => {}); });
   </script>
 </body>
 </html>

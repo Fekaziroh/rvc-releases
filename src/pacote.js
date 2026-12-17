@@ -271,12 +271,13 @@ function pedirNomePk(titulo, inicial, emoji, srv) {
 const srvDosSons = () => (st.sala && !st.privada ? st.salaSrv || 'geral' : st.srv || 'geral');
 const tocandoPk = new Set();
 let ultimoSomPk = 0;
+const somEmPk = new Map();
 async function tocarArquivoPk(a, vol) {
   if (st.surdo || tocandoPk.size >= 3) return;
   const au = new Audio(urlAnexo(a));
+  tocandoPk.add(au); // antes da espera: vários chegando juntos passavam todos pelo limite de 3
   au.volume = Math.max(0, Math.min(1, vol / 100));
   try { if (eu.saida) await au.setSinkId(eu.saida); } catch {}
-  tocandoPk.add(au);
   const fim = () => tocandoPk.delete(au);
   au.onended = fim; au.onerror = () => { temAnexo.delete(a); fim(); };
   setTimeout(() => { au.pause(); fim(); }, (SOM_SEG + 1) * 1000);
@@ -295,6 +296,8 @@ function tocarSomPk(srv, it) {
 /** Alguém da minha chamada tocou um som: só toca se o som é da lista do servidor (nada de arquivo qualquer). */
 function receberSomPk(m, pres) {
   if (!st.sala || pres.sala !== st.sala || !idSrvPk(m.srv) || !st.pares.has(pres.id)) return;
+  if (Date.now() - (somEmPk.get(pres.id) || 0) < 1000) return; // um som por segundo de cada pessoa
+  somEmPk.set(pres.id, Date.now());
   const it = vivosPk(m.srv, 's').find((i) => i.id === m.id);
   if (!it) return;
   const t0 = Date.now();
@@ -326,7 +329,8 @@ function adicionarSomPk(srv, depois) {
 let painelSons = null;
 function fecharSons() { const p = painelSons; painelSons = null; if (p) someAnimado(p, true); }
 document.addEventListener('pointerdown', (e) => { if (painelSons && !painelSons.contains(e.target) && !e.target.closest('#btn-sons') && !e.target.closest('dialog')) fecharSons(); }, true);
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && painelSons) { e.stopPropagation(); fecharSons(); } }, true);
+// (o preventDefault também segura o Esc da sala, que recolhia a chamada; com o "Nome do som" aberto, o Esc é dele)
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && painelSons && !document.querySelector('dialog[open]')) { e.preventDefault(); e.stopPropagation(); fecharSons(); } }, true);
 function abrirSons(botao) {
   if (painelSons) { fecharSons(); return; }
   const srv = srvDosSons();
