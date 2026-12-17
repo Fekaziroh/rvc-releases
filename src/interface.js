@@ -842,10 +842,6 @@ function renderChamando() {
 }
 
 // ------------------------------------------------------------ diálogos e botões
-function slug(t) {
-  return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-}
-
 function grupoSegmentos(box, opcoes, atual, aoEscolher) {
   box.replaceChildren();
   for (const [valor, rotulo] of opcoes) {

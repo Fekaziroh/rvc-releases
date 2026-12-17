@@ -116,7 +116,7 @@ void main(){
   col2 *= .9 + .2 * clamp(.5 - inc2 * 2.5, 0., 1.);          // encosta virada para o sol, mais clara
   col2 += vec3(1., .97, .75) * .12 * exp(-max(d2, 0.) * 120.);         // luz na crista
   col2 = mix(col2, neblina, .22 * exp(-max(d2, 0.) * 14.));
-  if (camada > 3.5) sobre(col2, a2);
+  if (camada > 3.5 && camada < 4.5) sobre(col2, a2);
 
   float c3 = crista3(uv.x), a3 = smoothstep(px, -px, uv.y - c3), d3 = c3 - uv.y;
   float inc3 = (crista3(uv.x + .004) - crista3(uv.x - .004)) / .008;
@@ -126,7 +126,7 @@ void main(){
   col3 += vec3(1., .98, .78) * .18 * exp(-max(d3, 0.) * 160.);
   col3 = mix(col3, neblina, .12 * exp(-max(d3, 0.) * 20.));
   col3 *= 1. - .18 * smoothstep(.05, .25, d3) * smoothstep(.0, 1., uv.x * .5 + .5); // canto de baixo mais fundo
-  if (camada > 3.5) sobre(col3, a3);
+  if (camada > 4.5) sobre(col3, a3);
 
   // a grama recebe a luz da hora (fim de tarde quente, noite azulada e escura)
   if (camada > 1.5) acc.rgb *= nC * (1. - .35 * noite) * mix(.74, 1., alto);
@@ -147,9 +147,11 @@ void main(){
     if (tipo !== 'colina' || document.hidden || UI.semMovimento() || fundoParado(tipo)) return;
     const k = 1 - Math.exp(-Math.min(64, agora - tPasso) / 140); tPasso = agora; // segue o mouse com suavidade, igual em qualquer taxa de quadros
     px += (mx - px) * k; py += (my - py) * k;
-    const [, , longe, perto] = camadas;
-    if (longe) longe.style.transform = `translate3d(${(-px * 5).toFixed(2)}px, ${(-py * 2).toFixed(2)}px, 0) scale(1.02)`;
-    if (perto) perto.style.transform = `translate3d(${(-px * 14).toFixed(2)}px, ${(-py * 5).toFixed(2)}px, 0) scale(1.04)`;
+    // parallax de verdade: cada fileira gira em volta do meio do campo. A de longe anda pouco e junto com o mouse,
+    // a do meio quase nada para o outro lado, a da frente bem mais para o outro lado (a serra azul fica parada)
+    const [, , longe, meio, perto] = camadas;
+    const mov = (c, fx, fy, sc) => { if (c) c.style.transform = `translate3d(${(px * fx).toFixed(2)}px, ${(py * fy).toFixed(2)}px, 0) scale(${sc})`; };
+    mov(longe, 4, 1.5, 1.02); mov(meio, -6, -2, 1.03); mov(perto, -18, -6, 1.05);
     if (Math.abs(mx - px) + Math.abs(my - py) > .002) tMov = requestAnimationFrame(moverColina);
   }
   function camadaColina(n, W, H) {
@@ -180,11 +182,12 @@ void main(){
     try {
       const ceu = camadaColina(0, W, H); if (ceu) g.drawImage(ceu, 0, 0);
       // nuvens numa faixa 1,5x mais larga, que vai e volta bem devagar; colinas com sobra para o parallax não mostrar a borda
-      const nuv = camadaColina(1, Math.round(W * 1.5), H), serra = camadaColina(2, W, H), longe = camadaColina(3, W, H), perto = camadaColina(4, W, H);
-      camadas = [nuv, serra, longe, perto];
+      const nuv = camadaColina(1, Math.round(W * 1.5), H), serra = camadaColina(2, W, H), longe = camadaColina(3, W, H), meio = camadaColina(4, W, H), perto = camadaColina(5, W, H);
+      camadas = [nuv, serra, longe, meio, perto];
       if (nuv) nuv.style.cssText = 'width:150%;';
       if (longe) longe.style.transform = 'scale(1.02)';
-      if (perto) perto.style.transform = 'scale(1.04)';
+      if (meio) meio.style.transform = 'scale(1.03)';
+      if (perto) perto.style.transform = 'scale(1.05)';
       for (const c of camadas) if (c && c !== serra) c.style.willChange = 'transform';
       cv.after(...camadas.filter(Boolean));
     } catch (e) { registrar('aviso', 'colina: ' + e.message); }

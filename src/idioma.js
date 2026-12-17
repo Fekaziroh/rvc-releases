@@ -185,7 +185,7 @@ const EN = {
   'Minimizado na bandeja. Para fechar, use o botão direito no ícone.': 'Minimized to the tray. To close it, right-click the icon.',
   // 1.3.1
   'Em uso': 'In use', 'Enviar chave no chat': 'Send key in chat', 'Chave do GIF': 'GIF key', 'Atalhos': 'Shortcuts', 'Ensurdecer': 'Deafen',
-  'Mutar e desmutar': 'Mute and unmute', 'Mostrar': 'Show', 'Mostrar código': 'Show code', 'Esconder código': 'Hide code', 'Ir para a chamada': 'Go to call',
+  'Mutar e desmutar': 'Mute and unmute', 'Mostrar': 'Show', 'Mostrar código': 'Show code', 'Esconder código': 'Hide code',
   'Funcionam com o jogo em foco': 'Work while a game has focus', 'Deixe o que está transmitindo na frente para o controle funcionar.': 'Keep what you are streaming in front for control to work.',
   'Sem sinal': 'No signal', 'Configurar': 'Set up', 'Relógio e clima': 'Clock and weather', 'Arraste para ajustar': 'Drag to resize',
   'Imagem na lista': 'Image in the list', 'Imagem atrás do seu nome na lista de online': 'Image behind your name in the online list', 'Outra imagem': 'Other image', 'Trocar imagem': 'Change image',

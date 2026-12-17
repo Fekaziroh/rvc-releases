@@ -215,6 +215,7 @@ async function verificarAtualizacao(manual = false) {
     chip.classList.toggle('tem-nova', !!nova);
     $('versao-txt').textContent = nova ? nova.versao : st.versao;
     chip.title = nova ? `Atualizar para a ${nova.versao}` : `Versão ${st.versao}`; $('marca-icone').classList.toggle('tem-nova', !!nova); $('marca-icone').dataset.dica = nova ? `RVC! ${nova.versao} disponível|Clique para atualizar` : `RVC! ${st.versao}|Clique para procurar atualização`;
+    pintarVersaoLogo();
     if (nova) registrar('info', `versão nova disponível: ${nova.versao}`);
     return nova?.versao || '';
   } catch (e) { registrar('aviso', 'procurar atualização: ' + e); return null; } // sem internet: tenta depois

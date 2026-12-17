@@ -226,6 +226,9 @@ function arrumarIni(itens, fixo) {
   for (const it of [...postos].sort((a, b) => a.y - b.y || a.x - b.x)) {
     while (it.y > it.y0 && !postos.some((o) => o !== it && cruza({ ...it, y: it.y - 1 }, o))) it.y--;
   }
+  // linha vazia em cima de tudo não serve para nada (e deixava os cartões "presos" mais embaixo): todos sobem juntos
+  const topo = Math.min(...itens.map((it) => it.y));
+  if (topo > 0 && Number.isFinite(topo)) for (const it of itens) { it.y -= topo; it.y0 = Math.max(0, it.y0 - topo); it.c.y0 = it.y0; }
 }
 function lugarLivreIni(id) {
   const { w, h } = CARTOES_INI[id], cards = cfgInicio().cards;
@@ -270,7 +273,11 @@ function conteudoIni(id, d) {
   } else if (id === 'salas') {
     if (!d.salas.length) box.append(el('div', 'ini-vazio', 'Nenhuma sala com gente'));
     for (const s of d.salas.slice(0, 6)) {
-      const pilha = el('span', 'ini-pilha'); for (const m of s.membros.slice(0, 3)) pilha.append(avatar(m.eu ? m : st.presenca.get(m.id) || m, 'p')); // membros já são as pessoas (antes: procurava pela pessoa inteira e saía "?")
+      // as fotos em leque, como cartas: a de cima é a primeira; com o mouse em cima, a foto sobe e as outras abrem espaço
+      const pilha = el('span', 'ini-pilha'), vis = s.membros.slice(0, 3);
+      vis.forEach((m, i) => { const av = avatar(m.eu ? m : st.presenca.get(m.id) || m, 'p'); av.style.setProperty('--i', i); av.dataset.dica = m.nome || ''; pilha.append(av); }); // membros já são as pessoas (antes: procurava pela pessoa inteira e saía "?")
+      if (s.membros.length > 3) { const mais = el('span', 'pilha-mais', '+' + (s.membros.length - 3)); mais.style.setProperty('--i', 3); pilha.append(mais); }
+      pilha.style.setProperty('--n', Math.min(4, s.membros.length));
       const b = linhaIni(pilha, s.nome, `${s.membros.length} na sala`, () => entrarNoServidor(() => entrarSala(s.id, s.nome)));
       box.append(b);
     }
@@ -283,8 +290,13 @@ function conteudoIni(id, d) {
       // quem acabou de ficar online entra com um pulinho (na primeira vez, todos em sequência)
       if (!iniOnlineVistos.has(p.id)) { b.classList.add('chegou'); b.style.animationDelay = primeira ? i * 70 + 'ms' : '0ms'; }
       const av = el('span', 'ini-av'); av.append(avatar(p, 'g'), pontoStatus(p.status)); b.append(av, el('small', '', p.nome)); b.dataset.dica = STATUS[p.status] || ''; b.onclick = (e) => { e.stopPropagation(); abrirCartaoPerfil(p, b); };
+      b._dicas = [STATUS[p.status] || '', p.nome + (STATUS[p.status] ? '|' + STATUS[p.status] : '')];
+      b.style.setProperty('--i', i);
       box.append(b);
     });
+    if (d.pessoas.length > INI_PILHA_MAX) box.append(el('span', 'pilha-mais', '+' + (d.pessoas.length - INI_PILHA_MAX)));
+    box.style.setProperty('--n', Math.min(INI_PILHA_MAX, d.pessoas.length));
+    empilharQuandoApertar(box);
     iniOnlineVistos = new Set(d.pessoas.map((p) => p.id));
   } else if (id === 'conversas') {
     const lista = dmsRecentes().slice(0, 5);
@@ -297,6 +309,24 @@ function conteudoIni(id, d) {
   return box;
 }
 
+/** Online num cartão pequeno: em vez de esconder quem não cabe, as fotos ficam em leque, como cartas na mão.
+ *  A conta usa o tamanho do cartão (não o desenho), então ligar o leque não faz desligar de novo. */
+const INI_PILHA_MAX = 7;
+let iniObs = null;
+function empilharQuandoApertar(box) {
+  iniObs ||= new ResizeObserver((lista) => {
+    for (const { target: b } of lista) {
+      const pessoas = b.querySelectorAll('.ini-pessoa'), n = pessoas.length;
+      if (!n) continue;
+      const porLinha = Math.max(1, Math.floor((b.clientWidth - 16) / 68)), linhas = Math.max(1, Math.floor((b.clientHeight - 4) / 78));
+      const pilha = n > porLinha * linhas;
+      if (b.classList.contains('empilhado') === pilha) continue;
+      b.classList.toggle('empilhado', pilha);
+      for (const p of pessoas) if (p._dicas) p.dataset.dica = p._dicas[pilha ? 1 : 0];
+    }
+  });
+  iniObs.disconnect(); iniObs.observe(box); // só existe um cartão Online por vez
+}
 function gradeIni(d, grade = el('div', 'ini-grade')) {
   grade.replaceChildren(); // redesenhar usa a grade que está na tela (os cartões guardam ela para arrastar)
   // cartão sem nada mostra o estado vazio, no lugar que você escolheu (escondê-lo deixava só a saudação na tela)
@@ -362,13 +392,18 @@ function pegarIni(e, grade, card, c) {
   card.getAnimations().forEach((a) => a.cancel()); // uma animação de antes (FLIP) passaria por cima do arraste
   // a partir do lugar do cartão na grade (offset), não do desenho na tela, e com o tamanho que ele tem na tela
   const { g, passo, alt } = medidaGrade(grade), dx0 = e.clientX - g.left - card.offsetLeft, dy0 = e.clientY - g.top - card.offsetTop;
+  const tela = $('tela-inicio');
   const vista = card._lugar || c, { w } = dimIni(vista);
   let vaga = null, alvo = { x: c.x, y: c.y };
   const mover = (ev) => {
     if (!vaga && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 6) return;
     if (!vaga) { iniMexendo = true; congelarIni(grade); UI.esconderDica(); som('pegar'); vaga = el('div', 'vaga'); grade.append(vaga); card.classList.add('pego'); }
-    card.style.transform = `translate(${ev.clientX - e.clientX}px,${ev.clientY - e.clientY}px) rotate(${Math.max(-2, Math.min(2, (ev.movementX || 0) * .3))}deg) scale(1.03)`;
-    alvo = { x: Math.max(0, Math.min(INI_COLS - w, Math.round((ev.clientX - dx0 - g.left) / passo))), y: Math.max(0, Math.round((ev.clientY - dy0 - g.top) / alt)) };
+    // perto da borda de cima ou de baixo, a tela rola junto (antes, com a tela rolada, o cartão não chegava às linhas de cima)
+    const r = tela?.getBoundingClientRect();
+    if (r) { const borda = 56, v = ev.clientY < r.top + borda ? ev.clientY - r.top - borda : ev.clientY > r.bottom - borda ? ev.clientY - r.bottom + borda : 0; if (v) tela.scrollTop += Math.round(v / 3); }
+    const ga = grade.getBoundingClientRect(); // a grade pode ter rolado desde o começo do arraste
+    card.style.transform = `translate(${ev.clientX - e.clientX - (ga.left - g.left)}px,${ev.clientY - e.clientY - (ga.top - g.top)}px) rotate(${Math.max(-2, Math.min(2, (ev.movementX || 0) * .3))}deg) scale(1.03)`;
+    alvo = { x: Math.max(0, Math.min(INI_COLS - w, Math.round((ev.clientX - dx0 - ga.left) / passo))), y: Math.max(0, Math.round((ev.clientY - dy0 - ga.top) / alt)) };
     posIni(vaga, { ...vista, ...alvo });
   };
   const soltar = () => {
@@ -387,7 +422,7 @@ function redimIni(e, grade, card, c) {
   let tam = { w: w0, h: h0 };
   const mover = (ev) => {
     const dx = ev.clientX - e.clientX, dy = ev.clientY - e.clientY;
-    const novo = { w: Math.max(mw, Math.min(INI_COLS - base.x, Math.round(w0 + dx / passo))), h: Math.max(mh, Math.min(4, Math.round(h0 + dy / alt))) };
+    const novo = { w: Math.max(mw, Math.min(INI_COLS - base.x, Math.round(w0 + dx / passo))), h: Math.max(mh, Math.min(8, Math.round(h0 + dy / alt))) };
     if (novo.w === tam.w && novo.h === tam.h) return;
     tam = novo; posIni(card, { ...base, ...tam });
   };
@@ -442,10 +477,6 @@ function pilulaBarra(d, inicio) {
   for (const b of pil.querySelectorAll('button')) if (b.dataset.dica && !b.getAttribute('aria-label')) b.setAttribute('aria-label', b.dataset.dica.split('|')[0]);
   return pil;
 }
-/** Botão direito no seu nome: todas as seções das configurações. */
-function menuSecoesConfig(pos) {
-  UI.abrirMenu(pos, [...document.querySelectorAll('#dlg-config .config-aba[data-sec]')].map((b) => ({ texto: b.querySelector('b').textContent, acao: () => abrirConfig(b.dataset.sec) })));
-}
 
 // ------------------------------------------------------------ desenhar (só quando algo mudou)
 function renderInicioTela() {
@@ -461,6 +492,15 @@ function renderInicioTela() {
   meio.append(gradeIni(d));
   tela.replaceChildren(meio, el('div', 'ini-espaco')); // a barra de baixo é a #barra-srv, fixa por cima
 }
+/** O número ao lado do logo: a versão instalada, ou a nova (acesa) quando houver. */
+function pintarVersaoLogo() {
+  const v = $('versao-logo');
+  if (!v) return;
+  const nova = st.atualizacao?.versao;
+  v.textContent = nova || st.versao || '';
+  v.classList.toggle('tem-nova', !!nova);
+  if (nova) v.dataset.dica = 'Clique para atualizar'; else delete v.dataset.dica;
+}
 /** Hora e clima: na ponta da barra de baixo. O logo fica no pé da coluna da direita (como no trilho), não na barra. */
 function levarMarca() {
   const m = document.querySelector('.marca:not(.marca-coluna)');
@@ -469,7 +509,12 @@ function levarMarca() {
   if (logo && logo.parentNode === m) {
     const pe = el('div', 'marca marca-coluna');
     m.parentNode.insertBefore(pe, m.nextSibling);
-    pe.append(logo);
+    // a versão na frente do logo: apagada, acende com o mouse em cima ou com versão nova
+    const v = el('span', 'versao-logo'); v.id = 'versao-logo';
+    v.onclick = () => logo.onclick?.();
+    v.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); mostrarNovidades(true); };
+    pe.append(v, logo);
+    pintarVersaoLogo();
   }
   m._casa ||= { pai: m.parentNode, depois: m.nextSibling };
   const fim = $('barra-srv')?.querySelector('.ini-barra-fim');
@@ -520,3 +565,16 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest?.('#barra-srv .barra-meio .ic, #barra-srv .barra-meio .doca-item');
   if (b && !b.disabled) som('aba');
 }, true);
+
+// ------------------------------------------------------------ gelatina: o mesmo balanço das bandeiras do idioma
+// Ao entrar com o mouse, o cartão, a linha, a pessoa ou o botão da pílula dá uma tremidinha de gelatina e para.
+// Só na entrada (redesenhar a tela com o mouse parado em cima não repete) e nunca no modo calmo.
+const GEL_ALVOS = '.cart, .ini-lin, .ini-pessoa, .ini-pilula .ic, .ini-pilula .srv, .bandeira';
+document.addEventListener('pointerover', (e) => {
+  const a = e.target.closest?.(GEL_ALVOS);
+  if (!a || a.contains(e.relatedTarget) || iniMexendo || UI.semMovimento() || a.classList.contains('pego')) return;
+  if (performance.now() - (a._gel || 0) < 500) return;
+  a._gel = performance.now();
+  a.classList.remove('gel'); void a.offsetWidth; a.classList.add('gel');
+}, { passive: true });
+document.addEventListener('animationend', (e) => { if (e.animationName.startsWith('gel-')) e.target.classList.remove('gel'); });

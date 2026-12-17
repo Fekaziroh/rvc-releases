@@ -447,12 +447,6 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
     if (!base) return null;
     try { return { url: await desenhar(base.periodo, base.clima, base.nl, base.na, 1, FAIXA, d), d }; } catch (e) { registrar('aviso', 'nuvens: ' + e.message); return null; }
   }
-  /** A faixa chegou ao fim: desenha a continuação e troca sem fade (o desenho é contínuo, a troca não aparece). */
-  async function novasNuvens(d) {
-    const n = await desenharNuvens(d);
-    if (!n || !nuvens) return;
-    await trocarNuvens(n.url, d, false, () => { desl = d; px = 0; });
-  }
   /** Sem movimento na tela: a cada 6 a 12 min as nuvens andam um pouco, trocando por baixo de um fade de 6 s
    *  (com chuva, o dobro). Enquanto o app fica escondido elas andam também, e na volta aparecem já em outro lugar. */
   let escondidoEm = 0;

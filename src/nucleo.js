@@ -229,6 +229,9 @@ function aviso(msg, tipo = false) {
   // um aviso por vez: o novo toma o lugar do anterior (empilhados, de tamanhos diferentes, ficava bagunçado)
   for (const x of [...box.children]) if (!x.classList.contains('saindo')) fechar(x);
   box.append(a);
+  // na camada de cima (popover), reaberta a cada aviso: fica por cima das Configurações e de qualquer diálogo aberto
+  if (!box.popover) box.popover = 'manual';
+  try { if (box.matches(':popover-open')) box.hidePopover(); box.showPopover(); } catch {}
   tempo(a);
 }
 

@@ -403,26 +403,42 @@ function aplicarDivisaoSalas() { $('coluna-salas').style.setProperty('--f-salas'
   const d = $('div-conv'), salas = $('lista-salas'), convs = $('lista-conversas');
   if (!d) return;
   aplicarDivisaoSalas();
+  let fim = null; // arrasto em andamento (para encerrar um que ficou pela metade)
   d.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
-    e.preventDefault();
+    fim?.();
     const y0 = e.clientY, h0 = salas.getBoundingClientRect().height, total = h0 + convs.getBoundingClientRect().height;
-    if (total < 120) return;
-    d.setPointerCapture(e.pointerId);
+    if (total < 90) return;
+    e.preventDefault();
+    try { d.setPointerCapture(e.pointerId); } catch {}
     d.classList.add('arrastando');
     document.body.classList.add('arrastando-div');
+    // os limites ficam iguais aos que valem ao abrir de novo (10% a 90%): antes passava deles e voltava para a metade
     const mover = (ev) => {
-      const h = Math.min(total - 40, Math.max(40, h0 + ev.clientY - y0));
+      const h = Math.max(total * 0.1, Math.min(total * 0.9, h0 + ev.clientY - y0));
       eu.divSalas = Math.round((h / total) * 1000) / 1000;
       aplicarDivisaoSalas();
     };
-    const soltar = () => {
-      d.removeEventListener('pointermove', mover); d.removeEventListener('pointerup', soltar); d.removeEventListener('pointercancel', soltar);
+    fim = () => {
+      fim = null;
+      d.removeEventListener('pointermove', mover);
+      for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) d.removeEventListener(t, fim);
       d.classList.remove('arrastando'); document.body.classList.remove('arrastando-div');
       eu.divSalas = fracaoSalas(eu.divSalas);
+      aplicarDivisaoSalas();
       salvarEmBreve();
     };
-    d.addEventListener('pointermove', mover); d.addEventListener('pointerup', soltar); d.addEventListener('pointercancel', soltar);
+    d.addEventListener('pointermove', mover);
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) d.addEventListener(t, fim);
+  });
+  // teclado: setas sobem e descem
+  d.tabIndex = 0;
+  d.addEventListener('keydown', (e) => {
+    const k = { ArrowUp: -0.05, ArrowDown: 0.05 }[e.key];
+    if (!k) return;
+    e.preventDefault();
+    eu.divSalas = fracaoSalas(Math.max(0.1, Math.min(0.9, fracaoSalas(eu.divSalas) + k)));
+    aplicarDivisaoSalas(); salvarEmBreve();
   });
   // dois cliques: volta para a metade
   d.addEventListener('dblclick', () => { eu.divSalas = 0.5; aplicarDivisaoSalas(); salvarEmBreve(); });

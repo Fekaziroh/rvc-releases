@@ -102,13 +102,6 @@ function criarTileCam({ s, par }) {
   return box;
 }
 
-function botaoCameraTrilho() {
-  const b = el('button', 'gota' + (st.cam ? ' ligada' : ''));
-  b.type = 'button'; b.append(icone(st.cam ? 'camera' : 'cameraOff'));
-  b.title = st.cam ? 'Desligar a câmera' : 'Ligar a câmera';
-  b.onclick = alternarCamera;
-  return b;
-}
 function renderBotaoCamera() {
   const b = $('btn-camera');
   const chave = String(!!st.cam);

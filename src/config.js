@@ -1622,6 +1622,7 @@ function ligarBotoes() {
   // só o logo: mouse em cima mostra a versão, clique procura (ou instala), botão direito abre o Sobre
   const logo = $('marca-icone');
   logo.removeAttribute('title'); logo.dataset.dica = `RVC! ${st.versao}|Clique para procurar atualização`;
+  pintarVersaoLogo();
   logo.onclick = async () => {
     if (st.atualizacao) { instalarAtualizacao(); return; }
     if (logo.classList.contains('procurando')) return;

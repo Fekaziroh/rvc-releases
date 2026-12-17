@@ -362,7 +362,6 @@ async function receberMsgs(m, ip) {
 
 // ------------------------------------------------------------ editar, apagar e reagir
 function acharMsg(id, msgId) { return convs.get(id)?.msgs.find((x) => x.id === msgId); }
-function salaDe(id) { return id.startsWith('s:') ? id.slice(2) : undefined; }
 
 async function editarMsg(id, m, txt) {
   txt = trocarEmojisSrv((txt || '').trim(), id).slice(0, MAX_TEXTO);

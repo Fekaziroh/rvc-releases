@@ -713,7 +713,6 @@ label.check.grande { font-size: 15px; padding: 4px 0; }
 .app { transition: grid-template-columns .38s var(--suave); }
 .app.sr { grid-template-columns: 64px minmax(0, 1fr) 236px; }
 .app.or { grid-template-columns: 260px minmax(0, 1fr) 60px; }
-.app.sr.or { grid-template-columns: 64px minmax(0, 1fr) 60px; }
 .coluna-salas, .coluna-online { overflow: hidden; }
 .cheia { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .coluna-salas > .cheia { min-width: 258px; }
@@ -812,7 +811,6 @@ label.check.grande { font-size: 15px; padding: 4px 0; }
 .sala-cab { align-items: center; }
 .sala-acoes { margin-left: auto; display: flex; gap: 8px; }
 .sala-corpo { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); gap: 14px; }
-.sala-corpo.sem-conversa { grid-template-columns: minmax(0, 1fr); }
 .sala-corpo.sem-conversa > .conversa { display: none; }
 .sala-voz { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
 .sala-voz .membros { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
@@ -973,7 +971,6 @@ label.check.grande { font-size: 15px; padding: 4px 0; }
   background: var(--vidro-forte); border: 1px solid var(--borda-vidro); backdrop-filter: blur(24px) saturate(150%); box-shadow: inset 0 1px 0 var(--brilho), 0 14px 36px var(--sombra); }
 .emoji-abas { display: flex; gap: 2px; padding: 6px 6px 0; border-bottom: 1px solid var(--linha); }
 .emoji-aba { flex: 1; height: 32px; border: 0; background: none; border-radius: 8px 8px 0 0; font-size: 17px; opacity: .55; border-bottom: 2px solid transparent; padding: 0; }
-.emoji-aba:hover { opacity: .9; }
 .emoji-aba.sel { opacity: 1; border-bottom-color: var(--verde); }
 .emoji-titulo { padding: 8px 12px 4px; font: 600 11px/1 var(--f-texto); text-transform: uppercase; letter-spacing: .08em; color: var(--texto2); }
 .emoji-grade { flex: 1; overflow-y: auto; padding: 2px 8px 8px; display: grid; grid-template-columns: repeat(8, 1fr); align-content: start; gap: 2px; }
@@ -1992,7 +1989,6 @@ button:hover > .icone-svg[data-ic="figurinha"] { animation: ic-descola .45s var(
 /* a doca do início some na hora ao entrar no servidor (a do servidor entra no lugar) */
 #tela-inicio.saindo .doca { visibility: hidden; }
 /* doca no servidor: menor, do mesmo vidro dos painéis, sem reflexo */
-@keyframes xmb-entra { from { opacity: 0; transform: translateX(-16px); } }
 
 /* reflexo da doca do início mais curto: não passa da barra */
 .doca-item { -webkit-box-reflect: below 3px linear-gradient(transparent 82%, rgba(255,255,255,.16)); }
@@ -2099,7 +2095,6 @@ button:hover > .icone-svg[data-ic="figurinha"] { animation: ic-descola .45s var(
 @media (prefers-reduced-motion: reduce) { .segmento.sel { animation: none; } }
 
 /* ---------- puxar as colunas pela beira de dentro ---------- */
-.coluna-salas, .coluna-online { position: relative; }
 .alca-coluna { position: absolute; top: 18px; bottom: 18px; width: 12px; z-index: 5; cursor: ew-resize; touch-action: none; }
 .alca-coluna.dir { right: -6px; } .alca-coluna.esq { left: -6px; }
 /* um fiozinho de luz aparece na beira ao passar o mouse; fica mais forte quando soltar já troca */
@@ -2120,7 +2115,6 @@ button:hover > .icone-svg[data-ic="figurinha"] { animation: ic-descola .45s var(
 
 /* ---------- doca no servidor: a mesma barra do início, centralizada, que se esconde sozinha ---------- */
 :root.doca-fixa .app { padding-bottom: 72px; } /* espaço para a doca presa embaixo do painel do meio */
-@keyframes doca-barra { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 /* "+" discreto: só o sinal, sem a bolha, até o mouse passar */
 /* barra do servidor compacta, do tamanho do cartão do perfil (botões de 34 px) */
 
@@ -2581,8 +2575,6 @@ body.sem-rede .doca-item .online-n { opacity: .7; }
 .ini-barra { -webkit-box-reflect: below 3px linear-gradient(transparent 72%, rgba(255,255,255,.14)); }
 /* 1.3: só o logo no canto; a versão aparece no mouse em cima. O chip só volta com versão nova (o aviso de sempre) */
 .chip-versao:not(.tem-nova) { display: none; }
-.marca-icone.procurando { animation: logo-procura 1s ease-in-out infinite; }
-@keyframes logo-procura { 50% { opacity: .15; } }
 .ini-barra-fim { display: flex; justify-content: flex-end; }
 .ini-barra-fim .marca { margin: 0; padding: 0 6px 0 0; gap: 10px; }
 .ini-barra-fim .marca-icone { width: 22px; height: 22px; opacity: .55; }
@@ -2783,7 +2775,6 @@ body.sem-rede .doca-item .online-n { opacity: .7; }
 /* alguém ficou online: a foto sobe com mola e solta um anel de luz */
 :root:not(.calmo) .ini-pessoa.chegou { animation: chegou-online .55s cubic-bezier(.3,1.5,.5,1) both; }
 :root:not(.calmo) .ini-pessoa.chegou .ini-av::after { content: ''; position: absolute; inset: -4px; border-radius: 18px; box-shadow: 0 0 0 2px var(--ok, #3fbf75); opacity: 0; animation: chegou-anel .9s .15s ease-out both; pointer-events: none; }
-.ini-av { position: relative; }
 @keyframes chegou-online { 0% { opacity: 0; transform: translateY(10px) scale(.6); } 60% { opacity: 1; } 100% { opacity: 1; transform: none; } }
 @keyframes chegou-anel { 0% { opacity: .9; transform: scale(.85); } 100% { opacity: 0; transform: scale(1.35); } }
 /* armazenamento */
@@ -3484,7 +3475,6 @@ textarea, input[type="text"], input[type="search"] { transition: border-color .2
 .sala-voz:has(> .telas:empty) > .membros:not(.pilulas) > .membro.falando { box-shadow: inset 0 1px 0 var(--brilho), 0 0 0 2px var(--verde), 0 10px 30px -8px color-mix(in srgb, var(--verde) 55%, transparent); }
 .sala-voz:has(> .telas:empty) > .membros:not(.pilulas) > .membro .ponto-status { width: 18px; height: 18px; right: 2px; bottom: 2px; border-width: 3px; }
 /* seta para a mensagem mais recente: aparece com mola; com mensagens novas vira cápsula no destaque com a contagem */
-@keyframes seta-entra { from { opacity: 0; transform: translateY(8px) scale(.85); } }
 /* entra e sai animada: some com transição (antes sumia de uma vez com display: none) */
 .ir-ao-fim { width: auto; min-width: 36px; height: 36px; padding: 0 9px; border-radius: 999px; grid-auto-flow: column; gap: 6px;
   transition: transform .2s var(--mola), background .2s, color .2s, box-shadow .2s, opacity .2s, visibility 0s; }
@@ -4016,3 +4006,66 @@ dialog.ver-imagem::before, dialog.ver-imagem::after { display: none !important; 
 .toc-fora-meio .toc-site { color: rgba(255,255,255,.75); }
 .toc-fora-meio .btn { margin-top: 4px; }
 .tela.tocador.fora .sair-live { display: none; }
+
+/* ---------- 1.3.1 (7ª lista) ---------- */
+/* avisos na camada de cima (popover): sem os estilos padrão do navegador */
+.avisos[popover] { inset: auto; left: 50%; bottom: 18px; margin: 0; padding: 0; border: 0; background: none; color: inherit; overflow: visible; width: max-content; max-width: calc(100vw - 32px); }
+/* sulco das conversas: por cima dos vizinhos, área de pegar maior e foco pelo teclado */
+.div-conv { z-index: 3; outline: none; }
+.div-conv::after { content: ''; position: absolute; inset: -4px 0; }
+.div-conv:focus-visible::before { opacity: .9; left: 12px; right: 12px; background: linear-gradient(90deg, transparent, var(--acento) 25%, var(--acento) 75%, transparent); }
+/* versão na frente do logo: apagada, acende com o mouse em cima ou com versão nova */
+.versao-logo { font: 500 11px/1 var(--f-mono); font-variant-numeric: tabular-nums; color: var(--texto2); opacity: .3; cursor: pointer; user-select: none;
+  transition: opacity .35s var(--suave), color .35s var(--suave), text-shadow .35s var(--suave); }
+.versao-logo:empty { display: none; }
+.marca-coluna:hover .versao-logo { opacity: .9; color: var(--texto); }
+.versao-logo.tem-nova { opacity: 1; color: #3fd47f; text-shadow: 0 0 6px color-mix(in srgb, #3fd47f 60%, transparent); }
+/* fotos em leque, como cartas (Salas com gente, e o Online quando o cartão fica pequeno) */
+.ini-pilha { display: flex; align-items: center; order: 2; padding-left: 12px; }
+.ini-pilha > .avatar, .ini-pilha > .pilha-mais { position: relative; margin-left: -12px; box-shadow: 0 0 0 2px var(--vidro-forte), 0 4px 10px -5px rgba(0,0,0,.45);
+  z-index: calc(10 - var(--i, 0)); transform: rotate(calc((var(--i, 0) - (var(--n, 1) - 1) / 2) * 6deg));
+  transition: transform .38s cubic-bezier(.34,1.56,.64,1), translate .38s cubic-bezier(.34,1.56,.64,1); }
+.ini-pilha > .avatar:hover { z-index: 20; transform: translateY(-5px) scale(1.16) rotate(0deg); }
+.ini-pilha > :hover ~ * { translate: 7px 0; }
+.ini-pilha > :has(~ :hover) { translate: -7px 0; }
+.pilha-mais { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 5px; border-radius: 9px; font: 600 11px/1 var(--f-texto); color: var(--texto);
+  background: linear-gradient(180deg, var(--vidro-forte), var(--vidro)); }
+.ini-gente > .pilha-mais { display: none; align-self: center; }
+.cart-online .ini-gente.empilhado { flex-wrap: nowrap; align-content: center; align-items: center; justify-content: center; padding-left: 30px; }
+.ini-gente.empilhado > .ini-pessoa { position: relative; width: auto; margin-left: -28px; z-index: calc(20 - var(--i, 0));
+  transform: rotate(calc((var(--i, 0) - (var(--n, 1) - 1) / 2) * 5deg)) translateY(calc(max(var(--i, 0) - (var(--n, 1) - 1) / 2, (var(--n, 1) - 1) / 2 - var(--i, 0)) * 2px));
+  transition: transform .4s cubic-bezier(.34,1.56,.64,1), translate .4s cubic-bezier(.34,1.56,.64,1); }
+.ini-gente.empilhado > .ini-pessoa:nth-child(n + 8) { display: none; }
+.ini-gente.empilhado > .ini-pessoa small { display: none; }
+.ini-gente.empilhado > .ini-pessoa .avatar { box-shadow: 0 0 0 2px var(--vidro-forte), 0 6px 14px -6px rgba(0,0,0,.5); }
+.ini-gente.empilhado > .ini-pessoa:hover { z-index: 40; transform: translateY(-8px) scale(1.14) rotate(0deg); }
+.ini-gente.empilhado > .ini-pessoa:hover .avatar { transform: none; }
+.ini-gente.empilhado > .ini-pessoa:hover ~ * { translate: 12px 0; }
+.ini-gente.empilhado > .ini-pessoa:has(~ .ini-pessoa:hover) { translate: -12px 0; }
+.ini-gente.empilhado > .pilha-mais { display: inline-grid; position: relative; margin-left: -10px; z-index: 0; }
+/* fechar: degradê não tem transição (a cor nova entrava de uma vez); agora ela entra numa camada que acende devagar */
+.fechar { transition: color .3s var(--suave), border-color .3s var(--suave), box-shadow .3s var(--suave), transform .28s var(--mola); }
+.fechar::after { content: ""; position: absolute; inset: 0; z-index: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .32s var(--suave);
+  background: linear-gradient(180deg, var(--btn-1), var(--btn-2)); }
+.fechar:hover::after, .fechar:focus-visible::after { opacity: 1; }
+.fechar::before { content: ""; position: absolute; left: 3px; right: 3px; top: 1px; height: 45%; z-index: 1; border-radius: 6px 6px 40% 40%; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255,255,255,.7), rgba(255,255,255,.05)); opacity: 0; transition: opacity .32s var(--suave); }
+.fechar:hover::before, :root.botoes-gel .fechar::before { opacity: 1; }
+.fechar:hover { background: linear-gradient(180deg, var(--vidro-forte), var(--vidro-campo)); }
+:root.botoes-gel .fechar:hover { background: radial-gradient(120% 120% at 50% 0%, var(--brilho), var(--vidro-campo) 55%); }
+:root.botoes-gel .fechar::after { background: linear-gradient(180deg, #f6a1a4, #e5484d 50%, #c9353a 52%, #e0575b); }
+dialog:not(.dlg-config) .fechar:hover { background: linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.5)); }
+:root[data-tema="escuro"] dialog:not(.dlg-config) .fechar:hover { background: rgba(255,255,255,.08); }
+dialog:not(.dlg-config) .fechar::after { background: radial-gradient(120% 70% at 50% 0%, rgba(255,255,255,.55), transparent 60%), linear-gradient(180deg, color-mix(in srgb, var(--vivo) 75%, #fff), var(--vivo)); }
+:root.botoes-gel .dlg-config .fechar.grande:hover { background: radial-gradient(120% 120% at 50% 0%, var(--brilho), var(--vidro-campo) 60%); }
+:root[data-tema="escuro"].botoes-gel .dlg-config .fechar.grande:hover { background: radial-gradient(120% 120% at 50% 0%, rgba(255,255,255,.14), rgba(255,255,255,.04) 60%); }
+/* gelatina ao passar o mouse (início e pílula): estica, encolhe e assenta, como as bandeiras do idioma.
+   Usa a propriedade scale (soma com os transform que já existem: arrastar, leque, pulinho) */
+@keyframes gel-forte { 0% { scale: 1 1; } 16% { scale: 1.08 .92; } 32% { scale: .95 1.06; } 50% { scale: 1.03 .97; } 68% { scale: .99 1.015; } 84% { scale: 1.006 .995; } 100% { scale: 1 1; } }
+@keyframes gel-medio { 0% { scale: 1 1; } 16% { scale: 1.035 .965; } 34% { scale: .98 1.025; } 52% { scale: 1.012 .99; } 72% { scale: .997 1.004; } 100% { scale: 1 1; } }
+@keyframes gel-leve { 0% { scale: 1 1; } 18% { scale: 1.014 .986; } 38% { scale: .993 1.009; } 60% { scale: 1.004 .997; } 100% { scale: 1 1; } }
+:root:not(.calmo) .cart.gel { animation: gel-leve .62s cubic-bezier(.3,.6,.4,1); }
+:root:not(.calmo) .ini-lin.gel { animation: gel-medio .58s cubic-bezier(.3,.6,.4,1); }
+:root:not(.calmo) .ini-pessoa.gel, :root:not(.calmo) .ini-pilula .ic.gel, :root:not(.calmo) .ini-pilula .srv.gel { animation: gel-forte .6s cubic-bezier(.3,.6,.4,1); }
+:root:not(.calmo) .bandeira.gel:not(.acenando) { animation: gel-medio .58s cubic-bezier(.3,.6,.4,1); }
+.cart.pego.gel { animation: none; }
