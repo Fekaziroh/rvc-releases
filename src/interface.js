@@ -848,6 +848,7 @@ function chamar(p) {
   if (!p.porta) return;
   const sala = 'p-' + crypto.randomUUID().slice(0, 8);
   entrarSala(sala, 'Chamada com ' + p.nome, true);
+  if (st.sala !== sala) return; // sem conexão ou sem nome: não entrou (o "chamando" ficava preso e todo convite era "ocupado")
   st.chamando = { id: p.id, ip: p.ip, porta: p.porta, sala, nome: p.nome, inicio: Date.now() };
   st.chamadaCom = p.id;
   garantirDm(p.id);
@@ -941,7 +942,7 @@ function renderChamando() {
     correrBarra($('chamando-barra'), 30000, c.inicio);
     const b = $('btn-chamando-cancelar');
     b.replaceChildren(icone('telefone'), 'Cancelar');
-    b.onclick = () => { enviarDireto(c.ip, c.porta, { tipo: 'convite-cancela' }); sairSala(); };
+    b.onclick = () => sairSala(); // sairSala avisa a outra pessoa
   }
   $('chamando-estado').textContent = c.fim || 'Chamando…';
   $('chamando-estado').classList.toggle('ruim', !!c.fim);

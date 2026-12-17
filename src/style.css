@@ -1295,6 +1295,13 @@ body { padding-top: var(--barra); }
 .emoji-busca { margin: 8px 8px 2px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--linha); background: var(--vidro-campo); color: var(--texto); font: inherit; font-size: 13px; }
 .emoji-busca:focus { outline: none; border-color: color-mix(in srgb, var(--acento) 55%, var(--linha)); }
 .painel-emoji { height: 364px; }
+.emoji-topo { display: flex; align-items: center; gap: 4px; margin: 8px 8px 2px; }
+.emoji-topo .emoji-busca { flex: 1; min-width: 0; margin: 0; }
+.emoji-tom { flex: none; width: 32px; height: 30px; border-radius: 8px; border: 1px solid transparent; background: none; font-size: 18px; line-height: 1; cursor: pointer; }
+.emoji-tom:hover { background: var(--hover, rgba(127,127,127,.14)); }
+.emoji-tons { display: flex; gap: 2px; }
+.emoji-tons .emoji-b { width: 30px; height: 30px; }
+.emoji-tons .emoji-b.sel { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--acento) 70%, transparent); border-radius: 8px; }
 
 /* ---------- 1.1.3: tamanhos que acompanham a janela ---------- */
 /* colunas laterais encolhem um pouco antes de a janela ficar estreita */

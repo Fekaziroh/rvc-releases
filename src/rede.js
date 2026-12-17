@@ -176,6 +176,7 @@ async function iniciar() {
   eu.auditoria = entradasValidas(eu.auditoria).slice(-AUDIT_MAX);
   eu.silenciadas = Array.isArray(eu.silenciadas) ? eu.silenciadas.filter((x) => typeof x === 'string' && x.length <= 70).slice(-100) : [];
   eu.avisarMsgs = eu.avisarMsgs !== false;
+  eu.tomPele = Number.isInteger(eu.tomPele) && eu.tomPele >= 0 && eu.tomPele <= 5 ? eu.tomPele : 0;
   eu.emojisRecentes = Array.isArray(eu.emojisRecentes) ? eu.emojisRecentes.filter((e) => typeof e === 'string' && e.length <= 16).slice(0, 24) : [];
   eu.layoutSala = layoutSalaValido(eu.layoutSala);
   eu.conversasVisiveis = eu.conversasVisiveis !== false;
@@ -553,6 +554,9 @@ function pedirBanner(p, placa = false) {
 function receberBanner(m) {
   const id = texto(m.bannerId, 16), banner = texto(m.banner, 360000);
   if (!idFotoValido(id) || !bannerValido(banner)) return;
+  // só o dono manda a própria imagem: um id de outra pessoa trocaria o banner dela para todo mundo daqui
+  const dono = st.presenca.get(m.de);
+  if (!dono || (id !== dono.bannerId && id !== dono.plId)) return;
   (st.banners ||= new Map()).set(id, banner);
   if (m.placa !== 1 && typeof m.de === 'string' && m.de !== eu.id && !st.presenca.get(m.de)?.teste) invoke('foto_guardar', { dono: m.de + '-b', id, foto: banner, max: eu.maxFotos }).catch(() => {});
   render();
@@ -560,6 +564,7 @@ function receberBanner(m) {
 function receberFoto(m) {
   const id = texto(m.fotoId, 16), foto = texto(m.foto, 200000);
   if (!id || !fotoValida(foto)) return;
+  if (st.presenca.get(m.de)?.fotoId !== id) return; // só a foto que o próprio dono anuncia
   st.fotos.set(id, foto);
   // uma foto por pessoa no disco (a nova substitui a antiga): continua aparecendo quando ela sair
   if (typeof m.de === 'string' && m.de !== eu.id && !st.presenca.get(m.de)?.teste) invoke('foto_guardar', { dono: m.de, id, foto, max: eu.maxFotos }).catch(() => {});
@@ -1002,6 +1007,9 @@ async function entrarSala(id, nome, privada = false) {
 function sairSala(trocando = false) {
   if (!st.sala) return;
   registrar('info', 'saiu da sala');
+  // ainda chamando: a outra pessoa para de tocar (antes só o botão Cancelar avisava; saindo por outro caminho ela atendia uma sala vazia)
+  if (st.chamando && !st.chamando.fim) enviarDireto(st.chamando.ip, st.chamando.porta, { tipo: 'convite-cancela' });
+  st.saindo = true; // fechar as conexões abaixo não pode virar "fulano desligou" (era você que saiu)
   if (transmitindo() || st.nativo) pararTela();
   desligarCamera();
   st.ocultas.clear(); st.assistindo.clear(); st.foco = null; // na próxima sala, cada live volta a pedir o Assistir
@@ -1010,11 +1018,13 @@ function sairSala(trocando = false) {
     enviar(st.pares.get(id), { tipo: 'tchau' });
     fecharPar(id);
   }
+  st.saindo = false;
   // trocando de canal o microfone segue aberto (fechar e abrir piscava o ícone e cortava a voz)
   if (!$('dlg-config').open && !trocando) pararMic(); // nas configurações o teste de microfone continua
   fecharRegistroChamada();
   for (const a of document.querySelectorAll('.avatar.falando[data-fala]')) a.classList.remove('falando'); // saiu: a aura apaga em todo lugar
   st.sala = null; st.salaNome = ''; st.privada = false; st.salaSrv = undefined; st.chamando = null; st.chInicio = 0; st.chamadaCom = null;
+  if (!trocando) st.querAssistir = null;
   sairTocador();
   clearInterval(st.relAnuncio); st.relAnuncio = null;
   anunciar();
@@ -1058,6 +1068,7 @@ async function ligarMicAgora() {
     vigiarMic(true);
     aplicarMudo();
     medir('eu', st.mic);
+    micNosPares();
   } catch (e) {
     st.mic = null;
     aviso(e.name === 'NotAllowedError'
@@ -1066,8 +1077,23 @@ async function ligarMicAgora() {
   }
 }
 
+/** O microfone abriu com a conexão já criada (alguém chamou enquanto ele abria, ou você ligou depois de entrar só para ouvir):
+ *  sem isso, a voz não chegava nessa pessoa até a conexão recomeçar. */
+function micNosPares() {
+  const t = st.mic?.getAudioTracks()[0];
+  if (!t) return;
+  for (const par of st.pares.values()) {
+    if (!par.pc || par.pc.connectionState === 'closed' || par.micSender?.track === t) continue;
+    try {
+      if (par.micSender) par.micSender.replaceTrack(t).catch(() => {});
+      else par.micSender = par.pc.addTrack(t, st.mic);
+    } catch (e) { registrar('aviso', 'microfone na conexão: ' + e); }
+  }
+}
+
 function pararMic() {
-  if (!st.micGraph) return;
+  // ainda abrindo (fechou o teste de microfone logo depois de abrir): fecha quando terminar de abrir, se ninguém precisar dele
+  if (!st.micGraph) { st.ligandoMic?.then(() => { if (!st.sala && !$('dlg-config').open && $('boas-vindas')?.classList.contains('oculto') !== false) pararMic(); }); return; }
   try { st.micGraph.src.disconnect(); st.micGraph.porta.disconnect(); } catch {}
   st.micBruto?.getTracks().forEach((t) => t.stop());
   st.mic?.getTracks().forEach((t) => t.stop());
@@ -1272,7 +1298,7 @@ function aoReceberSinal({ ip, msg }) {
     par = null;
   }
   if (!par) {
-    if (m.tipo === 'tchau') { if (st.chamadaReg?.pessoa === m.de) outroDesligou(pres?.nome || texto(m.nome, 32) || 'A outra pessoa'); return; }
+    if (m.tipo === 'tchau') { if ((st.chamadaReg?.pessoa ?? st.chamadaCom) === m.de) outroDesligou(pres?.nome || texto(m.nome, 32) || 'A outra pessoa'); return; }
     par = criarPar({ id: m.de, ip, porta: Number(m.porta) | 0, nome: pres?.nome || texto(m.nome, 32), cor: pres?.cor });
   }
   if (m.g) par.gRemota = m.g;
@@ -1496,7 +1522,7 @@ function criarPar(info) {
     render();
   };
 
-  if (st.mic) for (const t of st.mic.getAudioTracks()) pc.addTrack(t, st.mic);
+  if (st.mic) for (const t of st.mic.getAudioTracks()) par.micSender = pc.addTrack(t, st.mic);
   if (st.tela) adicionarTela(par);
   if (st.cam) adicionarCam(par);
   return par;
@@ -1516,7 +1542,8 @@ async function negociar(par) {
 
 /** Chamada privada: a outra pessoa desligou, a chamada acaba aqui também. */
 function outroDesligou(nome) {
-  if (!st.privada || !st.chamadaReg || st.pares.size) return;
+  // chamadaCom vale também quando a conexão nunca chegou a fechar (antes, só depois de conectar)
+  if (!st.privada || !(st.chamadaReg || st.chamadaCom) || st.pares.size || st.saindo) return;
   aviso(nome + ' desligou.');
   sairSala();
 }
@@ -1530,7 +1557,7 @@ function fecharPar(id, saiu = false) {
   render();
   // chamada privada: disse tchau, ou o anúncio já mostra que saiu: acaba na hora. Senão (pode ser só reconexão),
   // confere de novo a cada meio segundo por 5 s.
-  if (st.privada && st.chamadaReg) {
+  if (st.privada && (st.chamadaReg || st.chamadaCom === id)) {
     const sala = st.sala;
     let n = 0;
     const conferir = () => {
@@ -1563,9 +1590,10 @@ function reconciliar() {
     if (p) { par.ip = p.ip; par.porta = p.porta || par.porta; par.nome = p.nome; par.cor = p.cor; }
     const fora = !p || p.sala !== st.sala;
     const idade = agora - par.criado;
+    if (par.pc.connectionState === 'connected') par.okEm = agora;
     if (fora && idade > 8000) fecharPar(id);
-    else if (par.pc.connectionState !== 'connected' && idade > 20000) {
-      fecharPar(id); // não conectou em 20 s: tenta de novo do zero no próximo tique
-    }
+    // não conectou em 20 s (ou caiu há 20 s): tenta de novo do zero. Contava desde a criação, então
+    // uma queda curta numa conexão antiga derrubava tudo na hora, sem dar tempo ao restartIce
+    else if (par.pc.connectionState !== 'connected' && agora - Math.max(par.criado, par.okEm || 0) > 20000) fecharPar(id);
   }
 }

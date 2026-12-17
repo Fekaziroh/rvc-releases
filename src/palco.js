@@ -368,10 +368,11 @@ function arrastavel(alca, mover) {
     alca.classList.add('ativo');
     let x = e.clientX, y = e.clientY;
     const mv = (ev) => { mover(ev.clientX - x, ev.clientY - y); x = ev.clientX; y = ev.clientY; };
-    const fim = () => { alca.removeEventListener('pointermove', mv); alca.classList.remove('ativo'); salvarEmBreve(); };
+    // os dois fins saem juntos (com "once", o que não disparou ficava preso e somava a cada arraste)
+    const fim = () => { alca.removeEventListener('pointermove', mv); alca.removeEventListener('pointerup', fim); alca.removeEventListener('pointercancel', fim); alca.classList.remove('ativo'); salvarEmBreve(); };
     alca.addEventListener('pointermove', mv);
-    alca.addEventListener('pointerup', fim, { once: true });
-    alca.addEventListener('pointercancel', fim, { once: true });
+    alca.addEventListener('pointerup', fim);
+    alca.addEventListener('pointercancel', fim);
   });
 }
 function layoutSalaValido(l) {

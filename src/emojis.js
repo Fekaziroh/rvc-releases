@@ -11,6 +11,20 @@ const EMOJI_CATS = [
   ['💻', 'Objetos e lugares', '⌚ 📱 💻 ⌨️ 🖥️ 🖱️ 🕹️ 💽 💾 💿 📀 📷 📸 📹 🎥 📞 ☎️ 📺 📻 🎙️ ⏰ ⌛ ⏳ 📡 🔋 🔌 💡 🔦 🕯️ 💸 💵 💰 💳 💎 🔧 🔨 🛠️ ⚙️ 🔫 💣 🔪 🗡️ ⚔️ 🛡️ 🔮 💊 💉 🧪 🌡️ 🧹 🧻 🚽 🛁 🔑 🗝️ 🚪 🛏️ 🛋️ 🎁 📦 ✉️ 📩 📝 📌 📎 ✂️ 🔒 🔓 🚗 🚕 🏎️ 🚓 🚑 🚒 🚚 🏍️ 🚲 🛴 ✈️ 🚀 🛸 🚁 ⛵ 🚢 🏠 🏢 🏰 🗼 🗽 🎡 🎢 🌋 🏖️ 🏝️'],
 ];
 
+// tom de pele: mãos e pessoas ganham o modificador escolhido (o mesmo em todo lugar)
+const TONS_PELE = ['', '\u{1F3FB}', '\u{1F3FC}', '\u{1F3FD}', '\u{1F3FE}', '\u{1F3FF}'];
+const COM_TOM = new Set('👋 🤚 🖐️ ✋ 🖖 🫱 🫲 👌 🤌 🤏 ✌️ 🤞 🫰 🤟 🤘 🤙 👈 👉 👆 🖕 👇 ☝️ 🫵 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 🫶 👐 🤲 🤝 🙏 ✍️ 💅 🤳 💪 🦵 🦶 👂 👃 🙋 🙆 🙅 🤷 🤦 🙇 💁 🧏 🕺 💃 🏃 🚶 🧍 🧎 🏋️ 🤸 🏂'.split(' '));
+function semTom(e) { return e.replace(/[\u{1F3FB}-\u{1F3FF}]/gu, ''); }
+function comTom(e, t = eu.tomPele) {
+  if (!t || !TONS_PELE[t] || !COM_TOM.has(e)) return e;
+  return e.replace(/\uFE0F/g, '') + TONS_PELE[t];
+}
+/** Nome do emoji, também do que já veio com tom (dos recentes). */
+function nomeEmoji(e) {
+  const b = semTom(e);
+  return EMOJI_NOMES.get(e) || EMOJI_NOMES.get(b) || EMOJI_NOMES.get(b + '\uFE0F') || '';
+}
+
 let painelEmoji = null;
 function fecharEmojis() { const p = painelEmoji; painelEmoji = null; if (p) someAnimado(p, true); }
 document.addEventListener('pointerdown', (e) => { if (painelEmoji && !painelEmoji.contains(e.target) && !e.target.closest('[data-abre-emoji]')) fecharEmojis(); }, true);
@@ -30,13 +44,16 @@ function abrirEmojis(botao, campo, op = {}) {
   const recentes = () => (Array.isArray(eu.emojisRecentes) ? eu.emojisRecentes : []).slice(0, 24);
   const srv = op.srv || null;
   const cats = [['🕘', 'Recentes', null], ...(srv ? [['✨', 'Servidor', 'srv']] : []), ...EMOJI_CATS];
-  const botoes = (itens, vazio) => grade.replaceChildren(...(itens.length ? itens.map((e) => {
+  let redesenhar = () => {};
+  const botoes = (itens, vazio) => grade.replaceChildren(...(itens.length ? itens.map((base) => {
+    const e = comTom(base);
     const b = el('button', 'emoji-b', e); b.type = 'button';
-    b.title = EMOJI_NOMES.get(e)?.split(' ').slice(0, 2).join(' ') || '';
+    b.title = nomeEmoji(e).split(' ').slice(0, 2).join(' ');
     b.onclick = () => escolher(e);
     return b;
   }) : [el('span', 'emoji-vazio', vazio)]));
   const mostrar = (i) => {
+    redesenhar = () => mostrar(i);
     const [, nome, lista] = cats[i];
     busca.value = '';
     titulo.textContent = nome;
@@ -52,6 +69,7 @@ function abrirEmojis(botao, campo, op = {}) {
   busca.oninput = () => {
     const termos = semAcento(busca.value).split(/\s+/).filter(Boolean);
     if (!termos.length) { mostrar(1); return; }
+    redesenhar = () => busca.oninput();
     const achados = [];
     for (const [, , lista] of EMOJI_CATS) for (const e of lista.split(' ')) {
       const nome = semAcento(EMOJI_NOMES.get(e) || '');
@@ -78,7 +96,7 @@ function abrirEmojis(botao, campo, op = {}) {
     campo.dispatchEvent(new Event('input', { bubbles: true }));
     if (campo.tagName === 'INPUT') campo.dispatchEvent(new Event('change', { bubbles: true }));
     if (e.startsWith(':')) return; // emoji do servidor não entra nos recentes
-    eu.emojisRecentes = [e, ...recentes().filter((x) => x !== e)].slice(0, 24);
+    eu.emojisRecentes = [e, ...recentes().filter((x) => semTom(x) !== semTom(e))].slice(0, 24);
     salvarEmBreve();
   };
   cats.forEach(([ic, nome], i) => {
@@ -86,7 +104,20 @@ function abrirEmojis(botao, campo, op = {}) {
     a.onclick = () => mostrar(i);
     abas.append(a);
   });
-  p.append(busca, abas, titulo, grade);
+  // tom de pele: a mãozinha ao lado da busca abre os seis tons
+  const topo = el('div', 'emoji-topo');
+  const tom = el('button', 'emoji-tom'); tom.type = 'button'; tom.dataset.dica = 'Tom de pele'; tom.setAttribute('aria-label', 'Tom de pele');
+  const tons = el('div', 'emoji-tons oculto');
+  const pintarTom = () => { tom.textContent = comTom('✋'); };
+  TONS_PELE.forEach((_, t) => {
+    const b = el('button', 'emoji-b', t ? '✋' + TONS_PELE[t] : '✋'); b.type = 'button';
+    b.onclick = () => { eu.tomPele = t; salvarEmBreve(); pintarTom(); tons.classList.add('oculto'); tom.classList.remove('oculto'); redesenhar(); busca.focus({ preventScroll: true }); };
+    tons.append(b);
+  });
+  tom.onclick = () => { for (const [t, b] of [...tons.children].entries()) b.classList.toggle('sel', t === (eu.tomPele || 0)); tons.classList.remove('oculto'); tom.classList.add('oculto'); };
+  pintarTom();
+  topo.append(busca, tom, tons);
+  p.append(topo, abas, titulo, grade);
   // dentro de uma janela (Configurações) o painel tem que ir junto, senão fica escondido atrás dela
   (botao.closest('dialog') || document.body).append(p);
   painelEmoji = p;

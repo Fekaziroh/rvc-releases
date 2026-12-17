@@ -570,8 +570,13 @@ function menuLembrar(onde, conv, m) {
     salvarEmBreve();
     aviso('Lembrete às ' + new Date(ate).toLocaleTimeString(eu.idioma === 'en' ? 'en-US' : 'pt-BR', { hour: '2-digit', minute: '2-digit' }) + '.', 'ok');
   };
+  // já tem lembrete nesta mensagem: mostra a hora e deixa cancelar
+  const ja = lembretesValidos().find((l) => l.conv === conv && l.id === m.id);
+  const hora = ja && new Date(ja.ate).toLocaleTimeString(eu.idioma === 'en' ? 'en-US' : 'pt-BR', { hour: '2-digit', minute: '2-digit' });
   UI.abrirMenu(onde, [{ rotulo: 'Lembrar' }, { texto: '20 minutos', acao: () => marcar(em(20 * 60e3)) }, { texto: '1 hora', acao: () => marcar(em(60 * 60e3)) },
-    { texto: '3 horas', acao: () => marcar(em(3 * 60 * 60e3)) }, { texto: 'Amanhã às 9h', acao: () => marcar(amanha) }]);
+    { texto: '3 horas', acao: () => marcar(em(3 * 60 * 60e3)) }, { texto: 'Amanhã às 9h', acao: () => marcar(amanha) },
+    ja && '-', ja && { texto: (eu.idioma === 'en' ? 'Cancel reminder · ' : 'Cancelar lembrete · ') + hora, icone: icone('fechar'),
+      acao: () => { eu.lembretes = lembretesValidos().filter((l) => l !== ja && !(l.conv === conv && l.id === m.id)); salvarEmBreve(); aviso('Lembrete cancelado.'); } }]);
 }
 // ------------------------------------------------------------ enviar mais tarde (botão direito no Enviar)
 function agendadasValidas() {
@@ -721,7 +726,10 @@ function irParaMsg(box, msgId) {
 const REACOES_PADRAO = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
 function reacoesRapidas() {
   const rec = Array.isArray(eu.reacRec) ? eu.reacRec.filter((x) => typeof x === 'string' && x.length <= 16) : [];
-  return [...new Set([...rec, ...REACOES_PADRAO])].slice(0, 6);
+  // o 👍 das de sempre já vem no tom de pele escolhido; um tom usado antes não duplica
+  const lista = [];
+  for (const e of [...rec, ...REACOES_PADRAO.map((x) => comTom(x))]) if (!lista.some((x) => semTom(x) === semTom(e))) lista.push(e);
+  return lista.slice(0, 6);
 }
 function lembrarReacao(e) {
   if (typeof e !== 'string' || !e || e.length > 16) return;
@@ -1726,7 +1734,7 @@ function ligarEmojiRapido(campo, box, conv) {
     lista.replaceChildren(...opcoes.map((e, i) => {
       const b = el('button', 'mencao-op emoji-op' + (i === sel ? ' sel' : '')); b.type = 'button';
       if (e.n) { const v = el('span', 'emoji-op-e'); v.append(imgEmojiSrv(e.n, e.a)); b.append(v, el('span', '', ':' + e.n + ':')); }
-      else b.append(el('span', 'emoji-op-e', e), el('span', '', EMOJI_NOMES.get(e).split(' ').slice(0, 2).join(' ')));
+      else b.append(el('span', 'emoji-op-e', comTom(e)), el('span', '', EMOJI_NOMES.get(e).split(' ').slice(0, 2).join(' ')));
       b.onmousedown = (ev) => { ev.preventDefault(); escolher(i); };
       return b;
     }));
@@ -1734,7 +1742,7 @@ function ligarEmojiRapido(campo, box, conv) {
   };
   const escolher = (i) => {
     const e = opcoes[i]; if (!e || inicio < 0) return;
-    campo.setRangeText(e.n ? `:${e.n}: ` : e, inicio, campo.selectionStart, 'end');
+    campo.setRangeText(e.n ? `:${e.n}: ` : comTom(e), inicio, campo.selectionStart, 'end');
     fechar();
     campo.dispatchEvent(new Event('input', { bubbles: true }));
   };

@@ -248,8 +248,11 @@ async function iniciarCapturaNativa() {
   // só o áudio: a imagem vai mínima (quem tem versão antiga ainda vê a janela, parada)
   const pedido = st.soAudio ? { fonte: st.fonteSel.id, largura_max: 320, altura_max: 180, fps: 1, mbps: 1, hevc: false }
     : { fonte: st.fonteSel.id, largura_max: q.w || 0, altura_max: q.h || 0, fps: eu.fps, mbps: alvo().mbps, hevc };
+  const ger = st.gerNativo || 0;
   try {
     const r = await invoke('iniciar_captura', { pedido });
+    // a live parou enquanto a captura abria: não ressuscita o estado (nem o som do PC que vem depois)
+    if (ger !== (st.gerNativo || 0)) { invoke('parar_captura').catch(() => {}); return null; }
     st.taxaLive = null; // a captura recomeçou com taxa e altura do zero
     st.hevcPedido = hevc; st.hevcDesde = 0;
     registrar('info', `live: ${r.info?.hevc ? 'HEVC' : 'H.264'}${hevc && !r.info?.hevc ? ' (a placa não codifica HEVC)' : ''}`);
@@ -281,7 +284,7 @@ async function trocarTelaAoVivo() {
     st.fonteSel = f;
     const eraAudio = st.soAudio;
     st.soAudio = !!f.soAudio;
-    await iniciarCapturaNativa();
+    if ((await iniciarCapturaNativa()) === null || !st.nativo || !st.sala) return;
     if (st.soAudio && !st.somPc) { st.somPc = true; await ligarSomNativo(); }
     textoSomNativo();
     setTimeout(tirarPrevia, 1500);
@@ -326,13 +329,16 @@ async function abrirTransmitir() {
   if (!f || !st.sala) return;
   st.fonteSel = f;
   st.soAudio = !!f.soAudio;
-  if (!(await iniciarCapturaNativa())) {
+  const ok = await iniciarCapturaNativa();
+  // saiu da sala (ou desligaram a chamada) enquanto a captura abria: não fica transmitindo fora dela
+  if (ok === null || (ok && !st.sala)) { if (ok) pararNativo(); return; }
+  if (!ok) {
     if (st.soAudio) { st.soAudio = false; return; } // sem a captura nativa não há como mandar só o som
     st.semNativo = true;
     aviso('Usando o modo do navegador para transmitir.');
     return abrirTransmitirNavegador();
   }
-  if (st.soAudio) { st.somPc = true; await ligarSomNativo(); if (st.somPc) comecarNativo(); else pararNativo(); return; } // sem prévia: não tem o que ver
+  if (st.soAudio) { st.somPc = true; await ligarSomNativo(); if (st.somPc && st.sala && st.nativo) comecarNativo(); else pararNativo(); return; } // sem prévia: não tem o que ver
   mostrarPreviaNativa();
 }
 
@@ -376,6 +382,7 @@ function fecharPreviaNativa() {
 }
 
 function comecarNativo() {
+  if (!st.nativo || !st.sala) { pararNativo(); return; }
   fecharPreviaNativa();
   st.nativo.compartilhando = true;
   registrar('info', st.soAudio ? 'live começou: só o áudio' : `live começou: ${eu.qualidade} ${eu.fps} qps (placa de vídeo)`);
@@ -446,6 +453,7 @@ function previaAoPassar(alvo, id) {
   alvo.addEventListener('mouseleave', tirar);
 }
 function pararNativo() {
+  st.gerNativo = (st.gerNativo || 0) + 1;
   fecharPreviaNativa();
   if (st.nativo?.compartilhando) { registrar('info', 'live terminou'); som('liveFim'); }
   st.nativo = null;
@@ -663,7 +671,7 @@ function comecarTela() {
   $('previa').srcObject = null;
   if (!s || !st.sala) { pararStream(s); return; }
   const v = s.getVideoTracks()[0];
-  if (v.readyState !== 'live') return;
+  if (v.readyState !== 'live') { pararStream(s); return; } // o som do PC ficava capturando
   v.onended = () => pararTela();
   s.getAudioTracks().forEach((t) => (t.enabled = st.somPc));
   st.tela = s;
@@ -802,7 +810,7 @@ function quererMidia() {
 
 /** AO VIVO na lista de salas: abre a live dessa pessoa (entra na sala antes, se precisar). */
 function assistirLive(salaId, salaNome, id) {
-  st.querAssistir = id;
+  st.querAssistir = id; st.querAssistirAte = Date.now() + 60e3; // se não entrar na sala, o pedido não fica valendo para depois
   // escondida ou em outra janela: volta para a sala
   for (const b of [...st.ocultas]) if (b.split(':')[1] === id) st.ocultas.delete(b);
   for (const b of [...st.destacadas.keys()]) if (b.split(':')[1] === id) trazerDeVolta(b);
@@ -821,7 +829,7 @@ function atualizarMidia() {
   for (const k of [...quer.keys()]) { const b = baseTela(k); if (!k.startsWith('a:') && (st.ocultas.has(b) || st.destacadas.has(b))) quer.delete(k); }
   // live de outra pessoa só abre com um clique (a não ser com "Abrir lives sozinho"): até lá, um cartão no lugar, e nada é baixado
   if (eu.liveAuto !== true) for (const [k, q] of [...quer]) {
-    if (/^[nt]:/.test(k) && q.par && st.querAssistir === q.par.id) { st.assistindo.add(baseTela(k)); st.querAssistir = null; }
+    if (/^[nt]:/.test(k) && q.par && st.querAssistir === q.par.id && Date.now() < (st.querAssistirAte || 0)) { st.assistindo.add(baseTela(k)); st.querAssistir = null; }
     if (!/^[nt]:/.test(k) || !q.par || st.assistindo.has(baseTela(k))) continue;
     quer.delete(k);
     quer.set('v:' + q.par.id, { tipo: 'convite', par: q.par, base: baseTela(k) });
@@ -1046,9 +1054,11 @@ st.furos = new Map();
 listen('furar-live', ({ payload: f }) => {
   const par = [...st.pares.values()].find((p) => p.remoto.chave === f.chave);
   if (!par || !f.ip) { if (!f.ip) registrar('aviso', 'live direta: sem endereço da internet neste PC'); return; }
-  st.furos.set(f.chave, { ip: f.ip, porta: f.porta });
+  const furo = { ip: f.ip, porta: f.porta };
+  st.furos.set(f.chave, furo);
   enviarEstado(par);
-  setTimeout(() => { st.furos.delete(f.chave); enviarEstado(par); }, 20000);
+  // um pedido novo dentro dos 20 s renova o prazo (o tempo do anterior não apaga o novo)
+  setTimeout(() => { if (st.furos.get(f.chave) === furo) { st.furos.delete(f.chave); enviarEstado(par); } }, 20000);
 });
 
 /** Tipo do caminho pelo endereço do outro lado: Radmin (26.x), IPv6, rede local ou internet (IPv4 público). */

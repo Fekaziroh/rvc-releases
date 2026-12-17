@@ -829,6 +829,8 @@ const UI = (() => {
   // reabriu durante a animação de fechar: cancela o fechamento
   const reabrir = (orig) => function () {
     if (this._fechando) { clearTimeout(this._tFecha); this.classList.remove('fechando'); this._fechando = false; if (this.open) return; }
+    // o valor da última vez ficava: fechar com Esc depois de um "ok" valia como ok (a prévia da live começava a transmitir)
+    if (!this.open) this.returnValue = '';
     return orig.call(this);
   };
   P.showModal = reabrir(abrirModal);
