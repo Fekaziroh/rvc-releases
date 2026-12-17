@@ -226,7 +226,7 @@ function suporte() { return (toc.holder ||= el('div', 'toc-frame')); }
 function aplicarTocador() {
   const it = itemAtual();
   const chave = it ? chaveItem(st.toc.i) + (toc.fora ? ':fora' : '') : null;
-  if (!it) { fecharFrame(); toc.fora = false; } // fila acabou: o próximo vídeo já abre para todos
+  if (!it) fecharFrame(); // quem saiu continua fora (só a prévia) até clicar em Assistir, mesmo com o próximo da fila
   else if (toc.chave !== chave || (!toc.frame && !toc.fora)) { criarFrame(it, posAgora(st.toc)); toc.chave = chave; }
   else sincronizar();
   if (toc.rot && it) toc.rot.textContent = it.tit || nomeItem(it);
