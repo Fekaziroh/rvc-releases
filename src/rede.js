@@ -139,6 +139,8 @@ async function iniciar() {
   const a = eu.atualizar && typeof eu.atualizar === 'object' ? eu.atualizar : {};
   eu.atualizar = { auto: a.auto !== false, horas: Math.min(72, Math.max(1, Number(a.horas) || 6)), experimentais: !!a.experimentais };
   eu.bio = texto(eu.bio, 80);
+  eu.sobre = texto(eu.sobre, 190); eu.pronomes = texto(eu.pronomes, 24); eu.efeitoPerfil = efeitoValido(eu.efeitoPerfil);
+  eu.notas = Object.fromEntries(Object.entries(eu.notas && typeof eu.notas === 'object' ? eu.notas : {}).filter(([k, v]) => k.length <= 64 && typeof v === 'string' && v.trim()).slice(0, 500).map(([k, v]) => [k, texto(v, 200)]));
   if (eu.fala !== 'tecla') eu.fala = 'voz';
   eu.ptt = pttValido(eu.ptt);
   eu.colunas = colunasValidas(eu.colunas);
@@ -319,7 +321,7 @@ function anunciar() {
       ...tagsParaAnunciar(), // nome de usuário (o meu e alguns dos outros, assinados)
       ...atividadeParaAnunciar(), // jogando, ouvindo, coleção de jogos
       gn: gradValido(eu.gradNome) || undefined, gp: gradValido(eu.gradPerfil) || undefined, // gradientes do nome e do perfil
-      mo: minhaMoldura() || undefined, fn: fonteValida(eu.fonteNome) || undefined, nct: corFxValida(eu.nomeContorno) || undefined, nsb: corFxValida(eu.nomeSombra) || undefined, eb: bolhaValida(eu.estiloBolha) || undefined, bp: eu.estiloBolha === 'pers' ? bolhaPersValida(eu.bolhaPers) || BOLHA_PERS_PADRAO : undefined, bannerId: bannerValido(eu.banner) ? eu.bannerId : undefined, pl: eu.placa && (bannerValido(eu.banner) || bannerValido(eu.placaImg)) ? 1 : undefined, plId: eu.placa && bannerValido(eu.placaImg) ? eu.placaImgId : undefined, dg: eu.desde ? Math.floor(eu.desde / 864e5) : undefined, hl: eu.horasLive >= 36e5 ? Math.floor(eu.horasLive / 36e5) : undefined,
+      mo: minhaMoldura() || undefined, fn: fonteValida(eu.fonteNome) || undefined, nct: corFxValida(eu.nomeContorno) || undefined, nsb: corFxValida(eu.nomeSombra) || undefined, ef: efeitoValido(eu.efeitoPerfil) || undefined, sm: texto(eu.sobre, 190).trim() || undefined, pr: texto(eu.pronomes, 24).trim() || undefined, eb: bolhaValida(eu.estiloBolha) || undefined, bp: eu.estiloBolha === 'pers' ? bolhaPersValida(eu.bolhaPers) || BOLHA_PERS_PADRAO : undefined, bannerId: bannerValido(eu.banner) ? eu.bannerId : undefined, pl: eu.placa && (bannerValido(eu.banner) || bannerValido(eu.placaImg)) ? 1 : undefined, plId: eu.placa && bannerValido(eu.placaImg) ? eu.placaImgId : undefined, dg: eu.desde ? Math.floor(eu.desde / 864e5) : undefined, hl: eu.horasLive >= 36e5 ? Math.floor(eu.horasLive / 36e5) : undefined,
       xp: pacotesParaAnunciar(), // versão dos emojis e sons de cada servidor (quem tem diferente pede a lista)
       vd: testemunhosParaAnunciar(), // desde quando eu vejo os amigos (quem trocou de PC recupera Fundador e patente)
   }).then((dados) => { if (dados && vez === grupoCifra.vez) return invoke('anunciar', { dados }); }).catch(() => {});
@@ -400,7 +402,24 @@ async function chaveDoGrupo() {
   }
   return grupoCifra.chave;
 }
-const comprimir = async (u8, sim) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(sim ? new CompressionStream('deflate-raw') : new DecompressionStream('deflate-raw'))).arrayBuffer());
+/** deflate-raw. Ao abrir, para no teto (`max`): um pacote pequeno que abre em gigas travava o app antes de conferir o tamanho. */
+async function comprimir(u8, sim, max = 2 * 1024 * 1024) {
+  const fluxo = new Blob([u8]).stream().pipeThrough(sim ? new CompressionStream('deflate-raw') : new DecompressionStream('deflate-raw'));
+  if (sim) return new Uint8Array(await new Response(fluxo).arrayBuffer());
+  const leitor = fluxo.getReader(), partes = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await leitor.read();
+    if (done) break;
+    total += value.length;
+    if (total > max) { leitor.cancel().catch(() => {}); throw new Error('grande demais'); }
+    partes.push(value);
+  }
+  const u = new Uint8Array(total);
+  let i = 0;
+  for (const p of partes) { u.set(p, i); i += p.length; }
+  return u;
+}
 async function cifrarAnuncio(d) {
   const chave = await chaveDoGrupo();
   if (!chave) return d;
@@ -417,8 +436,7 @@ async function receberPresenca(ev) {
   if (typeof d.c !== 'string' || d.c.length > 12000) return; // com código: só o cifrado com o mesmo código
   try {
     const u = deb64(d.c);
-    const claro = await comprimir(new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.subarray(0, 12) }, chave, u.subarray(12))), false);
-    if (claro.length > 65536) return;
+    const claro = await comprimir(new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.subarray(0, 12) }, chave, u.subarray(12))), false, 65536);
     const p = JSON.parse(new TextDecoder().decode(claro));
     if (!p || typeof p !== 'object' || Array.isArray(p)) return;
     aoReceberPresenca({ ip: ev.ip, dados: { ...p, porta: d.porta, ip: d.ip, saiu: d.saiu } });
@@ -632,7 +650,7 @@ function aoReceberPresenca({ ip, dados: d }) {
     nome: texto(d.nome, 32) || 'Sem nome', cor: corValida(d.cor),
     sala: texto(d.sala, 64) || null, salaNome: texto(d.salaNome, 40), privada: !!d.privada,
     mudo: !!d.mudo, surdo: !!d.surdo, transmitindo: !!d.transmitindo, visto: Date.now(),
-    fotoId: idFotoValido(d.fotoId), status: STATUS[d.status] ? d.status : 'disp', bio: texto(d.bio, 80).trim(), teste: !!d.teste, formato: formatoValido(d.formato), semCor: d.semCor === true, semBorda: d.semBorda === true, gn: gradValido(d.gn), gp: gradValido(d.gp), mo: molduraValida(d.mo), fn: fonteValida(d.fn), nct: corFxValida(d.nct), nsb: corFxValida(d.nsb), eb: bolhaValida(d.eb), bp: bolhaPersValida(d.bp), bannerId: idFotoValido(d.bannerId), pl: d.pl === 1, plId: d.pl === 1 ? idFotoValido(d.plId) : null, dg: Number.isInteger(d.dg) && d.dg > 18000 && d.dg <= Date.now() / 864e5 + 1 ? d.dg : 0, hl: Number.isInteger(d.hl) && d.hl > 0 && d.hl < 1e5 ? d.hl : 0, ...atividadeDaPresenca(d, antes), ver: /^\d+\.\d+\.\d+$/.test(d.ver || '') ? d.ver : 'bio' in d ? '1.1.0' : '', // 1.1.0 a 1.1.2 não mandavam a versão, mas já mandavam a bio
+    fotoId: idFotoValido(d.fotoId), status: STATUS[d.status] ? d.status : 'disp', bio: texto(d.bio, 80).trim(), teste: !!d.teste, formato: formatoValido(d.formato), semCor: d.semCor === true, semBorda: d.semBorda === true, gn: gradValido(d.gn), gp: gradValido(d.gp), mo: molduraValida(d.mo), fn: fonteValida(d.fn), nct: corFxValida(d.nct), nsb: corFxValida(d.nsb), ef: efeitoValido(d.ef), sm: texto(d.sm, 190).trim(), pr: texto(d.pr, 24).trim(), eb: bolhaValida(d.eb), bp: bolhaPersValida(d.bp), bannerId: idFotoValido(d.bannerId), pl: d.pl === 1, plId: d.pl === 1 ? idFotoValido(d.plId) : null, dg: Number.isInteger(d.dg) && d.dg > 18000 && d.dg <= Date.now() / 864e5 + 1 ? d.dg : 0, hl: Number.isInteger(d.hl) && d.hl > 0 && d.hl < 1e5 ? d.hl : 0, ...atividadeDaPresenca(d, antes), ver: /^\d+\.\d+\.\d+$/.test(d.ver || '') ? d.ver : 'bio' in d ? '1.1.0' : '', // 1.1.0 a 1.1.2 não mandavam a versão, mas já mandavam a bio
   };
   // início da chamada da sala (a partir de "há N segundos"); pequenas diferenças não mexem no valor
   const seg = Number(d.chSeg);

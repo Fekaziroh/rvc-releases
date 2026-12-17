@@ -89,13 +89,17 @@ function receberTags(d) {
   if (Array.isArray(d.tags)) lista.push(...d.tags.slice(0, TAGS_POR_ANUNCIO));
   for (const x of lista) if (Array.isArray(x)) aceitarTag(x[0], x[1], Number(x[2]), x[3]).catch(() => {});
 }
+/** Hora que vale para comparar: ninguém pega uma tag "antes" de este PC conhecer a chave da pessoa
+ *  (sem isso, quem chegasse agora assinava com uma data antiga e tomava a tag de quem já tinha). */
+const tsTag = (id, ts) => (id === eu.id ? ts : Math.max(ts, pkDesde(id) || 0));
+const ganhaDe = (e, id, ts) => { const a = tsTag(e.id, e.ts), b = tsTag(id, ts); return a < b || (a === b && e.id < id); };
 async function aceitarTag(t, id, ts, sig) {
   if (!tagValida(t) || typeof id !== 'string' || id.length > 64 || id === eu.id || !tsValido(ts) || typeof sig !== 'string' || sig.length > 200) return;
   const ja = eu.tags[t];
   if (ja && ja.id === id && ja.ts === ts) return; // já conhecida (não confere a assinatura de novo)
-  if (ja && (ja.ts < ts || (ja.ts === ts && ja.id < id))) return; // quem pegou primeiro fica
+  if (ja && ganhaDe(ja, id, ts)) return; // quem pegou primeiro fica
   const outra = tagPorId.get(id);
-  if (outra && outra !== t && eu.tags[outra].ts <= ts) return; // a pessoa já tem uma (mais antiga)
+  if (outra && outra !== t && tsTag(id, eu.tags[outra].ts) <= tsTag(id, ts)) return; // a pessoa já tem uma (mais antiga)
   // fora das cópias de teste, só de quem é do grupo (cópia de teste não deixa tag na lista dos outros)
   if (!souCopiaTeste() && (st.presenca.get(id)?.teste || !eu.conhecidos[id])) return;
   if (!ja && Object.keys(eu.tags).length >= TAGS_MAX) return;
@@ -106,7 +110,7 @@ async function aceitarTag(t, id, ts, sig) {
   if (!ok) return;
   // a conferência esperou: pode ter chegado outro pedido para a mesma tag (ou você escolhido uma) nesse meio tempo
   const ja2 = eu.tags[t];
-  if (ja2 && ja2.id !== id && (ja2.ts < ts || (ja2.ts === ts && ja2.id < id))) return;
+  if (ja2 && ja2.id !== id && ganhaDe(ja2, id, ts)) return;
   const outra2 = tagPorId.get(id);
   if (outra2 && outra2 !== t && eu.tags[outra2].ts <= ts) return;
   const perdi = ja2?.id === eu.id;

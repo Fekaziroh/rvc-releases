@@ -17,6 +17,7 @@ const souDoSrv = (srv) => srv === 'geral' || !!srvExtra(srv);
 function itemPkValido(o) {
   if (!o || typeof o !== 'object' || !/^[0-9a-f]{12}$/.test(o.id || '') || !['e', 's'].includes(o.t) || !idOk(o.por) || !tsValido(Number(o.ts))) return null;
   const it = { id: o.id, t: o.t, por: o.por, ts: Number(o.ts) };
+  if (typeof o.sig === 'string' && o.sig.length <= 120) it.sig = o.sig;
   if (o.x === 1) { it.x = 1; return it; }
   const n = texto(o.n, 24).trim();
   if (o.t === 'e' ? !RE_NOME_EMOJI.test(n) : !n) return null;
@@ -25,6 +26,23 @@ function itemPkValido(o) {
   const tam = Number(o.tam);
   if (!Number.isInteger(tam) || tam <= 0 || tam > (o.t === 'e' ? EMOJI_MAX : SOM_MAX)) return null;
   return Object.assign(it, { n, a: o.a, tam });
+}
+// Cada item vai assinado por quem o fez (o "por"): sem isso, qualquer um da rede trocava ou apagava o emoji
+// de outra pessoa só escrevendo o id dela no item.
+const textoItemPk = (srv, i) => JSON.stringify(['pk', srv, i.id, i.t, i.por, i.ts, i.x ? 1 : 0, i.n || '', i.a || '', i.tam || 0]);
+async function assinarMeusPk(srv) {
+  if (!minhaChave) return;
+  for (const i of eu.pacotes?.[srv]?.itens || []) {
+    if (i.por !== eu.id || i.sig) continue;
+    try { i.sig = b64(new Uint8Array(await crypto.subtle.sign(ASSIN, minhaChave, new TextEncoder().encode(textoItemPk(srv, i))))); } catch {}
+  }
+}
+/** Assinatura confere? Sem assinatura: só de quem ainda não tem chave conhecida (versão antiga). */
+async function itemPkConfere(srv, i) {
+  const pk = pkDe(i.por);
+  if (!i.sig) return !pk;
+  if (!pk) return false;
+  try { return await crypto.subtle.verify(ASSIN, await chaveDe(i.por), deb64(i.sig), new TextEncoder().encode(textoItemPk(srv, i))); } catch { return false; }
 }
 function pacoteDe(srv) {
   if (!eu.pacotes || typeof eu.pacotes !== 'object') eu.pacotes = {};
@@ -71,23 +89,33 @@ function verPacotes(xp, p) {
     enviarDireto(p.ip, p.porta, { tipo: 'pacote-pedir', srv });
   }
 }
-function enviarPacote(ip, porta, pres, srv) {
+async function enviarPacote(ip, porta, pres, srv) {
   if (!idSrvPk(srv) || !souDoSrv(srv) || !doServidor(pres, srv)) return;
+  await assinarMeusPk(srv);
   const itens = eu.pacotes?.[srv]?.itens || [];
   if (itens.length) enviarDireto(ip, porta, { tipo: 'pacote', srv, itens });
 }
 /** Lista de outro membro: junta com a minha (o mais novo de cada item vale) e baixa os arquivos que faltam. */
-function receberPacote(m, pres) {
+async function receberPacote(m, pres) {
   const srv = m.srv;
   if (!idSrvPk(srv) || !souDoSrv(srv) || !doServidor(pres, srv) || !Array.isArray(m.itens)) return;
-  const p = pacoteDe(srv), marca = () => p.itens.map((i) => i.id + ':' + i.ts).sort().join();
-  const antes = marca();
-  const meus = new Map(p.itens.map((i) => [i.id, i]));
+  // confere as assinaturas antes de mexer na lista (a lista pode mudar enquanto isso: por isso a leitura é depois)
+  const recebidos = [];
   for (const o of m.itens.slice(0, PK_EMOJIS + PK_SONS + PK_APAGADOS)) {
     const it = itemPkValido(o);
     if (!it) continue;
+    // assinatura que não confere: fora. Sem assinatura: só item novo (trocar ou apagar um que já existe pede a assinatura)
+    const ok = await itemPkConfere(srv, it);
+    if (!ok && it.sig) continue;
+    recebidos.push([it, ok]);
+  }
+  const p = pacoteDe(srv), marca = () => p.itens.map((i) => i.id + ':' + i.ts).sort().join();
+  const antes = marca();
+  const meus = new Map(p.itens.map((i) => [i.id, i]));
+  for (const [it, assinado] of recebidos) {
     const ja = meus.get(it.id);
     if (ja && it.ts <= ja.ts) continue;
+    if (ja && !assinado) continue;
     // trocar ou apagar o item de outra pessoa: só quem pode mexer no servidor (antes qualquer um da rede conseguia)
     if (ja && it.por !== ja.por && !podeNoServidor(srv, 'servidor', it.por)) continue;
     meus.set(it.id, it);
@@ -113,7 +141,7 @@ function garantirArquivoPk(a, fontes = [], srv = null) {
     const t = await invoke('anexo_tem', { nome: a }).catch(() => null);
     if (t) { temAnexo.set(a, t); return true; }
     // o tamanho anunciado na lista: quem serve o arquivo não pode mandar mais do que isso
-    const tam = Math.max(0, ...Object.values(eu.pacotes || {}).flatMap((pk) => pk?.itens || []).filter((i) => i.a === a).map((i) => i.tam || 0)) || undefined;
+    const tam = Math.max(0, ...Object.values(eu.pacotes || {}).flatMap((pk) => pk?.itens || []).filter((i) => i.a === a).map((i) => i.tam || 0)) || (/\.(webp|png|gif)$/.test(a) ? EMOJI_MAX : SOM_MAX); // fora da lista (emoji numa mensagem): o teto do tipo
     const membros = srv ? [...st.presenca.values()].filter((p) => doServidor(p, srv)) : [];
     const lista = [...new Map([...fontes, ...membros].filter((p) => p?.porta && p.ip && !p.ip.includes(':')).map((p) => [p.id, p])).values()].slice(0, 6);
     for (const p of lista) {
@@ -140,7 +168,7 @@ function mudarPk(srv, f) {
   renderPacotesAbertos();
 }
 function tirarPk(srv, it) {
-  mudarPk(srv, (p) => { const i = p.itens.find((x) => x.id === it.id); if (i) { delete i.n; delete i.a; delete i.tam; i.x = 1; i.ts = Math.max(Date.now(), i.ts + 1); i.por = eu.id; } });
+  mudarPk(srv, (p) => { const i = p.itens.find((x) => x.id === it.id); if (i) { delete i.n; delete i.a; delete i.tam; delete i.sig; i.x = 1; i.ts = Math.max(Date.now(), i.ts + 1); i.por = eu.id; } });
 }
 const idPk = () => hex(6);
 let renderPacotesAbertos = () => {};

@@ -333,6 +333,10 @@
               <input id="inp-nome" maxlength="32" autocomplete="off" placeholder="Nome exibido">
               <label for="inp-bio">Bio <span id="bio-cont" class="contador">0/80</span></label>
               <div class="campo-com-botao"><input id="inp-bio" maxlength="80" autocomplete="off"><button id="btn-bio-emoji" class="gota sem-borda" type="button" title="Emojis" aria-label="Emojis"></button></div>
+              <label for="inp-pronomes">Pronomes</label>
+              <input id="inp-pronomes" maxlength="24" autocomplete="off">
+              <label for="inp-sobre">Sobre mim <span id="sobre-cont" class="contador">0/190</span></label>
+              <div class="campo-com-botao sobre-campo"><textarea id="inp-sobre" maxlength="190" rows="3"></textarea><button id="btn-sobre-emoji" class="gota sem-borda" type="button" title="Emojis" aria-label="Emojis"></button></div>
               <span class="rotulo">Foto</span>
               <div class="linha-botoes">
                 <button type="button" id="btn-foto" class="btn">Escolher foto</button>
@@ -353,6 +357,8 @@
                 <button type="button" id="btn-placa-tirar" class="btn">Usar o banner</button>
                 <input type="file" id="inp-placa" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
               </div>
+              <span class="rotulo">Efeito do perfil</span>
+              <div class="segmentos" id="cfg-efeito"></div>
               <span class="rotulo">Moldura da foto</span>
               <div class="grade-molduras" id="cfg-moldura"></div>
               <div class="cores-rastro cores-moldura oculto" id="cfg-moldura-cor" role="group" aria-label="Cor do neon"></div>

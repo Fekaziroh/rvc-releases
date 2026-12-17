@@ -260,10 +260,10 @@ function lembrarPessoa(p) {
   if (!p || p.status === 'inv') return;
   const c = eu.conhecidos[p.id];
   const dif = (k) => (c[k] || '') !== (p[k] || ''); // campo vazio e ausente contam igual (senão salvava a cada anúncio)
-  const novo = !c || ['nome', 'cor', 'fotoId', 'bio', 'formato', 'gn', 'gp', 'mo', 'fn', 'nct', 'nsb', 'eb', 'bannerId'].some((k) => (k === 'gn' || k === 'gp' ? String(c[k] || '') !== String(p[k] || '') : dif(k))) || JSON.stringify(c.bp || null) !== JSON.stringify(p.bp || null) || (p.ver && c.ver !== p.ver) || (c.srvs || []).join() !== (p.srvs || []).join()
+  const novo = !c || ['nome', 'cor', 'fotoId', 'bio', 'formato', 'gn', 'gp', 'mo', 'fn', 'nct', 'nsb', 'ef', 'sm', 'pr', 'eb', 'bannerId'].some((k) => (k === 'gn' || k === 'gp' ? String(c[k] || '') !== String(p[k] || '') : dif(k))) || JSON.stringify(c.bp || null) !== JSON.stringify(p.bp || null) || (p.ver && c.ver !== p.ver) || (c.srvs || []).join() !== (p.srvs || []).join()
     || JSON.stringify(c.col || []) !== JSON.stringify(p.col || []) || (c.nj || 0) !== (p.nj || 0) || !!c.tst !== !!p.tst || (c.dg || 0) !== (p.dg || 0) || (c.hl || 0) !== (p.hl || 0);
   // foto (o id dela; a imagem fica guardada à parte) e bio continuam aparecendo quando a pessoa sai
-  eu.conhecidos[p.id] = { nome: p.nome, cor: p.cor, visto: Date.now(), fotoId: p.fotoId || null, bio: p.bio || '', formato: p.formato || '', ...(p.gn ? { gn: p.gn } : {}), ...(p.gp ? { gp: p.gp } : {}), ...(p.mo ? { mo: p.mo } : {}), ...(p.eb ? { eb: p.eb } : {}), ...(p.bp ? { bp: p.bp } : {}), ...(p.fn ? { fn: p.fn } : {}), ...(p.nct ? { nct: p.nct } : {}), ...(p.nsb ? { nsb: p.nsb } : {}), ...(p.bannerId ? { bannerId: p.bannerId } : {}), ...(p.ver ? { ver: p.ver } : {}), ...(p.srvs?.length ? { srvs: p.srvs.slice(0, 20) } : {}),
+  eu.conhecidos[p.id] = { nome: p.nome, cor: p.cor, visto: Date.now(), fotoId: p.fotoId || null, bio: p.bio || '', formato: p.formato || '', ...(p.gn ? { gn: p.gn } : {}), ...(p.gp ? { gp: p.gp } : {}), ...(p.mo ? { mo: p.mo } : {}), ...(p.eb ? { eb: p.eb } : {}), ...(p.bp ? { bp: p.bp } : {}), ...(p.fn ? { fn: p.fn } : {}), ...(p.nct ? { nct: p.nct } : {}), ...(p.nsb ? { nsb: p.nsb } : {}), ...(p.ef ? { ef: p.ef } : {}), ...(p.sm ? { sm: p.sm } : {}), ...(p.pr ? { pr: p.pr } : {}), ...(p.bannerId ? { bannerId: p.bannerId } : {}), ...(p.ver ? { ver: p.ver } : {}), ...(p.srvs?.length ? { srvs: p.srvs.slice(0, 20) } : {}),
     // o resto do perfil também fica quando a pessoa sai: coleção de jogos, insígnias (tempo de RVC!, horas ao vivo, tester)
     ...(p.col?.length ? { col: p.col.slice(0, COL_ANUNCIO).map((x) => [x[0], x[1]]) } : {}), ...(p.nj ? { nj: p.nj } : {}), ...(p.tst ? { tst: 1 } : {}), ...(p.dg ? { dg: p.dg } : {}), ...(p.hl ? { hl: p.hl } : {}), ...(c?.pk ? { pk: c.pk, pkDesde: c.pkDesde } : {}), ...(desdeQueVejo(c) ? { des: desdeQueVejo(c) } : {}) };
   if (typeof lembrarChave === 'function') lembrarChave(p.id, p.pk, eu.conhecidos[p.id]);
@@ -296,6 +296,9 @@ function conhecidosValidos(c) {
     if (fonteValida(v.fn)) o[id].fn = v.fn;
     if (corFxValida(v.nct)) o[id].nct = corFxValida(v.nct);
     if (corFxValida(v.nsb)) o[id].nsb = corFxValida(v.nsb);
+    if (efeitoValido(v.ef)) o[id].ef = v.ef;
+    if (texto(v.sm, 190).trim()) o[id].sm = texto(v.sm, 190).trim();
+    if (texto(v.pr, 24).trim()) o[id].pr = texto(v.pr, 24).trim();
     if (/^\d+\.\d+\.\d+$/.test(v.ver || '')) o[id].ver = v.ver;
     if (Array.isArray(v.srvs)) { const l = v.srvs.filter((x) => typeof x === 'string' && x.length <= 64).slice(0, 20); if (l.length) o[id].srvs = l; }
     if (bolhaValida(v.eb)) o[id].eb = v.eb;

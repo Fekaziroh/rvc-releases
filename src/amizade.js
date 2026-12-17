@@ -93,11 +93,13 @@ function receberAmizade(m) {
 
 // ------------------------------------------------------------ amigos em comum
 function pedirAmigosEmComum(p) {
-  if (!p?.porta || !eu.amizade.amigos.length) return;
+  // só entre amigos: antes a lista inteira ia para qualquer um cujo cartão você abrisse
+  if (!p?.porta || !eu.amizade.amigos.length || !ehAmigo(p.id)) return;
   enviarDireto(p.ip, p.porta, { tipo: 'amigos-comum', ids: eu.amizade.amigos.slice(-AMIZADE_MAX) });
 }
 function receberAmigosEmComum(m, ip) {
   if (m.tipo === 'amigos-comum') {
+    if (!ehAmigo(m.de)) return; // quem não é amigo não descobre seus amigos mandando uma lista de ids
     const deles = new Set((Array.isArray(m.ids) ? m.ids : []).filter(idOk).slice(0, AMIZADE_MAX));
     enviarDireto(ip, Number(m.porta) | 0, { tipo: 'amigos-comum-r', ids: eu.amizade.amigos.filter((x) => deles.has(x)) });
     return;

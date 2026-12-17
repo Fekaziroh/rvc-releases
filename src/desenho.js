@@ -74,7 +74,11 @@ function receberRisco(par, d) {
   const k = par.id + ':' + d.i;
   let r = riscos.get(k);
   if (!r) {
-    if (riscos.size >= RISCO_MAX) riscos.delete(riscos.keys().next().value);
+    if (riscos.size >= RISCO_MAX) {
+      // cheio: sai o mais antigo, mas nunca o traço que você está fazendo agora
+      const meu = desenho.atual && eu.id + ':' + desenho.atual.id;
+      for (const k2 of riscos.keys()) if (k2 !== meu) { riscos.delete(k2); break; }
+    }
     r = { alvo: d.a, cor: /^#[0-9a-f]{6}$/i.test(d.c) ? d.c : '#ffc857', pts: [], fim: 0 };
     riscos.set(k, r);
   }
@@ -130,8 +134,11 @@ function pintarRiscos() {
     }
     g.restore();
   }
-  // só anima enquanto algum traço está sumindo; traço parado no meio não precisa de 60 qps (confere uma vez por segundo)
-  if ([...riscos.values()].some((r) => r.fim)) animarRiscos();
+  // só anima enquanto algum traço está sumindo; nos 3 s em que ele fica parado na tela, espera sem desenhar
+  const fins = [...riscos.values()].filter((r) => r.fim).map((r) => r.fim + RISCO_FICA);
+  clearTimeout(desenho.confere);
+  if (fins.some((t) => t <= agora)) animarRiscos();
+  else if (fins.length) desenho.confere = setTimeout(animarRiscos, Math.min(...fins) - agora + 5);
   else if ([...riscos.values()].some((r) => r.ult)) { clearTimeout(desenho.confere); desenho.confere = setTimeout(animarRiscos, 1000); }
 }
 

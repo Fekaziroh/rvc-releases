@@ -14,6 +14,8 @@ function receberChaveGif(m) {
   if (!chaveGiphyValida(m.chave) || m.chave === eu.giphy) return;
   const p = st.presenca.get(m.de);
   if (!p || (p.teste && !souCopiaTeste()) || (!eu.conhecidos[m.de] && !souCopiaTeste())) return; // só de quem é do grupo
+  // já tem uma chave: não troca sozinha (quem quiser a nova usa a do chat, com o botão Usar)
+  if (chaveGiphyValida(eu.giphy)) { registrar('info', 'chave do GIF recebida e ignorada: já tem uma'); return; }
   eu.giphy = m.chave; salvarEmBreve();
   aviso(`Chave do GIF recebida de ${st.presenca.get(m.de)?.nome || 'alguém do grupo'}.`);
 }

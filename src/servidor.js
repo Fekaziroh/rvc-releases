@@ -111,14 +111,15 @@ async function sairDoServidor(id) {
 async function excluirServidor() {
   const e = srvExtra(st.srv);
   if (!e || !souDono()) return;
-  if (!(await confirmar(`Excluir ${e.nome}?`, 'Some para todos, com os canais e as conversas. Não dá para desfazer.', 'Excluir'))) return;
+  if (!(await confirmar(`Excluir ${e.nome}?`, 'Some para todos, com os canais e as conversas. Não dá para desfazer.', 'Excluir')) || st.srv !== e.id) return;
   if (await publicarServidor((s) => { s.fim = true; }, ['fim', e.nome])) aviso('Servidor excluído.', 'ok');
 }
 /** Expulsar (volta com outro convite) ou banir (não volta). */
 async function expulsar(id, banir) {
   if (!srvExtra(st.srv) || !podeExpulsar(eu.id, id)) return;
-  const nome = nomeMembro(id);
-  if (!(await confirmar(banir ? `Banir ${nome}?` : `Expulsar ${nome}?`, banir ? 'Não consegue entrar de novo, nem com convite.' : 'Consegue voltar com um convite novo.', banir ? 'Banir' : 'Expulsar'))) return;
+  const nome = nomeMembro(id), srv = st.srv;
+  // a confirmação espera: se trocou de servidor nesse meio tempo, não age no servidor errado
+  if (!(await confirmar(banir ? `Banir ${nome}?` : `Expulsar ${nome}?`, banir ? 'Não consegue entrar de novo, nem com convite.' : 'Consegue voltar com um convite novo.', banir ? 'Banir' : 'Expulsar')) || st.srv !== srv) return;
   publicarServidor((s) => {
     if (banir) s.ban = [...new Set([...(s.ban || []), id])];
     else s.exp = { ...(s.exp || {}), [id]: Date.now() };
@@ -312,7 +313,8 @@ function novoCargo() {
   return mudarCargos((cg) => cg.cargos.push({ id: 'k-' + crypto.randomUUID().slice(0, 6), nome, cor: CORES_CARGO[n % CORES_CARGO.length], p: n ? [] : ['canais', 'mover'] }), ['cargo+', nome]);
 }
 async function excluirCargo(c) {
-  if (!(await confirmar(`Excluir ${c.nome}?`, 'Quem tem esse cargo perde as permissões dele.', 'Excluir'))) return;
+  const srv = st.srv;
+  if (!(await confirmar(`Excluir ${c.nome}?`, 'Quem tem esse cargo perde as permissões dele.', 'Excluir')) || st.srv !== srv) return;
   mudarCargos((cg) => {
     cg.cargos = cg.cargos.filter((k) => k.id !== c.id);
     for (const [id, l] of Object.entries(cg.membros)) { cg.membros[id] = l.filter((x) => x !== c.id); if (!cg.membros[id].length) delete cg.membros[id]; }

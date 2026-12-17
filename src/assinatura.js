@@ -81,7 +81,8 @@ async function chaveDe(id) {
 async function conferirMsg(m) {
   if (m.de === eu.id) return true; // as minhas o juntar já confere (só existe a que eu tenho)
   const pk = pkDe(m.de);
-  if (!m.sig) return !pk || m.ts < pkDesde(m.de);
+  // sem assinatura, de quem já assina: só mensagem de antes das assinaturas (1.2.6, dez/2026); depois disso era forja com data antiga
+  if (!m.sig) return !pk || (m.ts < pkDesde(m.de) && m.ts < Date.UTC(2026, 11, 1));
   if (!pk) return true; // ainda não vimos a chave dessa pessoa: não dá para conferir
   try { return await crypto.subtle.verify(ASSIN, await chaveDe(m.de), deb64(m.sig), new TextEncoder().encode(textoAssinado(m))); } catch { return false; }
 }

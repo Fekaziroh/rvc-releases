@@ -32,7 +32,7 @@ const EN = {
   'Nome ou apelido': 'Name or nickname', 'Cidade': 'City', 'Seu nome': 'Your name', 'Escolha um nome.': 'Pick a name.', 'Entrar no RVC!': 'Enter RVC!',
   'Escolha seu nome de usuário': 'Choose your username', 'Único para cada usuário e inalterável.': 'Unique to each user and permanent.', 'Inalterável': 'Permanent',
   'Único e inalterável': 'Unique and permanent', 'Nome exibido': 'Display name', 'Meu perfil': 'My profile', 'Foto, banner, nome e moldura': 'Photo, banner, name and frame',
-  'Foto': 'Photo', 'Remover foto': 'Remove photo', 'Banner': 'Banner', 'Escolher banner': 'Choose banner', 'Moldura da foto': 'Photo frame', 'Fonte do nome': 'Name font', 'Contorno do nome': 'Name outline', 'Sombra do nome': 'Name shadow', 'Verde': 'Green',
+  'Foto': 'Photo', 'Remover foto': 'Remove photo', 'Banner': 'Banner', 'Escolher banner': 'Choose banner', 'Moldura da foto': 'Photo frame', 'Fonte do nome': 'Name font', 'Contorno do nome': 'Name outline', 'Pronomes': 'Pronouns', 'Sobre mim': 'About me', 'Efeito do perfil': 'Profile effect', 'Nota': 'Note', 'Só você vê': 'Only you can see this', 'Sombra do nome': 'Name shadow', 'Verde': 'Green',
   'Gradiente do nome': 'Name gradient', 'Gradiente do perfil': 'Profile gradient', 'Como os amigos te veem': 'How friends see you', 'Trocar foto': 'Change photo',
   'Ajustar foto': 'Adjust photo', 'Zoom': 'Zoom', 'Tirar foto': 'Take photo', 'Editar perfil': 'Edit profile', 'Ver perfil': 'View profile',
   'Copiar nome de usuário': 'Copy username', 'Só letras, números, _ e .': 'Only letters, numbers, _ and .', 'Já está em uso': 'Already taken',

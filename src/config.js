@@ -335,6 +335,9 @@ async function abrirConfig(secao = 'perfil') {
   $('inp-nome').value = eu.nome;
   $('inp-bio').value = eu.bio;
   $('bio-cont').textContent = `${eu.bio.length}/80`;
+  $('inp-pronomes').value = eu.pronomes || '';
+  $('inp-sobre').value = eu.sobre || '';
+  $('sobre-cont').textContent = `${(eu.sobre || '').length}/190`;
   renderCores();
   renderPrevia();
   // voz
@@ -832,6 +835,17 @@ function renderExtrasPerfil() {
     return b;
   }));
 
+  const ef = $('cfg-efeito');
+  if (!ef.childElementCount) for (const [k, nome] of EFEITOS_PERFIL) {
+    const b = el('button', 'segmento', nome); b.type = 'button'; b.dataset.efeito = k;
+    b.onclick = () => {
+      eu.efeitoPerfil = efeitoValido(k); mudouExtras(); renderExtrasPerfil();
+      const c = $('perfil-previa').querySelector('.perfil-cartao');
+      if (c) tocarEfeitoPerfil(c, eu.efeitoPerfil);
+    };
+    ef.append(b);
+  }
+  for (const b of ef.children) b.classList.toggle('sel', b.dataset.efeito === efeitoValido(eu.efeitoPerfil));
   const sel = $('sel-fonte-nome');
   if (!sel.options.length) for (const [k, nome, fam] of FONTES_NOME) { const o = new Option(nome, k); if (fam) o.style.fontFamily = fam; sel.append(o); }
   sel.value = fonteValida(eu.fonteNome);
@@ -849,7 +863,7 @@ function renderExtrasPerfil() {
 // (e, se preciso, com menos quadros) até caber, sem perder a animação. Lê com o ImageDecoder do WebView2
 // e grava um GIF novo com paleta fixa de 252 cores e pontilhado leve.
 async function gifMenor(arquivo, tamanhos, limite) {
-  if (typeof ImageDecoder === 'undefined') return null;
+  if (typeof ImageDecoder === 'undefined' || arquivo.size > 40 * 1024 * 1024) return null;
   let quadros;
   try {
     aviso('Preparando o GIF…');
@@ -857,7 +871,13 @@ async function gifMenor(arquivo, tamanhos, limite) {
     await dec.tracks.ready;
     const n = Math.min(dec.tracks.selectedTrack.frameCount, 300);
     quadros = [];
-    for (let i = 0; i < n; i++) { const { image } = await dec.decode({ frameIndex: i }); quadros.push({ img: image, ms: Math.max(20, (image.duration || 100000) / 1000) }); }
+    // cada quadro já vai para o tamanho maior pedido (um GIF grande com 300 quadros inteiros passava de 2 GB de memória)
+    const [W0, H0] = tamanhos[0];
+    for (let i = 0; i < n; i++) {
+      const { image } = await dec.decode({ frameIndex: i }), iw = image.displayWidth, ih = image.displayHeight, k = Math.min(1, Math.max(W0 / iw, H0 / ih));
+      const ms = Math.max(20, (image.duration || 100000) / 1000);
+      try { quadros.push({ img: await createImageBitmap(image, { resizeWidth: Math.max(1, Math.round(iw * k)), resizeHeight: Math.max(1, Math.round(ih * k)), resizeQuality: 'medium' }), ms }); } finally { image.close(); }
+    }
     dec.close();
     for (const [W, H] of tamanhos) {
       for (const passo of [1, 2, 3, 4]) {
@@ -884,7 +904,7 @@ function gravarGif(quadros, W, H) {
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   for (const { img, ms } of quadros) {
     g.clearRect(0, 0, W, H);
-    const iw = img.displayWidth, ih = img.displayHeight, k = Math.max(W / iw, H / ih);
+    const iw = img.displayWidth ?? img.width, ih = img.displayHeight ?? img.height, k = Math.max(W / iw, H / ih);
     g.drawImage(img, (W - iw * k) / 2, (H - ih * k) / 2, iw * k, ih * k);
     const px = g.getImageData(0, 0, W, H).data, idx = new Uint8Array(W * H);
     let transp = false;
@@ -1306,6 +1326,16 @@ function ligarConfig() {
   $('inp-bio').addEventListener('change', () => { eu.bio = $('inp-bio').value.trim().slice(0, 80); salvarEmBreve(); anunciar(); render(); });
   $('btn-bio-emoji').replaceChildren(icone('emoji'));
   $('btn-bio-emoji').onclick = () => abrirEmojis($('btn-bio-emoji'), $('inp-bio'));
+  $('inp-pronomes').addEventListener('change', () => { eu.pronomes = $('inp-pronomes').value.trim().slice(0, 24); mudouExtras(); });
+  let sobreT = 0;
+  $('inp-sobre').addEventListener('input', () => {
+    eu.sobre = $('inp-sobre').value.slice(0, 190);
+    $('sobre-cont').textContent = `${eu.sobre.length}/190`;
+    renderPrevia();
+    clearTimeout(sobreT); sobreT = setTimeout(() => { eu.sobre = eu.sobre.trim(); salvarEmBreve(); anunciar(); }, 1200); // o emoji não manda "change" no campo grande
+  });
+  $('btn-sobre-emoji').replaceChildren(icone('emoji'));
+  $('btn-sobre-emoji').onclick = () => abrirEmojis($('btn-sobre-emoji'), $('inp-sobre'));
   $('btn-foto').onclick = () => $('inp-foto').click();
   $('inp-foto').onchange = () => { escolherFoto($('inp-foto').files[0]); $('inp-foto').value = ''; };
   $('btn-banner').onclick = () => $('inp-banner').click();
@@ -1554,7 +1584,7 @@ function abrirGrupo(criar = false) {
   if (!criar && !pode('servidor')) return;
   const d = $('dlg-grupo');
   const g = criar ? { nome: '', foto: null, fotoId: null } : grupoAtual();
-  d._criar = criar; d._rede = 'radmin';
+  d._criar = criar; d._rede = 'radmin'; d._srv = st.srv;
   d.querySelector('h2').textContent = criar ? 'Criar servidor' : 'Servidor';
   $('btn-grupo-ok').textContent = criar ? 'Criar' : 'Salvar';
   $('grupo-rede').classList.toggle('oculto', !criar);
@@ -1603,22 +1633,30 @@ function ligarBotoes() {
   $('btn-grupo').replaceChildren(icone('engrenagem'));
   $('btn-grupo').title = 'Configurações do servidor';
   $('btn-grupo').onclick = () => abrirCfgServidor();
-  $('dlg-grupo').addEventListener('close', () => {
+  $('dlg-grupo').addEventListener('close', async () => {
     const d = $('dlg-grupo');
     if (d.returnValue !== 'ok') return;
     const nome = $('inp-srv-nome').value.trim().slice(0, 32);
     if (!nome) return;
     const fotoId = d._fotoId || null;
     if (d._criar) { criarServidor(nome, d._rede, d._foto || null, fotoId); return; }
+    if (st.srv !== d._srv) return; // trocou de servidor com a janela aberta: não grava no servidor errado
     const g = grupoAtual(), antigo = g.nome, extra = srvExtra(st.srv);
     if (nome === antigo && fotoId === (g.fotoId || null)) return;
+    // a foto fica no PC antes de publicar (quem receber já pede a imagem); se a publicação falhar, volta tudo
+    const volta = extra ? { nome: extra.nome, fotoId: extra.fotoId, foto: extra.foto, fotoTem: extra.fotoTem } : { grupo: eu.grupo, grupoFoto: eu.grupoFoto, tem: st.grupoFotoTem };
     if (extra) { extra.nome = nome; extra.fotoId = fotoId; extra.foto = d._foto || null; extra.fotoTem = fotoId; }
     else {
       eu.grupo = { nome, ts: Math.max(Date.now(), eu.grupo.ts + 1), fotoId };
       eu.grupoFoto = d._foto || null;
       st.grupoFotoTem = fotoId;
     }
-    publicarServidor((x) => { x.nome = nome; x.fotoId = fotoId; }, nome !== antigo ? ['grupo', antigo, nome] : ['foto']);
+    if (!(await publicarServidor((x) => { x.nome = nome; x.fotoId = fotoId; }, nome !== antigo ? ['grupo', antigo, nome] : ['foto']).catch(() => false))) {
+      if (extra) Object.assign(extra, volta);
+      else { eu.grupo = volta.grupo; eu.grupoFoto = volta.grupoFoto; st.grupoFotoTem = volta.tem; }
+      render();
+      return;
+    }
     registrar('info', 'grupo editado');
     salvarEmBreve(); anunciar(); render();
   });
@@ -1734,12 +1772,14 @@ function ligarBotoes() {
 }
 
 /** Troca o dispositivo (ou redução de ruído/eco) sem mexer no que vai para os amigos. */
+let trocaMicVez = 0;
 async function trocarMic() {
-  const g = st.micGraph;
+  const g = st.micGraph, vez = ++trocaMicVez;
   if (!g) return;
   let bruto;
-  try { bruto = await abrirMicBruto(); } catch { aviso('Não foi possível abrir o microfone.', true); return; }
-  if (st.micGraph !== g) { bruto.getTracks().forEach((t) => t.stop()); return; } // o microfone fechou enquanto abria o novo
+  try { bruto = await abrirMicBruto(); } catch { if (vez === trocaMicVez) aviso('Não foi possível abrir o microfone.', true); return; }
+  // trocou de novo enquanto este abria: vale o último escolhido (antes o mais lento ganhava e voltava o microfone antigo)
+  if (st.micGraph !== g || vez !== trocaMicVez) { bruto.getTracks().forEach((t) => t.stop()); return; } // o microfone fechou enquanto abria o novo
   const src = st.audioCtx.createMediaStreamSource(bruto);
   try { g.src.disconnect(); } catch {}
   src.connect(g.an); src.connect(g.ganho);

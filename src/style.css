@@ -4439,3 +4439,43 @@ input, textarea { caret-color: var(--acento); }
 .versao-logo.tem-nova:hover, .versao-logo.tem-build:hover { filter: brightness(1.06); }
 :root:not([data-tema="escuro"]) .versao-logo.tem-nova, :root:not([data-tema="escuro"]) .versao-logo.tem-build { color: #fff; }
 .ini-barra-fim .marca-icone.tem-nova, .marca-icone.tem-nova, .ini-barra-fim .marca-icone.tem-build, .marca-icone.tem-build { filter: none; }
+
+/* ---------- perfil: pronomes, sobre mim, nota ---------- */
+.tag-usuario .pronomes { color: var(--texto2); }
+.tag-usuario .pronomes:not(:first-child)::before { content: "·"; margin: 0 5px; }
+.perfil-sobre { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; font-size: 13px; }
+.perfil-sobre p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.perfil-rotulo { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--texto2); }
+.perfil-nota { margin-top: 8px; width: 100%; box-sizing: border-box; padding: 5px 9px; border-radius: 9px; font-size: 12.5px; border: 1px dashed var(--borda-vidro); background: transparent; box-shadow: none; color: var(--texto); }
+.perfil-nota:not(:placeholder-shown) { border-style: solid; background: var(--vidro-campo); }
+.sobre-campo textarea { flex: 1; min-height: 58px; padding-right: 36px; font-family: var(--f-texto); font-size: 13px; resize: none; }
+.sobre-campo .gota { top: 16px; }
+
+/* ---------- efeito do perfil: passa uma vez ao abrir (só transform e opacidade) ---------- */
+.perfil-fx { position: absolute; inset: 0; z-index: 6; pointer-events: none; overflow: hidden; border-radius: inherit; container-type: size; }
+.perfil-fx i { position: absolute; left: var(--x); top: var(--y); width: calc(11px * var(--s)); height: calc(11px * var(--s)); opacity: 0; will-change: transform, opacity;
+  animation: var(--t) cubic-bezier(.3, .6, .4, 1) var(--d) both; }
+.perfil-fx.brilhos i { clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); background: radial-gradient(circle, #fff 0 30%, #ffe28a 70%); animation-name: fx-brilho; }
+.perfil-fx.bolhas i { top: auto; bottom: -16px; border-radius: 50%; border: 1px solid rgba(255,255,255,.75);
+  background: radial-gradient(circle at 32% 30%, rgba(255,255,255,.95) 0 16%, rgba(190,235,255,.35) 42%, rgba(120,200,255,.12) 72%); animation-name: fx-subir; }
+.perfil-fx.folhas i { top: -14px; height: calc(7px * var(--s)); border-radius: 0 85% 0 85%; background: linear-gradient(135deg, #b5ec8c, #3a9a1c); animation-name: fx-cair; animation-timing-function: linear; }
+.perfil-fx.neve i { top: -10px; width: calc(5px * var(--s)); height: calc(5px * var(--s)); border-radius: 50%; background: #fff; box-shadow: 0 0 4px rgba(255,255,255,.9); animation-name: fx-cair; animation-timing-function: linear; }
+@keyframes fx-brilho { 0% { opacity: 0; transform: scale(0) rotate(0); } 35% { opacity: 1; transform: scale(1.15) rotate(calc(var(--r) / 3)); } 100% { opacity: 0; transform: scale(0) rotate(var(--r)); } }
+@keyframes fx-subir { 0% { opacity: 0; transform: translate(0, 0); } 15% { opacity: .95; } 55% { transform: translate(var(--v), -60cqh); } 85% { opacity: .8; } 100% { opacity: 0; transform: translate(calc(var(--v) * -1), -112cqh); } }
+@keyframes fx-cair { 0% { opacity: 0; transform: translate(0, 0) rotate(0); } 12% { opacity: 1; } 50% { transform: translate(var(--v), 55cqh) rotate(calc(var(--r) / 2)); } 85% { opacity: .9; } 100% { opacity: 0; transform: translate(calc(var(--v) * -.6), 110cqh) rotate(var(--r)); } }
+@media (prefers-reduced-motion: reduce) { .perfil-fx { display: none; } }
+
+/* ---------- cartão do perfil abrindo: com mola, foto e linhas em sequência (só ao abrir) ---------- */
+:root:not(.calmo) .cartao-perfil { animation: perfil-abre .34s var(--mola) both; }
+@keyframes perfil-abre { from { opacity: 0; transform: translateY(8px) scale(.95); } to { opacity: 1; transform: none; } }
+.cartao-perfil.abrindo .perfil-av { animation: perfil-av .46s var(--mola) .05s both; }
+.cartao-perfil.abrindo .perfil-balao { animation: perfil-balao .4s var(--mola) .16s both; transform-origin: 0 50%; }
+.cartao-perfil.abrindo .perfil-corpo > * { animation: entra .32s var(--suave) both; }
+.cartao-perfil.abrindo .perfil-corpo > :nth-child(2) { animation-delay: .04s; }
+.cartao-perfil.abrindo .perfil-corpo > :nth-child(3) { animation-delay: .08s; }
+.cartao-perfil.abrindo .perfil-corpo > :nth-child(n + 4) { animation-delay: .12s; }
+@keyframes perfil-av { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: none; } }
+@keyframes perfil-balao { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+/* mensagem que menciona você: pisca uma vez ao chegar */
+:root:not(.calmo) .msg.menciona-voce:not(.minha).chegou { animation: msg-chega .45s var(--suave) both, mencao-pisca 1.6s ease-out .25s; }
+@keyframes mencao-pisca { 0%, 30% { background-color: color-mix(in srgb, var(--ambar) 32%, transparent); } 100% { background-color: color-mix(in srgb, var(--ambar) 10%, transparent); } }

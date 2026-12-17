@@ -502,14 +502,25 @@ function abrirCartaoPerfil(p, ancora, deNovo = false) {
   if (!deNovo && !p.eu && !p.offline) pedirAmigosEmComum(st.presenca.get(p.id));
   // refeito com o cartão aberto (música, jogo, ícones): o que estava escrito no "Conversar com…" fica
   const v0 = deNovo && c.querySelector('.perfil-conversar'), txt = v0?.value, foco = v0 && document.activeElement === v0, pos = v0?.selectionStart;
+  const n0 = deNovo && c.querySelector('.perfil-nota'), notaFoco = n0 && document.activeElement === n0, notaPos = n0?.selectionStart;
   c.replaceChildren(montarCartao(p, true));
   const v1 = txt && c.querySelector('.perfil-conversar');
   if (v1) { v1.value = txt; if (foco) { v1.focus({ preventScroll: true }); v1.setSelectionRange(pos, pos); } }
+  const n1 = notaFoco && c.querySelector('.perfil-nota');
+  if (n1) { n1.focus({ preventScroll: true }); n1.setSelectionRange(notaPos, notaPos); }
   vigiarAtividadeDoCartao(c, p);
   gifDoPerfil(p.id);
   cancelarSumico(c);
   const estavaAberto = !c.classList.contains('oculto');
   c.classList.remove('oculto');
+  // abrindo de verdade (não refeito): foto e linhas entram em sequência, uma vez
+  if (!estavaAberto && !UI.semMovimento()) { c.classList.add('abrindo'); clearTimeout(c._tAbre); c._tAbre = setTimeout(() => c.classList.remove('abrindo'), 700); }
+  const cartao = c.querySelector('.perfil-cartao'), ef = extrasDe(p).ef;
+  if (ef && cartao) {
+    if (!deNovo || !estavaAberto) tocarEfeitoPerfil(cartao, ef);
+    // passar o mouse no banner toca de novo (sem ficar em loop)
+    cartao.querySelector('.perfil-banner')?.addEventListener('mouseenter', () => tocarEfeitoPerfil(cartao, ef));
+  }
   if (deNovo && estavaAberto && c.style.top && !ancora?.isConnected) {
     // refeito com o cartão aberto e a lista já redesenhada (a âncora sumiu): fica onde está, só sem passar da janela
     c.style.top = Math.max(10, Math.min(parseFloat(c.style.top), window.innerHeight - c.offsetHeight - 10)) + 'px';
@@ -554,6 +565,18 @@ function gifDoPerfil(id) {
 document.addEventListener('click', (e) => { if (!$('cartao-perfil').contains(e.target) && !e.target.closest?.('.menu-app')) fecharCartaoPerfil(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharCartaoPerfil(); });
 
+/** Efeito do perfil: umas poucas partículas em CSS (só transform e opacidade) que passam uma vez e somem. */
+function tocarEfeitoPerfil(card, ef) {
+  if (!ef || eu.calmo || card.querySelector('.perfil-fx') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const fx = el('div', 'perfil-fx ' + ef), n = ef === 'brilhos' ? 12 : 14, alea = (a, b) => a + Math.random() * (b - a);
+  for (let i = 0; i < n; i++) {
+    const s = el('i');
+    s.style.cssText = `--x:${alea(2, 96).toFixed(1)}%;--y:${alea(4, ef === 'brilhos' ? 60 : 90).toFixed(1)}%;--d:${alea(0, .9).toFixed(2)}s;--t:${alea(1.6, 2.4).toFixed(2)}s;--s:${alea(.6, 1.25).toFixed(2)};--r:${Math.round(alea(-160, 160))}deg;--v:${Math.round(alea(-18, 18))}px`;
+    fx.append(s);
+  }
+  card.append(fx);
+  setTimeout(() => fx.remove(), 3600);
+}
 function montarCartao(p, comAcoes) {
   const card = el('div', 'perfil-cartao');
   const banner = el('div', 'perfil-banner');
@@ -567,8 +590,13 @@ function montarCartao(p, comAcoes) {
   const ins = insigniasDe(p);
   if (ins) ln.append(ins);
   corpo.append(ln);
-  const tag = tagDe(p.eu ? eu.id : p.id);
-  if (tag) corpo.append(el('span', 'tag-usuario', '@' + tag));
+  const tag = tagDe(p.eu ? eu.id : p.id), pron = (p.eu ? eu.pronomes : p.pr) || '';
+  if (tag || pron) {
+    const t = el('span', 'tag-usuario');
+    if (tag) t.append(el('span', '', '@' + tag));
+    if (pron) t.append(el('span', 'pronomes', pron));
+    corpo.append(t);
+  }
   // o status fica só no ícone da foto (como na lista de online); embaixo do nome, só onde a pessoa está
   const s = p.eu ? statusAtual() : p.status;
   const ponto = el(comAcoes && p.eu ? 'button' : 'span', 'ponto-status s-' + (p.offline ? 'off' : STATUS[s] ? s : 'disp'));
@@ -577,6 +605,13 @@ function montarCartao(p, comAcoes) {
   const ondeTxt = p.offline ? offlineDesde(p.visto) : p.eu ? '' : lugar(p);
   if (ondeTxt) corpo.append(el('span', 'sub', ondeTxt));
   const bio = p.eu ? eu.bio : p.bio;
+  // sobre mim: texto maior, com formatação, links e emojis (sempre montado com textContent)
+  const sobre = (p.eu ? eu.sobre : p.sm) || '';
+  if (sobre.trim()) {
+    const s = el('div', 'perfil-sobre');
+    s.append(el('span', 'perfil-rotulo', 'Sobre mim'), textoComLinks(sobre.trim(), p.eu ? eu.id : p.id));
+    corpo.append(s);
+  }
   const atv = blocoAtividade(p);
   if (atv) corpo.append(atv);
   // servidores em comum e cargos no servidor aberto
@@ -608,6 +643,14 @@ function montarCartao(p, comAcoes) {
     ed.append(icone('lapis'), el('span', '', 'Editar perfil'));
     ed.onclick = () => { fecharCartaoPerfil(); abrirConfig('perfil'); };
     corpo.append(ed);
+  }
+  // nota: só você vê (fica no seu PC, não vai para ninguém)
+  if (comAcoes && !p.eu && p.id) {
+    const n = el('input', 'perfil-nota'); n.maxLength = 200; n.value = eu.notas?.[p.id] || '';
+    n.placeholder = 'Nota'; n.setAttribute('aria-label', 'Nota'); n.dataset.dica = 'Só você vê';
+    n.oninput = () => { const v = n.value.slice(0, 200); if (v.trim()) (eu.notas ||= {})[p.id] = v; else delete eu.notas?.[p.id]; salvarEmBreve(); };
+    n.onkeydown = (e) => { if (e.key === 'Enter') n.blur(); };
+    corpo.append(n);
   }
   if (comAcoes && !p.eu && !p.offline) {
     const acoes = el('div', 'perfil-acoes');
