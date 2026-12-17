@@ -9,7 +9,7 @@ function jogosValidos(o) {
   if (!o || typeof o !== 'object') return r;
   for (const [k, v] of Object.entries(o).slice(-COL_MAX)) {
     const nome = texto(k, 48).trim();
-    if (nome && v && typeof v === 'object') r[nome] = { s: Math.max(0, Number(v.s) | 0), u: Math.max(0, Number(v.u) || 0), ...(icValido(v.ic) && { ic: v.ic }), ...(cpValido(v.cp) && { cp: v.cp }) };
+    if (nome && v && typeof v === 'object') r[nome] = { s: Math.max(0, Number(v.s) | 0), u: Math.max(0, Number(v.u) || 0), ...(icValido(v.ic) && { ic: v.ic }), ...(cpValido(v.cp) && { cp: v.cp }), ...(Number(v.ct) > 0 && !cpValido(v.cp) && { ct: Number(v.ct) }) };
   }
   return r;
 }
@@ -39,6 +39,8 @@ async function lerAtividade() {
   if (jogo && !eu.jogos[jogo]) { eu.jogos[jogo] = { s: 0, u: agora }; podarColecao(); salvarEmBreve(); }
   if (jogo && icValido(a.jogo_ic) && eu.jogos[jogo].ic !== a.jogo_ic) { eu.jogos[jogo].ic = a.jogo_ic; salvarEmBreve(); if (!mudou) render(); }
   if (jogo && cpValido(a.jogo_capa) && eu.jogos[jogo].cp !== a.jogo_capa) { eu.jogos[jogo].cp = a.jogo_capa; salvarEmBreve(); if (!mudou) render(); }
+  // jogo aberto sem capa (a Steam do PC não guardou): a coleção mostra a capa da loja, o Jogando segue com o ícone
+  else if (jogo && !eu.jogos[jogo].cp) capasQueFaltam(jogo);
   if (mudou) { anunciar(); render(); }
 }
 function podarColecao() {
@@ -113,14 +115,21 @@ function menuOutrosJogos(ancora, visiveis) {
   })]);
 }
 /** Jogos da coleção sem capa: procura na Steam do PC pelo nome (a capa só vinha enquanto o jogo estava aberto). */
-async function capasQueFaltam() {
-  const faltam = Object.entries(eu.jogos).filter(([, v]) => !v.cp).map(([n]) => n);
+// sem achar a capa (nem no PC nem na loja), tenta de novo só depois de uma semana; o jogo aberto agora, a cada 10 min
+const CAPA_DE_NOVO = 7 * 864e5;
+let capasBuscando = false;
+async function capasQueFaltam(agora = null) {
+  if (capasBuscando) return;
+  const faltam = Object.entries(eu.jogos).filter(([n, v]) => !v.cp && (n === agora ? !(v.ct > Date.now() - 6e5) : !(v.ct > Date.now() - CAPA_DE_NOVO)))
+    .sort((x, y) => (x[0] === agora ? -1 : y[0] === agora ? 1 : y[1].u - x[1].u)).map(([n]) => n).slice(0, 8);
   if (!faltam.length) return;
+  capasBuscando = true;
   let l;
-  try { l = await invoke('capas_jogos', { nomes: faltam }); } catch { return; }
+  try { l = await invoke('capas_jogos', { nomes: faltam }); } catch { l = []; } finally { capasBuscando = false; }
   let mudou = false;
-  for (const [n, cp] of Array.isArray(l) ? l : []) if (eu.jogos[n] && !eu.jogos[n].cp && cpValido(cp)) { eu.jogos[n].cp = cp; mudou = true; }
-  if (mudou) { salvarEmBreve(); render(); if ($('perfil-previa')?.isConnected && typeof renderPrevia === 'function') renderPrevia(); }
+  for (const [n, cp] of Array.isArray(l) ? l : []) if (eu.jogos[n] && !eu.jogos[n].cp && cpValido(cp)) { eu.jogos[n].cp = cp; delete eu.jogos[n].ct; mudou = true; }
+  for (const n of faltam) if (eu.jogos[n] && !eu.jogos[n].cp) { eu.jogos[n].ct = Date.now(); mudou = true; }
+  if (mudou) { salvarEmBreve(); anunciar(); render(); if ($('perfil-previa')?.isConnected && typeof renderPrevia === 'function') renderPrevia(); }
 }
 function iniciarAtividade() {
   eu.jogos = jogosValidos(eu.jogos);
@@ -415,8 +424,7 @@ function insigniasDe(p) {
   if (pt) l.push(['hexagono', 'veterano', pt.simbolo, pt.nome, pt.sub, pt.nivel]);
   const horas = p.eu ? Math.floor(eu.horasLive / 36e5) : p.hl || 0, ns = nivelDe(horas, [5, 25, 100]);
   if (ns) l.push(['circulo', 'streamer', SIMBOLOS.live, `Streamer ${NOME_NIVEL[ns]}`, `${horas} horas ao vivo`, ns]);
-  const ver = p.eu ? st.versao : p.ver;
-  if (a.tst) l.push(['losango', 'tester', SIMBOLOS.frasco, 'Tester', ver ? `Experimental ${ver}` : 'Experimental', null]);
+  if (a.tst) l.push(['losango', 'tester', SIMBOLOS.frasco, 'Tester', 'Atualizações experimentais ativas', null]);
   const jogos = Math.max(a.nj || 0, a.col?.length || 0), nj = nivelDe(jogos, [5, 15, 30]);
   if (nj) l.push(['quadrado', 'jogador', SIMBOLOS.controle, `Colecionador ${NOME_NIVEL[nj]}`, `${jogos} jogos na coleção`, nj]);
   if (!l.length) return null;

@@ -256,6 +256,7 @@ async function iniciarCapturaNativa() {
     st.nativo = { ...(st.nativo || {}), porta: r.porta, chave: r.chave, ip: r.ip, ip6: r.ip6 || null, ip4: r.ip4 || null, info: r.info, compartilhando: st.nativo?.compartilhando || false };
     return true;
   } catch (e) {
+    st.hevcPedido = hevc; // não tenta de novo a cada tique (e sem repetir o aviso)
     registrar('erro', 'captura pela placa de vídeo: ' + e);
     (aviso('Não foi possível transmitir pela placa de vídeo.', true), registrar('erro', 'captura nativa: ' + e));
     return false;
@@ -1051,7 +1052,9 @@ function conferirCodec() {
   const quer = querHevc();
   if (quer === st.hevcPedido) { st.hevcDesde = 0; return; }
   if (quer && (st.hevcDesde ||= Date.now()) > Date.now() - 5000) return;
-  iniciarCapturaNativa();
+  if (st.trocandoCodec) return; // a troca anterior ainda está abrindo: sem isso, cada tique recomeçava a captura
+  st.trocandoCodec = true;
+  iniciarCapturaNativa().finally(() => { st.trocandoCodec = false; });
 }
 
 /** A cada 30 s de live: quadros capturados, codificados e da sua prévia, com o RVC! em foco e fora de foco
@@ -1151,7 +1154,9 @@ function ajustarTaxaLive() {
 /** Maior altura (da escolhida para baixo, até 720p) que a taxa aguenta, pela mesma conta do teto em alvo(). 0 = a escolhida. */
 function alturaParaTaxa(kbps, atual) {
   const a = alvo();
-  const precisa = (h) => 5 * ((h * h * (a.w / a.h)) / (1920 * 1080)) ** 0.6 * (a.fps / 60) ** 0.5;
+  // mesma conta e mesmo arredondamento do teto: sem isso, em 1440p60, 4K e ultrawide a conta dava um pouco acima do
+  // teto e a resolução nunca voltava a subir depois de cair
+  const precisa = (h) => Math.min(10, Math.max(3, Math.round(5 * ((h * h * (a.w / a.h)) / (1920 * 1080)) ** 0.6 * (a.fps / 60) ** 0.5)));
   for (const h of [a.h, 1080, 900, 720].filter((h) => h <= a.h)) {
     const folga = atual && h > atual ? 1 : 1.25; // para subir, sem folga (evita ficar trocando)
     if (precisa(h) <= (kbps / 1000) * folga || h === 720) return h >= a.h ? 0 : h;

@@ -946,7 +946,7 @@ function chave(botao, ligada) { botao.classList.toggle('on', !!ligada); botao.se
 function textoBusca() {
   if (!st.ultimaBusca) return `Versão ${st.versao}`;
   const h = new Date(st.ultimaBusca).toLocaleTimeString(local(), { hour: '2-digit', minute: '2-digit' });
-  return st.atualizacao ? `Versão ${st.atualizacao.versao} disponível` : `Versão ${st.versao} · verificado às ${h}`;
+  return st.atualizacao ? `Versão ${st.atualizacao.versao} disponível` : st.buildNovo ? `Melhorias na ${st.versao} · verificado às ${h}` : `Versão ${st.versao} · verificado às ${h}`;
 }
 
 // bandeiras do idioma (desenho fixo, daqui mesmo)
@@ -1199,6 +1199,13 @@ async function abrirVersoes() {
   } catch (e) { box.replaceChildren(el('p', 'sub', 'Não foi possível carregar.')); registrar('aviso', 'lista de versões: ' + e); }
 }
 
+/** Melhorias publicadas na mesma versão: faz o Reparar na hora (baixa a compilação nova da versão instalada). */
+function reinstalarMelhorias() {
+  if (st.reparando) return;
+  st.reparando = true;
+  if (st.sala) aviso('Atualizando: você sai da sala por alguns segundos.');
+  instalarVersao(st.versao).finally(() => { st.reparando = false; });
+}
 async function instalarVersao(versao) {
   aviso(`Baixando a versão ${versao}…`);
   try { await invoke('instalar_atualizacao', { versao }); }
@@ -1637,13 +1644,15 @@ function ligarBotoes() {
   pintarVersaoLogo();
   logo.onclick = async () => {
     if (st.atualizacao) { instalarAtualizacao(); return; }
+    if (st.buildNovo) { reinstalarMelhorias(); return; } // melhorias na mesma versão: é o Reparar, direto
     if (logo.classList.contains('procurando')) return;
     som('aba');
     UI.animar(logo, [{ transform: 'scale(1)' }, { transform: 'scale(.8)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 380, easing: UI.SUAVE });
     logo.classList.add('procurando');
     const [r] = await Promise.all([verificarAtualizacao(true), new Promise((ok) => setTimeout(ok, 700))]); // a animação aparece mesmo com resposta rápida
     logo.classList.toggle('procurando', false);
-    balaoLogo(logo, r === null ? 'Sem conexão' : r ? `${r} disponível` : 'Atualizado', r === null ? 'erro' : r ? 'nova' : 'ok');
+    if (!r && st.buildNovo) balaoLogo(logo, 'Melhorias disponíveis', 'build');
+    else balaoLogo(logo, r === null ? 'Sem conexão' : r ? `${r} disponível` : 'Atualizado', r === null ? 'erro' : r ? 'nova' : 'ok');
   };
   logo.onkeydown = (e) => { if (e.key === 'Enter') logo.onclick(); };
   logo.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); abrirConfig('sobre'); };
@@ -1851,7 +1860,7 @@ async function renderRedeVirtual() {
 function balaoLogo(logo, texto, tipo) {
   document.querySelector('.balao-logo')?.remove();
   const b = el('div', 'balao-logo ' + tipo);
-  b.append(icone(tipo === 'ok' ? 'check' : tipo === 'nova' ? 'baixar' : 'fechar'), el('span', '', texto));
+  b.append(icone(tipo === 'ok' ? 'check' : tipo === 'nova' || tipo === 'build' ? 'baixar' : 'fechar'), el('span', '', texto));
   document.body.append(b);
   const r = logo.getBoundingClientRect();
   b.style.right = (innerWidth - r.left + 8) + 'px'; b.style.top = (r.top + r.height / 2) + 'px';

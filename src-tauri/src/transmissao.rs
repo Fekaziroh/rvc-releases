@@ -21,6 +21,8 @@ struct Espectador {
     udp: Option<(SocketAddr, Arc<EstadoUdp>)>,
     /// quadros jogados fora porque a fila dele encheu (internet dele não deu conta)
     descartes: u32,
+    /// sal do OLA de quem assiste por UDP: um sal novo do mesmo endereço é uma sessão nova (chave nova, numeração do zero)
+    sal: [u8; 16],
 }
 
 /// Fila de cada espectador. O som passa na frente do vídeo e nunca é jogado fora por causa dele
@@ -213,7 +215,7 @@ impl Servidor {
                     };
                     let Ok(mut ws) = tungstenite::accept_hdr(c, confere) else { return };
                     let fila = Fila::nova();
-                    s3.espectadores.lock().unwrap().push(Espectador { fila: fila.clone(), esperando_chave: true, ip: IpAddr::V4(*de.ip()), udp: None, descartes: 0 });
+                    s3.espectadores.lock().unwrap().push(Espectador { fila: fila.clone(), esperando_chave: true, ip: IpAddr::V4(*de.ip()), udp: None, descartes: 0, sal: [0; 16] });
                     s3.pedir_chave.store(true, Ordering::SeqCst);
                     while let Some(item) = fila.proximo() {
                         let Item::Quadro(msg) = item else { continue };
@@ -452,7 +454,16 @@ fn ouvir_udp(srv: Arc<Servidor>, sock: Arc<UdpSocket>) {
         }
         let Some((tipo, _, corpo)) = live_udp::ler(&buf[..n]) else { continue };
         let mut l = srv.espectadores.lock().unwrap();
-        let i = l.iter().position(|e| e.udp.as_ref().is_some_and(|(a, _)| *a == de));
+        let mut i = l.iter().position(|e| e.udp.as_ref().is_some_and(|(a, _)| *a == de));
+        // OLA com sal novo de quem já assiste: voltou depois de uma queda e recomeçou do zero. Fecha a sessão velha
+        // e abre outra (seguir na velha travava a imagem: a numeração e a chave não batiam mais)
+        if let (live_udp::T_OLA, Some(j)) = (tipo, i) {
+            if corpo.len() == 32 && corpo[..16] == live_udp::prova(&srv.chave) && corpo[16..] != l[j].sal {
+                l[j].fila.fechar();
+                l.remove(j);
+                i = None;
+            }
+        }
         match (tipo, i) {
             (live_udp::T_OLA, None) => {
                 // sem o código certo, ninguém entra (alguém da rede Radmin fora da sala)
@@ -463,7 +474,9 @@ fn ouvir_udp(srv: Arc<Servidor>, sock: Arc<UdpSocket>) {
                 let fila = Fila::nova();
                 let est = Arc::new(EstadoUdp::default());
                 est.tocar();
-                l.push(Espectador { fila: fila.clone(), esperando_chave: true, ip: de.ip(), udp: Some((de, est.clone())), descartes: 0 });
+                let mut sal = [0u8; 16];
+                sal.copy_from_slice(&corpo[16..]);
+                l.push(Espectador { fila: fila.clone(), esperando_chave: true, ip: de.ip(), udp: Some((de, est.clone())), descartes: 0, sal });
                 srv.pedir_chave.store(true, Ordering::SeqCst);
                 let s = sock.clone();
                 thread::spawn(move || enviar_udp(s, de, fila, est, k));

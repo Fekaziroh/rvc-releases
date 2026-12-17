@@ -334,7 +334,10 @@ fn steam(c: &str) -> Option<(String, Option<String>)> {
 
 /// Capa pequena (120×180) em data URL.
 fn capa_jpeg(arq: &std::path::Path) -> Option<String> {
-    let img = image::open(arq).ok()?.thumbnail(120, 180).to_rgb8();
+    capa_de(image::open(arq).ok()?)
+}
+fn capa_de(img: image::DynamicImage) -> Option<String> {
+    let img = img.thumbnail(120, 180).to_rgb8();
     let mut saida = Vec::new();
     image::codecs::jpeg::JpegEncoder::new_with_quality(&mut saida, 80).encode(&img, img.width(), img.height(), image::ExtendedColorType::Rgb8).ok()?;
     use base64::Engine;
@@ -344,7 +347,9 @@ fn capa_jpeg(arq: &std::path::Path) -> Option<String> {
 /// Capas dos jogos da coleção que ainda não têm (jogados antes de a capa existir ou de a Steam mudar de pasta):
 /// procura pelo nome em todas as bibliotecas da Steam do PC. Só lê arquivos locais.
 pub fn capas_por_nome(nomes: &[String]) -> Vec<(String, String)> {
-    let Some(raiz) = steam_raiz() else { return Vec::new() };
+    let Some(raiz) = steam_raiz() else {
+        return nomes.iter().take(8).filter_map(|n| capa_online(None, n).map(|c| (n.clone(), c))).collect();
+    };
     let base = raiz.join("appcache").join("librarycache");
     // bibliotecas: a principal e as do libraryfolders.vdf ("path"		"D:\\SteamLibrary")
     let mut libs = vec![raiz.clone()];
@@ -358,6 +363,7 @@ pub fn capas_por_nome(nomes: &[String]) -> Vec<(String, String)> {
     }
     let quero: std::collections::HashSet<String> = nomes.iter().map(|n| n.to_lowercase()).collect();
     let mut r = Vec::new();
+    let mut ids: Vec<(String, String)> = Vec::new();
     for lib in libs.iter().take(16) {
         let Ok(l) = std::fs::read_dir(lib.join("steamapps")) else { continue };
         for e in l.flatten().take(2000) {
@@ -367,10 +373,59 @@ pub fn capas_por_nome(nomes: &[String]) -> Vec<(String, String)> {
             let (Some(nome), Some(id)) = (acf(&t, "name"), acf(&t, "appid")) else { continue };
             let nome: String = nome.chars().take(48).collect();
             if !quero.contains(&nome.to_lowercase()) || r.iter().any(|(x, _): &(String, String)| x == &nome) { continue; }
-            if let Some(c) = capa_steam(&base, &id).and_then(|a| capa_jpeg(&a)) { r.push((nome, c)); }
+            if let Some(c) = capa_steam(&base, &id).and_then(|a| capa_jpeg(&a)) { r.push((nome, c)); } else { ids.push((nome, id)); }
         }
     }
+    // o que a Steam do PC não tem guardado: a capa da loja (com o id do .acf, ou procurando pelo nome)
+    for n in nomes.iter().take(8) {
+        if r.iter().any(|(x, _)| x.eq_ignore_ascii_case(n)) { continue; }
+        let id = ids.iter().find(|(x, _)| x.eq_ignore_ascii_case(n)).map(|(_, i)| i.clone());
+        if let Some(c) = capa_online(id, n) { r.push((n.clone(), c)); }
+    }
     r
+}
+
+/// Capa da loja da Steam (só a imagem pública do jogo; nada do usuário vai junto). Sem o id, procura pelo nome e
+/// só aceita o jogo de nome igual (sem contar maiúsculas e símbolos), para não pegar a capa de outro.
+fn capa_online(id: Option<String>, nome: &str) -> Option<String> {
+    let ag = ureq::AgentBuilder::new().timeout(std::time::Duration::from_secs(8)).user_agent("RVC/1 (capa)").build();
+    let id = match id {
+        Some(i) if i.chars().all(|c| c.is_ascii_digit()) && !i.is_empty() && i.len() <= 10 => i,
+        Some(_) => return None,
+        None => {
+            let simples = |t: &str| t.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect::<String>();
+            let alvo = simples(nome);
+            if alvo.len() < 3 { return None; }
+            let v: serde_json::Value = ag.get("https://store.steampowered.com/api/storesearch/").query("term", nome).query("l", "english").query("cc", "US")
+                .call().ok()?.into_json().ok()?;
+            let achado = v["items"].as_array()?.iter().take(10).find(|it| it["name"].as_str().is_some_and(|x| simples(x) == alvo))?;
+            achado["id"].as_u64()?.to_string()
+        }
+    };
+    // jogos novos guardam a arte numa pasta com hash: a loja diz o caminho (IStoreBrowseService, sem chave)
+    let pelo_hash = || -> Option<String> {
+        let pedido = format!(r#"{{"ids":[{{"appid":{id}}}],"context":{{"language":"english","country_code":"US"}},"data_request":{{"include_assets":true}}}}"#);
+        let v: serde_json::Value = ag.get("https://api.steampowered.com/IStoreBrowseService/GetItems/v1/").query("input_json", &pedido).call().ok()?.into_json().ok()?;
+        let a = &v["response"]["store_items"][0]["assets"];
+        let fmt = a["asset_url_format"].as_str()?;
+        let arq = a["library_capsule"].as_str().or_else(|| a["library_capsule_2x"].as_str())?;
+        // só caminhos simples (nada de outro site no meio)
+        if fmt.contains("..") || fmt.contains("://") || arq.contains("..") || arq.contains('/') && arq.matches('/').count() > 1 { return None; }
+        Some(format!("https://shared.akamai.steamstatic.com/store_item_assets/{}", fmt.replace("{filename}", arq)))
+    };
+    let urls = [
+        Some(format!("https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{id}/library_600x900.jpg")),
+        Some(format!("https://cdn.akamai.steamstatic.com/steam/apps/{id}/library_600x900.jpg")),
+    ];
+    for url in urls.into_iter().flatten().map(Some).chain(std::iter::once_with(pelo_hash)).flatten() {
+        let Ok(resp) = ag.get(&url).call() else { continue };
+        if !resp.content_type().starts_with("image/") { continue; }
+        let mut v = Vec::new();
+        use std::io::Read;
+        if resp.into_reader().take(3 * 1024 * 1024 + 1).read_to_end(&mut v).is_err() || v.len() > 3 * 1024 * 1024 { continue; }
+        if let Some(c) = image::load_from_memory(&v).ok().and_then(capa_de) { return Some(c); }
+    }
+    None
 }
 
 /// Capa vertical da biblioteca da Steam. A Steam já guardou de três jeitos: `<id>_library_600x900.jpg`,

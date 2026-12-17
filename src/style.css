@@ -4309,3 +4309,8 @@ img.gif-fora { visibility: hidden; }
 :root.grafite .luz-vidro::before { background: radial-gradient(calc(var(--mr, 200px) * .75) circle at var(--mx, 50%) var(--my, 0), rgba(255,255,255,.12), transparent 65%); }
 :root.grafite .luz-vidro::after { background: radial-gradient(calc(var(--mr, 200px) * .6) circle at var(--mx, 50%) var(--my, 0), rgba(255,255,255,.55), rgba(255,255,255,.15) 40%, transparent 72%); }
 :root.grafite { --esq-luz: rgba(255,255,255,.1); }
+
+/* melhorias publicadas na mesma versão (experimental atualizada): o mesmo aviso, em azul-água */
+.versao-logo.tem-build { opacity: 1; color: #4fb8ff; text-shadow: 0 0 6px color-mix(in srgb, #4fb8ff 60%, transparent); }
+.ini-barra-fim .marca-icone.tem-build, .marca-icone.tem-build { opacity: 1; filter: drop-shadow(0 0 3px #4fb8ff) drop-shadow(0 0 8px color-mix(in srgb, #4fb8ff 70%, transparent)); }
+.balao-logo.build { color: #fff; background: linear-gradient(180deg, #6cc8ff, #2a8fd6); border-color: rgba(255,255,255,.4); }

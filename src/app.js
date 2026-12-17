@@ -208,15 +208,25 @@ async function verificarAtualizacao(manual = false) {
       const r = await invoke('verificar_atualizacao', { versao: null });
       if (r.nova) nova = { versao: r.nova, especifica: false };
     }
+    // mesma versão publicada de novo (experimental com melhorias): o número da compilação subiu
+    let melhoria = false;
+    if (!nova) {
+      try { const meu = await invoke('build_app'); if (meu > 0) melhoria = (await invoke('build_publicado')) > meu; }
+      catch (e) { registrar('aviso', 'procurar melhorias: ' + e); }
+    }
+    if (melhoria && !st.buildNovo) setTimeout(UI.pulsar, 300);
+    st.buildNovo = melhoria;
     st.atualizacao = nova;
     st.ultimaBusca = Date.now();
     const chip = $('btn-versao');
     if (nova && !chip.classList.contains('tem-nova')) setTimeout(UI.pulsar, 300); // avisa uma vez que chegou versão nova
     chip.classList.toggle('tem-nova', !!nova);
     $('versao-txt').textContent = nova ? nova.versao : st.versao;
-    chip.title = nova ? `Atualizar para a ${nova.versao}` : `Versão ${st.versao}`; $('marca-icone').classList.toggle('tem-nova', !!nova); $('marca-icone').dataset.dica = nova ? `RVC! ${nova.versao} disponível|Clique para atualizar` : `RVC! ${st.versao}|Clique para procurar atualização`;
+    chip.title = nova ? `Atualizar para a ${nova.versao}` : `Versão ${st.versao}`; $('marca-icone').classList.toggle('tem-nova', !!nova); $('marca-icone').classList.toggle('tem-build', melhoria);
+    $('marca-icone').dataset.dica = nova ? `RVC! ${nova.versao} disponível|Clique para atualizar` : melhoria ? `Melhorias na ${st.versao}|Clique para atualizar` : `RVC! ${st.versao}|Clique para procurar atualização`;
     pintarVersaoLogo();
     if (nova) registrar('info', `versão nova disponível: ${nova.versao}`);
+    else if (melhoria) registrar('info', `melhorias publicadas na ${st.versao}`);
     return nova?.versao || '';
   } catch (e) { registrar('aviso', 'procurar atualização: ' + e); return null; } // sem internet: tenta depois
 }

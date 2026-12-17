@@ -7,7 +7,7 @@
 // - Rastro do mouse: bolhinhas e brilhos atrás dos painéis; só anima enquanto o mouse mexe.
 
 const CenarioFundo = (() => {
-  let cv = null, tipo = null, tAnim = null, tRedim = null;
+  let cv = null, tipo = null, tAnim = null, tRedim = null, geracao = 0, glAtual = null;
   const CORES_MES = [210, 285, 320, 140, 95, 55, 190, 35, 25, 15, 205, 230]; // matiz de cada mês (jan..dez)
 
   function montar() {
@@ -246,10 +246,12 @@ void main(){
     let p = null;
     try { p = programa(cv, FRAG_XMB, false); } catch (e) { registrar('aviso', 'xmb: ' + e.message); }
     if (!p) return;
+    glAtual = p.gl;
     p.gl.uniform1f(p.u('matiz'), CORES_MES[new Date().getMonth()]);
     let feito = false;
+    const meu = ++geracao; // um laço por vez: ao religar (redimensionar), o laço velho para no próximo quadro
     const quadro = (agora) => {
-      if (tipo !== 'xmb') return;
+      if (tipo !== 'xmb' || meu !== geracao) return;
       const parado = document.hidden || UI.semMovimento() || fundoParado(tipo);
       if (!parado || !feito) { p.gl.uniform2f(p.u('R'), cv.width, cv.height); p.gl.uniform1f(p.u('t'), agora / 1000); p.desenhar(); feito = true; }
       tAnim = setTimeout(() => requestAnimationFrame(quadro), parado ? 1500 : 50); // ~20 qps
@@ -261,8 +263,11 @@ void main(){
     novo = novo === 'colina' || novo === 'xmb' ? novo : null;
     document.documentElement.classList.toggle('sem-bolhas', !!novo || eu.cenario === 'cor' || eu.bolhas === false);
     if (novo === tipo && cv) return;
-    tipo = novo; clearTimeout(tAnim);
-    cv?.remove(); cv = null; // canvas novo a cada troca (um é 2D, o outro WebGL)
+    tipo = novo; clearTimeout(tAnim); geracao++;
+    // canvas novo a cada troca (um é 2D, o outro WebGL); o contexto WebGL é solto na hora (o Chromium tem limite)
+    try { glAtual?.getExtension('WEBGL_lose_context')?.loseContext(); } catch {}
+    glAtual = null;
+    cv?.remove(); cv = null;
     for (const c of camadas) c?.remove();
     camadas = []; cancelAnimationFrame(tMov); tMov = 0;
     if (!tipo) return;

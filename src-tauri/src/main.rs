@@ -1187,6 +1187,9 @@ async fn parar_captura(estado: State<'_, Estado>) -> Result<(), String> {
             s.parar();
         }
         t.fonte = None;
+        // a próxima live começa do zero (sem isso, a taxa e o corte de altura da live anterior ficavam valendo)
+        captura::TAXA_KBPS.store(0, std::sync::atomic::Ordering::Relaxed);
+        captura::ALTURA_LIVE.store(0, std::sync::atomic::Ordering::Relaxed);
         if let Some(s) = &t.servidor {
             s.desconectar_todos();
         }
@@ -1296,6 +1299,19 @@ async fn verificar_atualizacao(app: AppHandle, versao: Option<String>) -> Result
         Some(u) => json!({ "atual": atual, "nova": u.version, "notas": u.body }),
         None => json!({ "atual": atual, "nova": null }),
     })
+}
+
+/// Número desta compilação (a hora em que o publicar.ps1 compilou); 0 nas compilações de teste.
+#[tauri::command]
+fn build_app() -> u64 {
+    option_env!("RVC_BUILD").and_then(|b| b.parse().ok()).unwrap_or(0)
+}
+
+/// O número da compilação publicada desta mesma versão (a versão experimental pode ser publicada de novo com melhorias).
+#[tauri::command]
+async fn build_publicado(app: AppHandle) -> Result<u64, String> {
+    let v = app.package_info().version.to_string();
+    Ok(buscar_versao(&app, Some(v)).await?.and_then(|u| u.raw_json.get("build").and_then(|b| b.as_u64())).unwrap_or(0))
 }
 
 #[tauri::command]
@@ -2086,6 +2102,8 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             atividade,
+            build_app,
+            build_publicado,
             capas_jogos,
             definir_rede_virtual, tailscale_estado, abrir_ip_publico, fechar_ip_publico, injetar_controle, soltar_controle, controle_vigem, controle_pads, controle_pad,
             definir_ptt, definir_alternar, definir_atalhos,

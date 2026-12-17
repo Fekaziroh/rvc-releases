@@ -515,7 +515,10 @@ function pintarVersaoLogo() {
   const nova = st.atualizacao?.versao;
   v.textContent = nova || st.versao || '';
   v.classList.toggle('tem-nova', !!nova);
-  if (nova) v.dataset.dica = 'Clique para atualizar'; else delete v.dataset.dica;
+  v.classList.toggle('tem-build', !nova && !!st.buildNovo); // melhorias na mesma versão: outra cor
+  if (nova) v.dataset.dica = 'Clique para atualizar';
+  else if (st.buildNovo) v.dataset.dica = `Melhorias na ${st.versao}|Clique para atualizar`;
+  else delete v.dataset.dica;
 }
 /** Hora e clima: na ponta da barra de baixo. O logo fica no pé da coluna da direita (como no trilho), não na barra. */
 function levarMarca() {

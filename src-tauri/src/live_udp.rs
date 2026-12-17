@@ -440,6 +440,17 @@ struct Recepcao {
 }
 
 impl Recepcao {
+    /// Do zero (sessão nova com quem transmite), mantendo os números para o registro.
+    fn recomecar(&mut self) {
+        let mut n = Recepcao::nova();
+        n.rtt_ms = self.rtt_ms;
+        n.recebidos = self.recebidos;
+        n.perdidos = self.perdidos;
+        n.recuperados = self.recuperados;
+        n.pli_tempo = self.pli_tempo;
+        n.pli_cheio = self.pli_cheio;
+        *self = n;
+    }
     fn nova() -> Recepcao {
         Recepcao {
             maior: None,
@@ -622,7 +633,11 @@ fn receber(sock: UdpSocket, destino: SocketAddr, chave: String, tx: SyncSender<V
     if ring::rand::SystemRandom::new().fill(&mut sal).is_err() {
         return;
     }
-    let k = chave_cifra(&chave, &sal);
+    let mut k = chave_cifra(&chave, &sal);
+    // chave anterior: guardada até chegar o primeiro dado na nova (quem transmite com versão antiga segue na sessão velha)
+    let mut k_ant: Option<LessSafeKey> = None;
+    let mut usando_ant = false; // o último dado abriu com a chave anterior
+    let mut renovou_apos: Option<Instant> = None;
     while !parar.load(Ordering::Relaxed) {
         let agora = Instant::now();
         // apresentação: até chegar o primeiro dado, ou se parou de chegar (quem transmite pode ter nos esquecido)
@@ -630,6 +645,23 @@ fn receber(sock: UdpSocket, destino: SocketAddr, chave: String, tx: SyncSender<V
             None => true,
             Some(t) => agora.duration_since(t) > Duration::from_secs(2),
         };
+        // parou de chegar depois de já ter chegado: sessão nova, com sal novo (chave nova) e recepção do zero.
+        // Com o mesmo sal, quem transmite recomeçava a numeração na mesma chave (nonce repetido) e a imagem ficava parada
+        if precisa_ola && ult_dado.is_some() && renovou_apos != ult_dado {
+            let mut novo = [0u8; 16];
+            if ring::rand::SystemRandom::new().fill(&mut novo).is_ok() {
+                sal = novo;
+                // guarda a chave que estava funcionando (a anterior, se era ela que abria os dados)
+                let velha_k = std::mem::replace(&mut k, chave_cifra(&chave, &sal));
+                if !usando_ant || k_ant.is_none() {
+                    k_ant = Some(velha_k);
+                }
+                usando_ant = false;
+                r.recomecar();
+                ult_ola = None;
+            }
+            renovou_apos = ult_dado;
+        }
         if precisa_ola && ult_ola.is_none_or(|t| agora.duration_since(t) >= Duration::from_millis(300)) {
             mandar(ola(&chave, &sal));
             ult_ola = Some(agora);
@@ -689,7 +721,35 @@ fn receber(sock: UdpSocket, destino: SocketAddr, chave: String, tx: SyncSender<V
                         continue;
                     }
                 }
-                let n = if n > 2 && buf[2] == T_DADO { match abrir(&k, &mut buf[..n]) { Some(m) => m, None => continue } } else { n };
+                let n = if n > 2 && buf[2] == T_DADO {
+                    // na troca de chave, tenta a nova numa cópia e, se não abrir, a antiga
+                    let copia = k_ant.as_ref().map(|_| buf[..n].to_vec());
+                    match abrir(&k, &mut buf[..n]) {
+                        Some(m) => {
+                            // primeiro dado da sessão nova: o que veio da velha nesse meio-tempo sai da recepção
+                            if k_ant.take().is_some() && usando_ant {
+                                r.recomecar();
+                            }
+                            usando_ant = false;
+                            m
+                        }
+                        None => match (&k_ant, copia) {
+                            (Some(ka), Some(c)) => {
+                                buf[..n].copy_from_slice(&c);
+                                match abrir(ka, &mut buf[..n]) {
+                                    Some(m) => {
+                                        usando_ant = true;
+                                        m
+                                    }
+                                    None => continue,
+                                }
+                            }
+                            _ => continue,
+                        },
+                    }
+                } else {
+                    n
+                };
                 let Some((tipo, marcas, corpo)) = ler(&buf[..n]) else { continue };
                 match tipo {
                     T_DADO => {
