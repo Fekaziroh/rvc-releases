@@ -171,6 +171,25 @@ function reacoesValidas(r) {
 /** O que vai pela rede de cada mensagem (sem os recibos, que são de cada PC). */
 const campos = ({ id, de, nome, cor, ts, txt, anexo, ed, apagada, reac, rts, resp, enc, fix, fts, enq, ev, sig, gal, gk }) => ({ id, de, nome, cor, ts, txt, anexo, ed, apagada, reac, rts, resp, enc, fix, fts, enq, ev, sig, gal, gk });
 
+const CHAVE_PROIBIDA = new Set(['__proto__', 'constructor', 'prototype']);
+
+/** Rascunhos: o que ficou escrito em cada conversa. Ficam no perfil (voltam depois de fechar o app)
+ *  e aparecem na lista de conversas como "Rascunho:". */
+let rascTimer = null;
+function rascunho(conv) { const t = eu.rascunhos?.[conv]; return typeof t === 'string' ? t : ''; }
+function guardarRascunho(conv, t) {
+  clearTimeout(rascTimer);
+  if (typeof conv !== 'string' || !conv || CHAVE_PROIBIDA.has(conv)) return;
+  t = String(t || '').slice(0, 4000);
+  if (!t.trim()) t = '';
+  if (rascunho(conv) === t) return;
+  if (!eu.rascunhos || typeof eu.rascunhos !== 'object' || Array.isArray(eu.rascunhos)) eu.rascunhos = {};
+  if (t) eu.rascunhos[conv] = t; else delete eu.rascunhos[conv];
+  const ks = Object.keys(eu.rascunhos);
+  if (ks.length > 60) delete eu.rascunhos[ks[0]];
+  salvarEmBreve();
+}
+function guardarRascunhoEmBreve(conv, t) { clearTimeout(rascTimer); rascTimer = setTimeout(() => guardarRascunho(conv, t), 800); }
 /** Hora de um recibo (ms): número válido, nunca muito no futuro. 0 = sem hora. */
 const tsRecibo = (t) => { const n = Number(t); return Number.isFinite(n) && n > 1.5e12 ? Math.min(n, Date.now() + 60000) : 0; };
 function juntarHorasRecibo(ja, m) {
@@ -232,7 +251,7 @@ function msgValida(m) {
   for (const k of ['entrTs', 'vistTs']) {
     if (!m[k] || typeof m[k] !== 'object') continue;
     const o = {};
-    for (const [x, t] of Object.entries(m[k]).slice(0, 32)) { const n = tsRecibo(t); if (x.length <= 64 && n) o[x] = n; }
+    for (const [x, t] of Object.entries(m[k]).slice(0, 32)) { const n = tsRecibo(t); if (x.length <= 64 && n && !CHAVE_PROIBIDA.has(x)) o[x] = n; }
     if (Object.keys(o).length) v[k] = o;
   }
   if (m.lida) v.lida = true;
@@ -293,6 +312,7 @@ const janelaAtiva = () => document.visibilityState === 'visible' && document.has
 // ------------------------------------------------------------ enviar
 /** extra: { resp } (respondendo a uma mensagem) ou { enc: true } (encaminhada). */
 async function enviarMsg(id, txt, anexo, extra = {}) {
+  st.novasDe?.delete(id); // respondeu: já leu
   txt = trocarEmojisSrv((txt || '').trim(), id).slice(0, MAX_TEXTO);
   if (!txt && !anexo && !extra.enq && !extra.ev) return;
   const c = await carregarConv(id);
@@ -621,6 +641,7 @@ function receberRecibo(m, tipo) {
   if (!id) return;
   const c = convs.get(id);
   if (!c || !Array.isArray(m.ids)) return;
+  if (typeof de !== 'string' || CHAVE_PROIBIDA.has(de)) return;
   const ids = new Map(m.ids.slice(0, 200).map((x, i) => [x, Array.isArray(m.tss) ? tsRecibo(m.tss[i]) : 0]));
   const quando = tsRecibo(m.ts) || Date.now(); // a hora que o outro PC mandou (o visto pode ter ficado guardado)
   let mudou = false;
@@ -646,6 +667,7 @@ function receberRecibo(m, tipo) {
 function marcarVistas(id) {
   const c = convs.get(id);
   if (!c) return;
+  marcarLinhaNovas(id, c);
   const porPessoa = new Map();
   for (const x of c.msgs) {
     if (x.de === eu.id || x.lida) continue;
@@ -665,8 +687,19 @@ function marcarVistas(id) {
   if (id.startsWith('s:')) { st.naoLidasSala?.delete(id); st.mencoesSala?.delete(id); }
   renderConversas();
 }
-addEventListener('focus', () => { const id = convVisivel(); if (id) marcarVistas(id); });
-document.addEventListener('visibilitychange', () => { const id = convVisivel(); if (id && janelaAtiva()) marcarVistas(id); });
+addEventListener('focus', () => { st.voltouEm = Date.now(); const id = convVisivel(); if (id) marcarVistas(id); });
+document.addEventListener('visibilitychange', () => { const id = convVisivel(); if (id && janelaAtiva()) { st.voltouEm = Date.now(); marcarVistas(id); } });
+/** "Novas mensagens": ao abrir uma conversa (ou voltar à janela) com mensagens não lidas, uma linha marca onde elas começam.
+ *  Lendo com a conversa aberta, não aparece. Some ao trocar de conversa ou ao responder. */
+function marcarLinhaNovas(id, c) {
+  const primeira = c.msgs.find((x) => x.de !== eu.id && !x.lida && !x.cham && !x.ev);
+  if (!primeira) return;
+  const recente = (t) => t && Date.now() - t < 5000;
+  st.novasDe ||= new Map();
+  if (st.novasDe.has(id) && !recente(st.voltouEm)) return; // já marcada (voltar à janela com mais novas move a linha)
+  const box = [...document.querySelectorAll('.conversa')].find((x) => x._conv === id && x.offsetParent);
+  if (box && (recente(box._trocouEm) || recente(st.voltouEm))) st.novasDe.set(id, primeira.id);
+}
 
 function avisarNova(id, m, p) {
   if (id.startsWith('s:')) {
@@ -886,7 +919,8 @@ function renderListaConversas() {
   $('topo-conversas').classList.toggle('oculto', !lista.length && !Object.keys(eu.conhecidos).length);
   const ultimaMinha = (id) => { const c = convs.get(convDm(id)); if (!c?.carregada) { carregarConv(convDm(id)).then(() => renderListaConversas()); return null; } const m = c.msgs.findLast((x) => !x.cham && !x.cut); return m?.de === eu.id && !m.apagada ? m : null; };
   const recibos = lista.map(([id]) => { const m = ultimaMinha(id); return m ? estadoRecibo(m, convDm(id)) : ''; });
-  const chave = JSON.stringify([lista, st.dm, st.fotos.size, [...st.presenca.keys()].filter((k) => eu.dms[k]), recibos, new Date().toDateString()]);
+  const rascDe = (id) => (st.dm === id ? '' : rascunho(convDm(id)).replace(/\s+/g, ' ').trim().slice(0, 80));
+  const chave = JSON.stringify([lista, st.dm, lista.map(([id]) => rascDe(id)), st.fotos.size, [...st.presenca.keys()].filter((k) => eu.dms[k]), recibos, new Date().toDateString()]);
   if (box._chave === chave) return;
   box._chave = chave;
   box.replaceChildren(...lista.map(([id, d]) => {
@@ -898,9 +932,12 @@ function renderListaConversas() {
     if (on) w.append(pontoStatus(on.status));
     const info = el('div', 'info');
     const ult = el('span', 'ultima');
-    const minha = ultimaMinha(id);
-    if (minha) { const rc = recibo(minha, convDm(id), true); if (rc) ult.append(rc); }
-    ult.append(d.previa);
+    const minha = ultimaMinha(id), rasc = rascDe(id);
+    if (rasc) ult.append(el('span', 'rasc', eu.idioma === 'en' ? 'Draft: ' : 'Rascunho: '), rasc);
+    else {
+      if (minha) { const rc = recibo(minha, convDm(id), true); if (rc) ult.append(rc); }
+      ult.append(d.previa);
+    }
     const cab = el('div', 'cab'); cab.append(el('span', 'nome', d.nome));
     if (d.ts) { const q = el('span', 'quando', quandoLista(d.ts)); q.dataset.dica = dataCompleta(d.ts); cab.append(q); }
     info.append(cab, ult);
@@ -1181,6 +1218,7 @@ function montarPainel(box) {
     const resp = box._resp; box._resp = null; renderResposta(box);
     const pend = box._pend.map((p) => p.f); limparPendentes(box);
     const conv = id();
+    guardarRascunho(conv, '');
     // duas ou mais fotos: uma galeria (a legenda vai na primeira, que abre a grade); senão o texto vai no último arquivo
     const fotos = pend.filter((f) => f.type.startsWith('image/')), gal = fotos.length > 1 ? Date.now().toString(36) + Math.random().toString(36).slice(2, 6) : null;
     const ordem = gal ? [...fotos, ...pend.filter((f) => !fotos.includes(f))] : pend;
@@ -1216,7 +1254,8 @@ function montarPainel(box) {
   };
   campo.addEventListener('input', (e) => {
     ajustarAltura(); mostrarConta();
-    if (campo.value) avisarDigitando(id());
+    if (campo.value && e.isTrusted) avisarDigitando(id()); // carregar um rascunho não é digitar
+    guardarRascunhoEmBreve(id(), campo.value);
     // estalinho bem baixo de máquina de escrever ao digitar; ao apagar, um ainda mais leve
     if (e.inputType?.startsWith('insert')) som('tecla');
     else if (e.inputType?.startsWith('delete')) som('apagar');
@@ -1492,7 +1531,8 @@ function desenharPainel(box, id) {
   box._conv = id;
   // cada conversa guarda o que estava sendo escrito nela
   const campo = box.querySelector('.escrever textarea');
-  if (trocou && campo) { (box._rasc ||= {})[box._conv0] = campo.value; campo.value = box._rasc[id] || ''; campo.dispatchEvent(new Event('input')); }
+  if (trocou && campo) { if (box._conv0) guardarRascunho(box._conv0, campo.value); campo.value = rascunho(id); campo.dispatchEvent(new Event('input')); }
+  if (trocou) { if (box._conv0) st.novasDe?.delete(box._conv0); box._trocouEm = Date.now(); }
   box._conv0 = id;
   if (trocou) box._limite = LIMITE_INICIAL; // abrir a conversa desenha só o fim (antes: 200 de uma vez, engasgava)
   // outra conversa: as mensagens chegam deslizando de leve (não na primeira vez que o painel aparece)
@@ -1513,7 +1553,8 @@ function desenharPainel(box, id) {
     if (trocou) box._msgs.replaceChildren(...[62, 40, 75, 52].map((w, i) => { const s = el('div', 'msg-esqueleto' + (i % 2 ? ' cont' : '')); s.style.setProperty('--w', w + '%'); return s; }));
     return;
   }
-  const chave = `${id}|${box._limite}|${c.versao}|${c.msgs.length}|${st.baixandoVersao || 0}|${st.previasVersao || 0}`;
+  const novasDe = st.novasDe?.get(id) || '';
+  const chave = `${id}|${box._limite}|${c.versao}|${c.msgs.length}|${st.baixandoVersao || 0}|${st.previasVersao || 0}|${novasDe}`;
   if (box._chave === chave) return;
   box._chave = chave;
   if (trocou && box._resp) { box._resp = null; renderResposta(box); }
@@ -1538,6 +1579,7 @@ function desenharPainel(box, id) {
   mostrar.forEach((m, i) => {
     const dia = rotuloDia(m.ts);
     if (dia !== diaAnterior) { frag.push(el('div', 'dia', dia)); diaAnterior = dia; anterior = null; }
+    if (m.id === novasDe) { const l = el('div', 'linha-novas'); l.append(el('span', '', 'Novas mensagens')); frag.push(l); anterior = null; }
     if (m.cham) { frag.push(desenharChamada(m, id)); anterior = null; return; }
     if (m.cut) { frag.push(desenharCutucada(m, id)); anterior = null; return; }
     const foto = m.gal && !m.apagada && m.anexo && !m.anexo.doc && m.anexo.mime.startsWith('image/');
@@ -1573,6 +1615,13 @@ function desenharPainel(box, id) {
   lista.replaceChildren(...frag);
   lista.scrollTop = noFim ? lista.scrollHeight : topo;
   box._colar = noFim;
+  // a linha das novas aparece pela primeira vez: a conversa abre nela (se estiver acima do que se vê)
+  const ln = novasDe && box._novasRolou !== novasDe ? lista.querySelector('.linha-novas') : null;
+  if (ln) {
+    box._novasRolou = novasDe;
+    const y = ln.getBoundingClientRect().top - lista.getBoundingClientRect().top + lista.scrollTop;
+    if (y < lista.scrollTop) { lista.scrollTop = Math.max(0, y - 40); box._colar = false; }
+  }
   contarNovas(box, trocou || noFim ? 0 : (box._novas || 0) + chegaram);
 }
 
