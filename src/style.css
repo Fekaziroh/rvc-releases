@@ -1420,6 +1420,9 @@ body { padding-top: var(--barra); }
   background: color-mix(in srgb, var(--vidro-forte) 70%, var(--ceu-2)); border: 1px solid var(--borda-vidro); backdrop-filter: blur(22px); box-shadow: 0 10px 26px var(--sombra); }
 .mencao-op { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 0; border-radius: 8px; background: none; color: var(--texto); text-align: left; font: 500 13px var(--f-texto); cursor: pointer; }
 .mencao-op.sel, .mencao-op:hover { background: var(--selecao); }
+.emoji-op { padding: 4px 8px; }
+.emoji-op-e { font-size: 20px; line-height: 1; width: 24px; text-align: center; }
+.emoji-op span:last-child { color: var(--texto2); font-weight: 400; }
 .mencao { cursor: pointer; color: var(--acento-texto); font-weight: 600; background: color-mix(in srgb, var(--acento) 12%, transparent); border-radius: 4px; padding: 0 2px; }
 .mencao.voce { background: color-mix(in srgb, var(--ambar) 22%, transparent); color: var(--texto); }
 .msg.menciona-voce { background: color-mix(in srgb, var(--ambar) 10%, transparent); box-shadow: inset 2px 0 0 var(--ambar); }
@@ -2662,6 +2665,10 @@ body.sem-rede .doca-item .online-n { opacity: .7; }
 .conv-item .quando { flex: none; font-size: 11px; color: var(--texto2); font-variant-numeric: tabular-nums; }
 .conv-item .conv-fixa { flex: none; display: inline-flex; align-self: center; color: var(--texto2); }
 .conv-item .conv-fixa .icone-svg { width: 12px; height: 12px; transform: rotate(35deg); }
+.conv-item .conv-mudo { flex: none; display: inline-flex; align-self: center; color: var(--texto2); opacity: .8; }
+.conv-item .conv-mudo .icone-svg { width: 13px; height: 13px; }
+/* silenciada: o contador fica cinza (não chama atenção); menção continua colorida */
+.conv-item:has(.conv-mudo) .naolidas, .chat-sala.sil .naolidas:not(.arroba) { filter: saturate(0); opacity: .75; }
 .conv-item.nova .quando { color: var(--acento-texto); font-weight: 600; }
 /* barra de baixo mais baixa */
 .ini-barra { height: 50px; padding: 4px 8px 4px 4px; margin-bottom: 12px; bottom: 12px; }
@@ -4346,3 +4353,27 @@ img.gif-fora { visibility: hidden; }
 .linha-novas { display: flex; align-items: center; gap: 10px; margin: 10px 4px 6px; color: var(--vivo); font-size: 11.5px; font-weight: 700; letter-spacing: .02em; }
 .linha-novas::before, .linha-novas::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, currentColor 30%, currentColor 70%, transparent); opacity: .55; }
 .linha-novas span { padding: 2px 10px; border-radius: 999px; background: color-mix(in srgb, currentColor 12%, transparent); }
+
+/* Ctrl+/: atalhos do teclado */
+.dlg-atalhos .grade-atalhos { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; align-items: center; margin-top: 4px; }
+.dlg-atalhos .grade-atalhos .tecla { justify-self: start; white-space: nowrap; }
+.dlg-atalhos .sub-atalhos { margin: 16px 0 6px; font: 600 11px/1 var(--f-texto); text-transform: uppercase; letter-spacing: .1em; color: var(--texto2); }
+.dlg-atalhos .grade-atalhos code { font: 12.5px var(--f-mono); }
+
+/* formatação das mensagens: `código`, ```bloco```, ||spoiler|| */
+.msg .corpo .cod { font: 12.5px/1.4 var(--f-mono); padding: 1px 5px; border-radius: 5px; background: color-mix(in srgb, var(--texto) 10%, transparent); border: 1px solid color-mix(in srgb, var(--texto) 12%, transparent); }
+.msg .corpo .cod-bloco { display: block; margin: 4px 0 2px; padding: 8px 10px; max-width: 100%; overflow-x: auto; white-space: pre; font: 12.5px/1.45 var(--f-mono); text-align: left;
+  border-radius: 8px; background: color-mix(in srgb, var(--texto) 8%, transparent); border: 1px solid color-mix(in srgb, var(--texto) 12%, transparent); box-shadow: inset 0 1px 0 var(--brilho); }
+.msg .corpo .cod-caixa { position: relative; }
+.msg .corpo .cod-copiar { position: absolute; top: 8px; right: 4px; width: 26px; height: 26px; opacity: 0; transition: opacity .15s; }
+.msg .corpo .cod-copiar svg { width: 14px; height: 14px; }
+.msg .corpo .cod-caixa:hover .cod-copiar, .msg .corpo .cod-copiar:focus-visible { opacity: 1; }
+.msg .corpo .spoiler { border-radius: 4px; padding: 0 2px; transition: background .2s, color .2s; }
+.msg .corpo .spoiler:not(.visto) { cursor: pointer; color: transparent; background: color-mix(in srgb, var(--texto2) 75%, transparent); user-select: none; }
+.msg .corpo .spoiler:not(.visto) * { opacity: 0; }
+.msg .corpo .spoiler:not(.visto):hover { background: color-mix(in srgb, var(--texto2) 90%, transparent); }
+.msg .corpo .spoiler.visto { background: color-mix(in srgb, var(--texto) 8%, transparent); }
+.msg .corpo .citacao { display: block; margin: 2px 0; padding: 1px 0 1px 10px; border-left: 3px solid color-mix(in srgb, var(--texto2) 55%, transparent); color: color-mix(in srgb, var(--texto) 85%, var(--texto2)); }
+/* Enviar com mensagem agendada nessa conversa: um pontinho de relógio */
+.tem-agendada { position: relative; }
+.tem-agendada::after { content: ''; position: absolute; right: 2px; top: 2px; width: 7px; height: 7px; border-radius: 50%; background: var(--ambar); box-shadow: 0 0 0 2px var(--vidro-forte); pointer-events: none; }

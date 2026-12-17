@@ -220,7 +220,8 @@ function som(nome) {
 
 /** A bandeja mostra o mesmo estado que o app. */
 function sincronizarBandeja() {
-  invoke('bandeja_estado', { mudo: !!st.mudo, surdo: !!st.surdo, status: eu.status }).catch(() => {});
+  st.salaBandeja = st.sala || null;
+  invoke('bandeja_estado', { mudo: !!st.mudo, surdo: !!st.surdo, status: eu.status, chamada: !!st.sala }).catch(() => {});
 }
 
 const texto = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');

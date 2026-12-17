@@ -665,6 +665,16 @@ async fn mostrar_aviso(app: AppHandle, dados: Value) -> Result<(), String> {
     if !dados.is_object() || dados.to_string().len() > 300_000 {
         return Err("aviso inválido".into());
     }
+    // jogo em tela cheia: aviso por cima pode minimizar o jogo (tela cheia exclusiva) ou atrapalhar.
+    // 3 = Direct3D exclusivo (nada aparece), 2 = app em tela cheia e 4 = apresentação (só chamada aparece)
+    #[cfg(windows)]
+    {
+        let chamada = dados.get("chamada").and_then(|v| v.as_bool()).unwrap_or(false);
+        let q = unsafe { windows::Win32::UI::Shell::SHQueryUserNotificationState() }.map(|s| s.0).unwrap_or(0);
+        if q == 3 || (!chamada && (q == 2 || q == 4)) {
+            return Ok(());
+        }
+    }
     *AVISO_DADOS.lock().unwrap() = Some(dados.clone());
     if let Some(j) = app.get_webview_window("aviso") {
         // já aberta: troca o conteúdo (JSON é um literal válido de JavaScript)
@@ -736,6 +746,15 @@ fn aviso_acao(app: AppHandle, acao: String) {
 fn aviso_esconder(app: AppHandle) {
     if let Some(j) = app.get_webview_window("aviso") {
         let _ = j.eval("esconder()");
+    }
+}
+
+/// Mensagem privada ou menção com o app fora de foco: o ícone pisca na barra de tarefas até abrir o app.
+#[tauri::command]
+fn piscar_barra(app: AppHandle) {
+    let Some(j) = app.get_webview_window("main") else { return };
+    if !j.is_focused().unwrap_or(true) {
+        let _ = j.request_user_attention(Some(tauri::UserAttentionType::Informational));
     }
 }
 
@@ -1344,9 +1363,9 @@ async fn instalar_atualizacao(app: AppHandle, versao: Option<String>) -> Result<
 // ---------------- bandeja, janela e sistema ----------------
 
 #[tauri::command]
-fn bandeja_estado(estado: State<Estado>, mudo: bool, surdo: bool, status: String) {
+fn bandeja_estado(estado: State<Estado>, mudo: bool, surdo: bool, status: String, chamada: Option<bool>) {
     if let Some(b) = estado.bandeja.lock().unwrap().as_ref() {
-        b.atualizar(mudo, surdo, &status);
+        b.atualizar(mudo, surdo, &status, chamada.unwrap_or(false));
     }
 }
 
@@ -2131,6 +2150,7 @@ fn main() {
             aviso_acao,
             aviso_esconder,
             tremer_janela,
+            piscar_barra,
             definir_icone,
             previa_link,
             clima_cidade,

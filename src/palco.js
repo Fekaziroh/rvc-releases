@@ -134,6 +134,24 @@ function proporcaoTela(box, w, h) {
   box.classList.add('com-ar');
 }
 
+/** Copia o quadro atual da live (não da câmera) como imagem. */
+async function copiarQuadroTela(box) {
+  try {
+    const src = box._visor?.canvas || box._video;
+    const w = src.videoWidth || src.width, h = src.videoHeight || src.height;
+    if (!w || !h) throw new Error('sem quadro');
+    const c = new OffscreenCanvas(w, h); c.getContext('2d').drawImage(src, 0, 0, w, h);
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': await c.convertToBlob({ type: 'image/png' }) })]);
+    aviso('Imagem copiada.', 'ok');
+  } catch (e) { aviso('Não foi possível copiar.', true); registrar('aviso', 'copiar quadro: ' + e); }
+}
+function menuTela(pos, box) {
+  UI.abrirMenu(pos, [
+    { texto: 'Copiar imagem', icone: icone('copiar'), acao: () => copiarQuadroTela(box) },
+    { texto: 'Tela cheia', icone: icone('telaCheia'), acao: () => alternarTelaCheia(box) },
+  ]);
+}
+
 /** Põe os botões de foco, flutuante, destacar, ocultar e tela cheia numa tela recém-criada. */
 function enfeitarTela(box, k) {
   box._chave = k;

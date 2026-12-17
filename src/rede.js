@@ -128,6 +128,7 @@ async function iniciar() {
   eu.micVol = Math.min(200, Math.max(0, Number(eu.micVol) || 100));
   eu.sens = Math.min(-10, Math.max(-90, Number(eu.sens) || -60));
   if (!STATUS[eu.status]) eu.status = 'disp';
+  if (typeof eu.statusAte !== 'number') delete eu.statusAte;
   if (!fotoValida(eu.grupoFoto)) eu.grupoFoto = null;
   eu.volSons = Number.isFinite(+eu.volSons) ? Math.min(100, Math.max(0, +eu.volSons)) : 60;
   eu.sonsDesligados = Array.isArray(eu.sonsDesligados) ? eu.sonsDesligados.filter((k) => GRUPOS_SOM.some(([g]) => g === k)) : [];
@@ -211,6 +212,8 @@ async function iniciar() {
 
 /** "Ausente" sozinho depois de um tempo sem mexer no PC; volta quando mexe. */
 async function verAusente() {
+  if (eu.statusAte && Date.now() >= eu.statusAte) definirStatus('disp'); // o tempo do status acabou
+  if (typeof verLembretes === 'function') verLembretes();
   const ms = await invoke('ocioso').catch(() => 0);
   const aus = ms > AUSENTE_MIN * 60000;
   if (aus === st.ausenteAuto) return;
@@ -219,9 +222,36 @@ async function verAusente() {
   renderEu();
 }
 
-function definirStatus(s) {
-  if (!STATUS[s] || s === eu.status) return;
+Object.assign(ICONES, {
+  sino: '<path class="d" d="M6 10a6 6 0 0 1 12 0c0 4.2 1.6 5.8 2.5 6.5H3.5C4.4 15.8 6 14.2 6 10Z"/><path d="M6 10a6 6 0 0 1 12 0c0 4.2 1.6 5.8 2.5 6.5H3.5C4.4 15.8 6 14.2 6 10Z"/><path d="M10 19.5a2 2 0 0 0 4 0"/>',
+});
+/** "Avisar quando ficar online" (como o MSN): a lista fica no perfil. */
+const avisaOnline = (id) => Array.isArray(eu.avisarOnline) && eu.avisarOnline.includes(id);
+function alternarAvisoOnline(id) {
+  const l = Array.isArray(eu.avisarOnline) ? eu.avisarOnline.filter(idOk) : [];
+  eu.avisarOnline = l.includes(id) ? l.filter((x) => x !== id) : [...l, id].slice(-50);
+  salvarEmBreve();
+}
+function itemAvisoOnline(id) {
+  if (!idOk(id) || id === eu.id) return null;
+  return { texto: 'Avisar quando ficar online', icone: icone('sino'), marcado: avisaOnline(id), acao: () => alternarAvisoOnline(id) };
+}
+function avisarSeOnline(p) {
+  if (!avisaOnline(p.id) || ocupado()) return;
+  // conexão que cai e volta em seguida não avisa de novo
+  st.avisouOnline ||= new Map();
+  if (Date.now() - (st.avisouOnline.get(p.id) || 0) < 10 * 60e3) return;
+  st.avisouOnline.set(p.id, Date.now());
+  som('chegou');
+  aviso(`${p.nome} ficou online.`, 'ok');
+  if (!janelaAtiva()) avisoMsn({ pessoa: p, titulo: p.nome, texto: eu.idioma === 'en' ? 'Is online' : 'Ficou online', alvo: convDm(p.id) });
+}
+
+/** ate: o status volta para Disponível nessa hora (0 = até mudar). */
+function definirStatus(s, ate = 0) {
+  if (!STATUS[s] || (s === eu.status && !ate && !eu.statusAte)) return;
   eu.status = s;
+  if (ate > Date.now()) eu.statusAte = ate; else delete eu.statusAte;
   salvarEmBreve();
   anunciar();
   render();
@@ -232,6 +262,7 @@ function aoClicarBandeja(id) {
   if (id === 'mic') $('btn-mic').click();
   else if (id === 'audio') alternarSurdo();
   else if (id?.startsWith('st-')) definirStatus(id.slice(3));
+  else if (id === 'sair-chamada' && st.sala) sairSala();
   sincronizarBandeja(); // o menu marca sozinho ao clicar; volta para o estado real
 }
 
@@ -596,6 +627,8 @@ function aoReceberPresenca({ ip, dados: d }) {
   if (d.teste && typeof lembrarChave === 'function') lembrarChave(d.id, p.pk, null); // cópias de teste: só na memória
   if (!st.presenca.size) performance.mark('1o-online');
   st.presenca.set(d.id, p);
+  // avisar quando ficar online: chegou agora (não na abertura do app) ou saiu do Invisível; quem está invisível não aparece
+  if (!d.teste && p.status !== 'inv' && (antes ? antes.status === 'inv' : p.chegou)) avisarSeOnline(p);
   verPacotes(d.xp, p);
   if (d.teste) esquecerTeste(d.id); else lembrarPessoa(p);
   if (d.vd && typeof d.vd === 'object' && !Array.isArray(d.vd)) lerTestemunho(d);

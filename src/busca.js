@@ -119,7 +119,17 @@ function abrirBuscaConversa(id, ancora) {
   const fechar = () => { p.classList.add('saindo'); setTimeout(() => p.remove(), 160); document.removeEventListener('pointerdown', fora, true); };
   const fora = (e) => { if (!p.contains(e.target) && e.target !== ancora && !ancora.contains(e.target)) fechar(); };
   document.addEventListener('pointerdown', fora, true);
-  inp.onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); fechar(); } else if (e.key === 'Enter') ul.querySelector('.busca-item')?.click(); };
+  inp.onkeydown = (e) => {
+    const itens = [...ul.querySelectorAll('.busca-item')], i = itens.findIndex((x) => x.classList.contains('sel'));
+    if (e.key === 'Escape') { e.stopPropagation(); fechar(); }
+    else if (e.key === 'Enter') (itens[i] || itens[0])?.click();
+    else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && itens.length) {
+      e.preventDefault();
+      const n = (i + (e.key === 'ArrowDown' ? 1 : i < 0 ? 0 : -1) + itens.length) % itens.length;
+      itens.forEach((x, j) => x.classList.toggle('sel', j === n));
+      itens[n].scrollIntoView({ block: 'nearest' });
+    }
+  };
   inp.oninput = () => {
     clearTimeout(t);
     const q = inp.value.trim(), minha = ++vez;

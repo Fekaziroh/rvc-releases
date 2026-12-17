@@ -19,6 +19,7 @@ Object.assign(ICONES, {
   relogio: '<circle class="d" cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="9.5"/><path d="M12 6.5V12l3.5 2"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   checks: '<path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
   clipe: '<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
   emoji: '<circle class="d" cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="9.5"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01M15 9h.01"/>',
   arquivo: '<path class="d" d="M14.5 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-12Z"/><path d="M14.5 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-12Z"/><path d="M14 2.5v4a1.5 1.5 0 0 0 1.5 1.5h4"/>',
@@ -107,7 +108,7 @@ function resumoMsg(m) {
   if (m.enq) return 'Enquete: ' + m.enq.perg;
   if (m.ev) return 'Evento: ' + m.ev.titulo;
   if (m.gk) return 'Chave do GIF';
-  if (m.txt) return semTokensEmoji(m.txt);
+  if (m.txt) return semFormatacao(semTokensEmoji(m.txt));
   const a = m.anexo;
   if (!a) return '';
   if (a.fig) return 'Figurinha';
@@ -549,9 +550,94 @@ function encaminharMsg(ancora, m) {
   for (const p of pessoasVisiveis()) if (!eu.dms[p.id]) itens.push({ texto: p.nome, icone: icone('pessoa'), acao: () => mandar(convDm(p.id)) });
   UI.abrirMenu(ancora instanceof Element ? { ancora } : ancora, itens);
 }
+// ------------------------------------------------------------ lembrar depois
+/** "Amanhã às 9h": de madrugada (antes das 5h) é o 9h de hoje, que é o amanhã de quem ainda não dormiu. */
+function amanha9() {
+  const d = new Date();
+  if (d.getHours() >= 5) d.setDate(d.getDate() + 1);
+  d.setHours(9, 0, 0, 0);
+  return d.getTime();
+}
+/** Lembrete de uma mensagem: na hora marcada, um aviso que abre a conversa. Fica no perfil (com o app fechado, avisa ao abrir). */
+function lembretesValidos() {
+  return Array.isArray(eu.lembretes) ? eu.lembretes.filter((l) => l && typeof l.conv === 'string' && l.conv.length <= 80 && typeof l.id === 'string' && Number.isFinite(l.ate)) : [];
+}
+function menuLembrar(onde, conv, m) {
+  const em = (ms) => Date.now() + ms;
+  const amanha = amanha9();
+  const marcar = (ate) => {
+    eu.lembretes = [...lembretesValidos().filter((l) => !(l.conv === conv && l.id === m.id)), { conv, id: m.id, ate, txt: texto(resumoMsg(m), 80), de: m.de }].slice(-30);
+    salvarEmBreve();
+    aviso('Lembrete às ' + new Date(ate).toLocaleTimeString(eu.idioma === 'en' ? 'en-US' : 'pt-BR', { hour: '2-digit', minute: '2-digit' }) + '.', 'ok');
+  };
+  UI.abrirMenu(onde, [{ rotulo: 'Lembrar' }, { texto: '20 minutos', acao: () => marcar(em(20 * 60e3)) }, { texto: '1 hora', acao: () => marcar(em(60 * 60e3)) },
+    { texto: '3 horas', acao: () => marcar(em(3 * 60 * 60e3)) }, { texto: 'Amanhã às 9h', acao: () => marcar(amanha) }]);
+}
+// ------------------------------------------------------------ enviar mais tarde (botão direito no Enviar)
+function agendadasValidas() {
+  return Array.isArray(eu.agendadas) ? eu.agendadas.filter((a) => a && typeof a.conv === 'string' && a.conv.length <= 80 && typeof a.txt === 'string' && a.txt && Number.isFinite(a.ate)) : [];
+}
+function menuEnviarDepois(ancora, conv, campo, limpar) {
+  const minhas = agendadasValidas().filter((a) => a.conv === conv);
+  const t = campo.value.trim();
+  const hora = (ms) => new Date(ms).toLocaleTimeString(eu.idioma === 'en' ? 'en-US' : 'pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const agendar = (ate) => {
+    eu.agendadas = [...agendadasValidas(), { conv, txt: t.slice(0, MAX_TEXTO), ate, id: crypto.randomUUID().slice(0, 12) }].slice(-20);
+    salvarEmBreve(); limpar(); marcarAgendadas();
+    aviso('Vai às ' + hora(ate) + '.', 'ok');
+  };
+  const amanha = amanha9();
+  const itens = [];
+  if (t) itens.push({ rotulo: 'Enviar mais tarde' }, { texto: '30 minutos', acao: () => agendar(Date.now() + 30 * 60e3) }, { texto: '1 hora', acao: () => agendar(Date.now() + 60 * 60e3) },
+    { texto: '3 horas', acao: () => agendar(Date.now() + 3 * 60 * 60e3) }, { texto: 'Amanhã às 9h', acao: () => agendar(amanha) });
+  if (minhas.length) {
+    if (itens.length) itens.push('-');
+    itens.push({ rotulo: 'Agendadas' }, ...minhas.map((a) => ({ texto: hora(a.ate) + ' · ' + a.txt.slice(0, 40), icone: icone('fechar'),
+      acao: () => { eu.agendadas = agendadasValidas().filter((x) => x.id !== a.id); salvarEmBreve(); marcarAgendadas(); if (!campo.value) { campo.value = a.txt; campo.dispatchEvent(new Event('input')); } aviso('Agendamento cancelado.'); } })));
+  }
+  if (!itens.length) itens.push({ rotulo: 'Escreva algo para enviar mais tarde' });
+  UI.abrirMenu({ ancora }, itens);
+}
+/** O Enviar ganha um reloginho quando a conversa tem mensagem agendada. */
+function marcarAgendadas() {
+  const l = agendadasValidas();
+  for (const box of document.querySelectorAll('.conversa')) box._enviar?.classList.toggle('tem-agendada', !!box._conv && l.some((a) => a.conv === box._conv));
+}
+function verAgendadas() {
+  const l = agendadasValidas(), agora = Date.now();
+  const venceu = l.filter((a) => a.ate <= agora);
+  if (!venceu.length) return;
+  eu.agendadas = l.filter((a) => a.ate > agora);
+  salvarEmBreve(); marcarAgendadas();
+  for (const a of venceu) enviarMsg(a.conv, a.txt).catch((e) => registrar('aviso', 'agendada: ' + e));
+}
+
+/** Chamado a cada 15 s (rede.js): os lembretes que venceram. */
+function verLembretes() {
+  verAgendadas(); verSilencios();
+  const l = lembretesValidos(), agora = Date.now();
+  const venceu = l.filter((x) => x.ate <= agora);
+  if (!venceu.length) return;
+  eu.lembretes = l.filter((x) => x.ate > agora);
+  salvarEmBreve();
+  for (const x of venceu) {
+    const quem = x.de === eu.id ? { nome: eu.nome, cor: eu.cor } : st.presenca.get(x.de) || eu.conhecidos[x.de] || {};
+    som('chegou');
+    aviso('Lembrete: ' + (x.txt || 'mensagem'), 'ok');
+    avisoMsn({ pessoa: { ...quem, id: x.de }, titulo: eu.idioma === 'en' ? 'Reminder' : 'Lembrete', texto: x.txt || '', alvo: x.conv + '#msg=' + x.id });
+    invoke('piscar_barra').catch(() => {});
+  }
+}
+
+/** Mensagem de um canal ou grupo: abre a conversa privada com quem mandou, já respondendo a ela. */
+async function responderEmParticular(m) {
+  await abrirDm(m.de);
+  const box = $('conversa-dm');
+  if (box?._conv === convDm(m.de)) responderMsg(box, m);
+}
 /** Responder: guarda a mensagem no painel e mostra a faixa "Respondendo a ..." em cima do campo. */
 function responderMsg(box, m) {
-  box._resp = { id: m.id, nome: m.de === eu.id ? eu.nome : st.presenca.get(m.de)?.nome || m.nome, txt: semTokensEmoji(m.txt || (m.anexo ? m.anexo.original : '')).slice(0, 120) };
+  box._resp = { id: m.id, nome: m.de === eu.id ? eu.nome : st.presenca.get(m.de)?.nome || m.nome, txt: semFormatacao(semTokensEmoji(m.txt || (m.anexo ? m.anexo.original : ''))).slice(0, 120) };
   renderResposta(box);
   box._campo.focus();
 }
@@ -617,18 +703,29 @@ function irParaMsg(box, msgId) {
   alvo.classList.remove('destacada'); void alvo.offsetWidth; alvo.classList.add('destacada');
 }
 
+/** As reações rápidas: as que você mais usou por último na frente, completando com as de sempre. */
+const REACOES_PADRAO = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
+function reacoesRapidas() {
+  const rec = Array.isArray(eu.reacRec) ? eu.reacRec.filter((x) => typeof x === 'string' && x.length <= 16) : [];
+  return [...new Set([...rec, ...REACOES_PADRAO])].slice(0, 6);
+}
+function lembrarReacao(e) {
+  if (typeof e !== 'string' || !e || e.length > 16) return;
+  eu.reacRec = [e, ...(Array.isArray(eu.reacRec) ? eu.reacRec : []).filter((x) => x !== e)].slice(0, 6);
+  salvarEmBreve();
+}
 /** Escolher uma reação: as rápidas e o seletor completo. */
 function escolherReacao(ancora, id, m) {
-  const rapidas = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
+  const rapidas = reacoesRapidas();
   const linha = el('div', 'reacoes-rapidas');
-  for (const e of rapidas) { const b = el('button', 'emoji-b', e); b.type = 'button'; b.onclick = () => { UI.fecharMenu(); reagir(id, m, e); }; linha.append(b); }
+  for (const e of rapidas) { const b = el('button', 'emoji-b', e); b.type = 'button'; b.onclick = () => { UI.fecharMenu(); lembrarReacao(e); reagir(id, m, e); }; linha.append(b); }
   const mais = el('button', 'emoji-b mais', '+'); mais.type = 'button'; mais.title = 'Mais emojis';
   // o seletor completo escreve num campo escondido; cada emoji escolhido vira reação
   mais.onclick = () => {
     UI.fecharMenu();
     const campo = el('input'); campo.style.cssText = 'position:fixed;opacity:0;pointer-events:none;';
     document.body.append(campo);
-    campo.addEventListener('input', () => { if (campo.value) { reagir(id, m, campo.value); campo.remove(); fecharEmojis(); } });
+    campo.addEventListener('input', () => { if (campo.value) { lembrarReacao(campo.value); reagir(id, m, campo.value); campo.remove(); fecharEmojis(); } });
     abrirEmojis(ancora, campo);
   };
   linha.append(mais);
@@ -707,12 +804,13 @@ function avisarNova(id, m, p) {
     st.naoLidasSala.set(id, (st.naoLidasSala.get(id) || 0) + 1);
     if (mencionaEu(m.txt)) (st.mencoesSala ||= new Map()).set(id, (st.mencoesSala.get(id) || 0) + 1);
   }
-  // silenciada (essa conversa ou todas) ou ocupado: só o contador
-  if (ocupado() || eu.avisarMsgs === false || silenciada(id)) return;
+  // silenciada (essa conversa ou todas) ou ocupado: só o contador. Menção a você avisa mesmo na conversa silenciada
+  if (ocupado() || eu.avisarMsgs === false || (silenciada(id) && !mencionaEu(m.txt))) return;
   som('msg');
   if (!janelaAtiva()) {
     const corpo = resumoMsg(m);
     avisoMsn({ pessoa: p, titulo: id.startsWith('s:') ? nomeSala(id.slice(2)) : 'Nova mensagem', texto: corpo.slice(0, 140), alvo: id });
+    if (ehPriv(id) || mencionaEu(m.txt)) invoke('piscar_barra').catch(() => {}); // privada ou menção: pisca na barra de tarefas
   }
 }
 
@@ -777,16 +875,44 @@ listen('aviso-acao', (e) => {
   if (e.payload === 'atender') $('dlg-convite').close('sim');
   else if (e.payload === 'recusar') $('dlg-convite').close('nao');
 });
-listen('aviso-clicado', (e) => {
-  const alvo = String(e.payload || '');
-  if (ehPriv(alvo)) abrirDm(chavePriv(alvo));
-  else if (alvo.startsWith('s:')) abrirChatSala({ id: alvo.slice(2), nome: nomeSala(alvo.slice(2)) });
+listen('aviso-clicado', async (e) => {
+  // "conversa#msg=mensagem" (lembrete): abre e vai até a mensagem
+  const bruto = String(e.payload || ''), k = bruto.lastIndexOf('#msg=');
+  const [alvo, msgId] = k > 0 ? [bruto.slice(0, k), bruto.slice(k + 5)] : [bruto, ''];
+  if (ehPriv(alvo)) await abrirDm(chavePriv(alvo));
+  else if (alvo.startsWith('s:')) await abrirChatSala({ id: alvo.slice(2), nome: nomeSala(alvo.slice(2)) });
+  else return;
+  if (!msgId) return;
+  setTimeout(() => {
+    const box = [...document.querySelectorAll('.conversa')].find((b) => b._conv === alvo && b._msgs);
+    if (box) irParaMsg(box, msgId);
+  }, 350);
 });
 
 // ------------------------------------------------------------ silenciar e contador de não lidas (barra de tarefas e bandeja)
-const silenciada = (id) => (eu.silenciadas || []).includes(id);
-function alternarSilenciarConv(id) {
-  eu.silenciadas = silenciada(id) ? eu.silenciadas.filter((x) => x !== id) : [...(eu.silenciadas || []), id].slice(-100);
+const silenciada = (id) => (eu.silenciadas || []).includes(id) && !(eu.silAte?.[id] <= Date.now());
+/** Silêncio com hora para acabar: tira da lista quando passa (a cada 15 s, junto dos lembretes). */
+function verSilencios() {
+  const a = eu.silAte;
+  if (!a || typeof a !== 'object') return;
+  const fim = Object.keys(a).filter((k) => !(a[k] > Date.now()));
+  if (!fim.length) return;
+  eu.silenciadas = (eu.silenciadas || []).filter((x) => !fim.includes(x));
+  for (const k of fim) delete a[k];
+  salvarEmBreve(); atualizarAvisos(true); renderConversas();
+}
+function alternarSilenciarConv(id, ate) {
+  if (!silenciada(id) && ate === undefined) {
+    // silenciar: por quanto tempo (abre onde estava o item do menu)
+    const am = amanha9() - 3600e3;
+    return UI.abrirMenu(UI.posItem(), [{ rotulo: 'Silenciar' }, { texto: '1 hora', acao: () => alternarSilenciarConv(id, Date.now() + 60 * 60e3) },
+      { texto: '8 horas', acao: () => alternarSilenciarConv(id, Date.now() + 8 * 60 * 60e3) }, { texto: 'Até amanhã', acao: () => alternarSilenciarConv(id, am) },
+      { texto: 'Até eu mudar', acao: () => alternarSilenciarConv(id, 0) }]);
+  }
+  const l = (eu.silenciadas || []).filter((x) => x !== id);
+  eu.silAte = Object.fromEntries(Object.entries(eu.silAte && typeof eu.silAte === 'object' ? eu.silAte : {}).filter(([k, v]) => k !== id && l.includes(k) && Number.isFinite(v)));
+  if (silenciada(id)) eu.silenciadas = l;
+  else { eu.silenciadas = [...l, id].slice(-100); if (ate > Date.now()) eu.silAte[id] = ate; }
   salvarEmBreve();
   atualizarAvisos(true);
   renderConversas();
@@ -796,7 +922,7 @@ function totalNaoLidas() {
   let n = 0;
   for (const [id, d] of Object.entries(eu.dms)) if (!silenciada(convDm(id))) n += d.nl || 0;
   const visiveis = new Set([...salasVisiveis().map((s) => 's:' + s.id), 's:' + st.sala]);
-  for (const [id, x] of st.naoLidasSala || []) if (!silenciada(id) && visiveis.has(id)) n += x;
+  for (const [id, x] of st.naoLidasSala || []) if (visiveis.has(id)) n += silenciada(id) ? st.mencoesSala?.get(id) || 0 : x; // silenciada: só as menções
   return n;
 }
 let avisosAtuais = -1, iconeBandeja = null;
@@ -955,12 +1081,22 @@ function renderListaConversas() {
     }
     const cab = el('div', 'cab'); cab.append(el('span', 'nome', d.nome));
     if (d.fixa) { const f = el('span', 'conv-fixa'); f.append(icone('fixar')); f.dataset.dica = 'Fixada'; cab.append(f); }
+    if (silenciada(convDm(id))) {
+      const s = el('span', 'conv-mudo'); s.append(icone('somPcOff'));
+      const ate = eu.silAte?.[convDm(id)];
+      s.dataset.dica = ate ? 'Silenciada|Até ' + new Date(ate).toLocaleTimeString(eu.idioma === 'en' ? 'en-US' : 'pt-BR', { hour: '2-digit', minute: '2-digit' }) : 'Silenciada';
+      cab.append(s);
+    }
     if (d.ts) { const q = el('span', 'quando', quandoLista(d.ts)); q.dataset.dica = dataCompleta(d.ts); cab.append(q); }
     info.append(cab, ult);
     item.append(w, info);
     { const c = contador('dm:' + id, d.nl || 0); if (c) item.append(c); }
     item.onclick = () => abrirDm(id);
-    item.onkeydown = (e) => { if (e.key === 'Enter') abrirDm(id); };
+    item.onkeydown = (e) => {
+      if (e.target !== item) return;
+      if (e.key === 'Enter') abrirDm(id);
+      else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { e.preventDefault(); const r = item.getBoundingClientRect(); menuPessoa({ x: r.left + 24, y: r.bottom }, id, item); }
+    };
     return item;
   }));
 }
@@ -1244,6 +1380,23 @@ function montarPainel(box) {
     }
     if (!pend.length) enviarMsg(conv, t, null, resp ? { resp } : {});
   };
+  // Ctrl+B / Ctrl+I / Ctrl+U: negrito, itálico e sublinhado em volta do que está selecionado
+  campo.addEventListener('keydown', (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+    const marca = { b: '**', i: '*', u: '__' }[e.key.toLowerCase()];
+    if (!marca) return;
+    e.preventDefault();
+    const { selectionStart: a, selectionEnd: b } = campo, sel = campo.value.slice(a, b);
+    // já está marcado: tira
+    if (campo.value.slice(a - marca.length, a) === marca && campo.value.slice(b, b + marca.length) === marca) {
+      campo.setRangeText(sel, a - marca.length, b + marca.length, 'select');
+    } else {
+      campo.setRangeText(marca + sel + marca, a, b, 'end');
+      if (!sel) campo.selectionStart = campo.selectionEnd = a + marca.length;
+      else { campo.selectionStart = a + marca.length; campo.selectionEnd = b + marca.length; }
+    }
+    campo.dispatchEvent(new Event('input'));
+  });
   // ↑ com o campo vazio: edita a sua última mensagem
   campo.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowUp' || campo.value || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || box._pend.length) return;
@@ -1270,6 +1423,7 @@ function montarPainel(box) {
   };
   const ajustarAltura = () => { campo.style.height = 'auto'; campo.style.height = Math.min(140, campo.scrollHeight) + 'px'; };
   ligarMencoes(campo, box, () => id());
+  ligarEmojiRapido(campo, box, () => id());
   campo.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.defaultPrevented) { e.preventDefault(); mandar(); } });
   const mostrarConta = () => {
     const v = contaDoTexto(campo.value);
@@ -1289,9 +1443,23 @@ function montarPainel(box) {
   });
   campo.addEventListener('paste', (e) => {
     const arquivos = [...(e.clipboardData?.files || [])];
-    if (arquivos.length) { e.preventDefault(); adicionarPendentes(box, arquivos); }
+    if (arquivos.length) { e.preventDefault(); adicionarPendentes(box, arquivos); return; }
+    // texto maior que o limite: vai como arquivo, em vez de ser cortado sem aviso
+    const t = e.clipboardData?.getData('text/plain') || '';
+    if (t.length > 200 && campo.value.length - (campo.selectionEnd - campo.selectionStart) + t.length > MAX_TEXTO) {
+      e.preventDefault();
+      adicionarPendentes(box, [new File([t], nomeComData('Mensagem', 'txt'), { type: 'text/plain' })]);
+      aviso('Texto longo vai como arquivo.');
+    }
   });
   enviar.onclick = mandar;
+  enviar.oncontextmenu = (e) => {
+    e.preventDefault();
+    if (box._pend.length) return aviso('Só texto pode ser agendado.');
+    menuEnviarDepois(enviar, id(), campo, () => { campo.value = ''; ajustarAltura(); conta.classList.add('oculto'); guardarRascunho(id(), ''); });
+  };
+  enviar.removeAttribute('title'); enviar.dataset.dica = 'Enviar|Botão direito: enviar mais tarde';
+  box._enviar = enviar;
   anexar.onclick = () => menuClipe(anexar, arq, id());
   // pelo clipe também passa pela faixa de confirmação (com legenda), como colar e arrastar; documento vai direto
   arq.onchange = () => { if (arq._doc) for (const f of arq.files) mandarArquivo(id(), f, null, { doc: true }); else adicionarPendentes(box, [...arq.files]); arq.value = ''; };
@@ -1532,7 +1700,60 @@ function ligarMencoes(campo, box, conv) {
     const gente = id?.startsWith('g:') ? outrosDoGrupo(id).map((x) => st.presenca.get(x) || { id: x, ...eu.conhecidos[x] })
       : id?.startsWith('p:') ? [st.presenca.get(id.slice(2)) || { id: id.slice(2), ...eu.conhecidos[id.slice(2)] }]
       : [...st.presenca.values(), ...Object.entries(eu.conhecidos).filter(([k]) => !st.presenca.has(k)).map(([k, v]) => ({ id: k, ...v }))];
-    opcoes = gente.filter((p) => p?.nome && (sem(p.nome).startsWith(q) || sem(p.nome).includes(' ' + q) || (tagDe(p.id) || '').startsWith(q))).slice(0, 6);
+    // quem escreveu por último nesta conversa vem primeiro, depois quem está online
+    const ult = new Map(), msgs = convs.get(id)?.msgs || [];
+    for (let i = msgs.length - 1, n = 0; i >= 0 && n < 300; i--, n++) if (!ult.has(msgs[i].de)) ult.set(msgs[i].de, ult.size);
+    const ordem = (p) => (ult.has(p.id) ? ult.get(p.id) : 1e3) + (st.presenca.has(p.id) ? 0 : 1e4);
+    opcoes = gente.filter((p) => p?.nome && p.id !== eu.id && (sem(p.nome).startsWith(q) || sem(p.nome).includes(' ' + q) || (tagDe(p.id) || '').startsWith(q)))
+      .sort((a, b) => ordem(a) - ordem(b)).slice(0, 6);
+    sel = 0; desenhar();
+  });
+  campo.addEventListener('keydown', (e) => {
+    if (lista.classList.contains('oculto')) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + opcoes.length) % opcoes.length; desenhar(); }
+    else if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); escolher(sel); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fechar(); }
+  });
+  campo.addEventListener('blur', () => setTimeout(fechar, 120));
+}
+
+/** ":nome" no campo: até 8 emojis que batem, escolhidos com Tab/Enter ou clique (como no painel, pelo nome em português). */
+function ligarEmojiRapido(campo, box, conv) {
+  const lista = el('div', 'mencoes emoji-rapido oculto');
+  lista.setAttribute('role', 'listbox');
+  box.append(lista);
+  let opcoes = [], sel = 0, inicio = -1;
+  const fechar = () => { lista.classList.add('oculto'); opcoes = []; inicio = -1; };
+  const desenhar = () => {
+    lista.replaceChildren(...opcoes.map((e, i) => {
+      const b = el('button', 'mencao-op emoji-op' + (i === sel ? ' sel' : '')); b.type = 'button';
+      if (e.n) { const v = el('span', 'emoji-op-e'); v.append(imgEmojiSrv(e.n, e.a)); b.append(v, el('span', '', ':' + e.n + ':')); }
+      else b.append(el('span', 'emoji-op-e', e), el('span', '', EMOJI_NOMES.get(e).split(' ').slice(0, 2).join(' ')));
+      b.onmousedown = (ev) => { ev.preventDefault(); escolher(i); };
+      return b;
+    }));
+    lista.classList.toggle('oculto', !opcoes.length);
+  };
+  const escolher = (i) => {
+    const e = opcoes[i]; if (!e || inicio < 0) return;
+    campo.setRangeText(e.n ? `:${e.n}: ` : e, inicio, campo.selectionStart, 'end');
+    fechar();
+    campo.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  campo.addEventListener('input', () => {
+    const m = campo.value.slice(0, campo.selectionStart).match(/(^|\s):([\p{L}\p{N}_]{2,24})$/u);
+    if (!m) { fechar(); return; }
+    inicio = campo.selectionStart - m[2].length - 1;
+    const q = semAcento(m[2]);
+    const primeiro = [], resto = [];
+    for (const [e, nomes] of EMOJI_NOMES) {
+      const ps = semAcento(nomes).split(' ');
+      if (ps[0].startsWith(q)) primeiro.push(e); else if (ps.some((p) => p.startsWith(q))) resto.push(e);
+      if (primeiro.length >= 8) break;
+    }
+    let srv = [];
+    try { const c = conv(); srv = c ? emojisPara(srvDaConv(c)).filter((x) => x.n.startsWith(q)) : []; } catch { /* sem servidor */ }
+    opcoes = [...srv, ...primeiro, ...resto].slice(0, 8);
     sel = 0; desenhar();
   });
   campo.addEventListener('keydown', (e) => {
@@ -1556,6 +1777,7 @@ function desenharPainel(box, id) {
   montarPainel(box);
   const trocou = box._conv !== id;
   box._conv = id;
+  marcarAgendadas();
   // cada conversa guarda o que estava sendo escrito nela
   const campo = box.querySelector('.escrever textarea');
   if (trocou && campo) { if (box._conv0) guardarRascunho(box._conv0, campo.value); campo.value = rascunho(id); campo.dispatchEvent(new Event('input')); }
@@ -1737,7 +1959,7 @@ function desenharMsg(m, cont, id, proxima, fim = true) {
   if (m.resp && !m.apagada) {
     // trecho da mensagem respondida; clicar leva até ela
     const q = el('button', 'citacao'); q.type = 'button';
-    q.append(el('b', '', m.resp.nome), el('span', '', m.resp.txt || 'mensagem'));
+    q.append(el('b', '', m.resp.nome), el('span', '', semFormatacao(m.resp.txt || '') || 'mensagem'));
     q.onclick = () => irParaMsg(d.closest('.conversa'), m.resp.id);
     corpo.append(q);
   }
@@ -1747,7 +1969,7 @@ function desenharMsg(m, cont, id, proxima, fim = true) {
   if (m.txt && !m.enq && !m.ev && !m.gk) { // enquete, evento e chave do GIF: o texto é só a reserva para versão antiga
     const p = textoComLinks(m.txt, m.de);
     if (p._mencionouVoce && !minha) d.classList.add('menciona-voce');
-    if (m.ed) { const e = el('span', 'editada', '(editada)'); e.title = dataCompleta(m.ed); p.append(e); }
+    if (m.ed) { const e = el('span', 'editada', eu.idioma === 'en' ? '(edited)' : '(editada)'); e.title = dataCompleta(m.ed); p.append(e); }
     corpo.append(p);
     const prev = typeof desenharPrevia === 'function' ? desenharPrevia(m.txt) : null;
     if (prev) corpo.append(prev);
@@ -1767,9 +1989,11 @@ function desenharMsg(m, cont, id, proxima, fim = true) {
     const itensMais = () => {
       const itens = [
         { texto: 'Responder', icone: icone('responder'), acao: () => responderMsg(d.closest('.conversa'), m) },
+        !minha && !id.startsWith('p:') && idOk(m.de) && (st.presenca.has(m.de) || eu.conhecidos[m.de] || eu.dms[m.de]) && { texto: 'Responder em particular', icone: icone('balao'), acao: () => responderEmParticular(m) },
         { texto: 'Encaminhar', icone: icone('encaminhar'), acao: () => encaminharMsg(mais, m) },
         { texto: m.fix ? 'Desafixar' : 'Fixar', icone: icone('fixar'), acao: () => fixarMsg(id, m) },
       ];
+      if (!m.ev) itens.push({ texto: 'Lembrar depois', icone: icone('relogio'), acao: () => menuLembrar({ ancora: d }, id, m) });
       if (m.txt && !m.enq && !m.ev) itens.push({ texto: 'Copiar texto', icone: icone('copiar'), acao: () => navigator.clipboard.writeText(m.txt).then(() => aviso('Copiado.', 'ok')).catch(() => {}) });
       if (minha && m.txt && !m.enq && !m.ev) itens.push({ texto: 'Editar', icone: icone('lapis'), acao: () => editarNaTela(d, id, m) });
       if (minha && !m.ev && dadosRecibo(m, id)) itens.push({ texto: 'Dados da mensagem', icone: icone('checks'), acao: () => dadosDaMensagem(mais, id, m) });
@@ -1961,7 +2185,7 @@ function reenviarMsg(m, id) {
   renderConversas(); renderListaConversas();
 }
 
-const RE_LINK = /\bhttps?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]]/gi;
+const RE_LINK = /\bhttps?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]*~|]/gi; // não termina em * ~ | (fim de **negrito** em volta do link)
 /** Nomes que podem ser mencionados com @ (online, quem já passou pelo grupo e você), maiores primeiro. */
 function nomesMencionaveis() {
   const s = new Set([eu.nome, ...[...st.presenca.values()].map((p) => p.nome), ...Object.values(eu.conhecidos).map((c) => c.nome), ...Object.keys(eu.tags)].filter(Boolean));
@@ -1984,13 +2208,18 @@ function mencionaEu(t) {
   const meus = [eu.nome, minhaTag()].filter(Boolean).map(escRe);
   return meus.length > 0 && typeof t === 'string' && t.includes('@') && new RegExp('@(' + meus.join('|') + ')(?![\\p{L}\\p{N}_.])', 'iu').test(t);
 }
-/** Salas com mensagem não lida (e com menção a você), fora as silenciadas. */
+/** Salas com mensagem não lida (fora as silenciadas) e com menção a você (todas). */
 function avisosSalas(srv = st.srv) {
   const v = st.srv; st.srv = srv;
   let visiveis;
   try { visiveis = new Set([...salasVisiveis().map((s) => 's:' + s.id), ...(srv === (st.salaSrv || 'geral') ? ['s:' + st.sala] : [])]); } finally { st.srv = v; }
   let nl = 0, mencoes = 0;
-  for (const [id, x] of st.naoLidasSala || []) if (!silenciada(id) && visiveis.has(id)) { nl += x; mencoes += st.mencoesSala?.get(id) || 0; }
+  for (const [id, x] of st.naoLidasSala || []) {
+    if (!visiveis.has(id)) continue;
+    const men = st.mencoesSala?.get(id) || 0;
+    if (!silenciada(id)) nl += x;
+    mencoes += men; // menção conta mesmo na silenciada
+  }
   return { nl, mencoes };
 }
 const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -2011,20 +2240,79 @@ function textoComMencoes(p, t) {
   }
   if (i < t.length) p.append(t.slice(i));
 }
+// ------------------------------------------------------------ formatação: **negrito**, *itálico*, __sublinhado__, ~~riscado~~, `código`, ||spoiler||
+const RE_FMT = /```(?:[\w+#-]{0,15}\n)?(?<bloco>[\s\S]+?)```|`(?<cod>[^`\n]+)`|\|\|(?<spoiler>[\s\S]+?)\|\||\*\*\*(?!\s)(?<ni>[\s\S]+?)\*\*\*|\*\*(?!\s)(?<n>[\s\S]+?)\*\*|__(?!\s)(?<u>[\s\S]+?)__|~~(?!\s)(?<s>[\s\S]+?)~~|(?<![\p{L}\p{N}*\\])\*(?![\s*])(?<i>[^*\n]*?[\p{L}\p{N}][^*\n]*?)(?<!\s)\*(?![\p{L}\p{N}*])|(?<![\p{L}\p{N}_\\])_(?![\s_])(?<i2>[^_\n]*?[\p{L}\p{N}][^_\n]*?)(?<!\s)_(?![\p{L}\p{N}_])/gu;
+/** Monta o texto com a formatação (sempre com textContent; o que sobra vai para `folha`). Até 4 níveis um dentro do outro. */
+function formatar(dest, t, folha, nivel = 0) {
+  if (nivel > 4 || !/[`|*_~]/.test(t)) { folha(dest, t); return; }
+  // marca que cai dentro de um endereço (um _ ou * no link) não é formatação
+  const links = t.includes('://') ? [...t.matchAll(RE_LINK)].map((l) => [l.index, l.index + l[0].length]) : [];
+  const noLink = (k) => links.some(([a, b]) => k > a && k < b);
+  let i = 0;
+  for (const m of t.matchAll(RE_FMT)) {
+    if (m.index < i || noLink(m.index) || noLink(m.index + m[0].length - 1)) continue;
+    if (m.index > i) folha(dest, t.slice(i, m.index));
+    i = m.index + m[0].length;
+    const g = m.groups;
+    if (g.bloco != null) {
+      const cx = el('div', 'cod-caixa'), pre = el('pre', 'cod-bloco'), cp = botaoIcone('copiar', 'Copiar');
+      pre.textContent = g.bloco.replace(/^\n+|\n+$/g, '');
+      cp.classList.add('cod-copiar');
+      cp.onclick = (e) => { e.stopPropagation(); navigator.clipboard.writeText(pre.textContent).then(() => aviso('Copiado.', 'ok')).catch(() => {}); };
+      cx.append(pre, cp); dest.append(cx); continue;
+    }
+    if (g.cod != null) { dest.append(el('code', 'cod', g.cod)); continue; }
+    if (g.spoiler != null) {
+      const sp = el('span', 'spoiler'); sp.tabIndex = 0; sp.dataset.dica = 'Spoiler';
+      const revelar = (e) => { if (sp.classList.contains('visto')) return; e.stopPropagation(); e.preventDefault(); sp.classList.add('visto'); delete sp.dataset.dica; sp.removeAttribute('tabindex'); };
+      sp.addEventListener('click', revelar, true);
+      sp.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') revelar(e); };
+      formatar(sp, g.spoiler, folha, nivel + 1); dest.append(sp); continue;
+    }
+    if (g.ni != null) { const b = el('strong'), e = el('em'); formatar(e, g.ni, folha, nivel + 1); b.append(e); dest.append(b); continue; }
+    const [tag, dentro] = g.n != null ? ['strong', g.n] : g.u != null ? ['u', g.u] : g.s != null ? ['s', g.s] : ['em', g.i ?? g.i2];
+    const e = el(tag); formatar(e, dentro, folha, nivel + 1); dest.append(e);
+  }
+  if (i < t.length) folha(dest, t.slice(i));
+}
+/** O texto sem as marcas de formatação (prévia da lista, aviso no canto). */
+function semFormatacao(t) {
+  if (/^> /m.test(t)) t = t.replace(/^> /gm, '');
+  if (!/[`|*_~]/.test(t)) return t;
+  return t.replace(RE_FMT, (...a) => { const g = a.at(-1); return g.spoiler != null ? '▒▒▒' : g.bloco ?? g.cod ?? g.ni ?? g.n ?? g.u ?? g.s ?? g.i ?? g.i2 ?? a[0]; });
+}
 function textoComLinks(t, de) {
   const p = el('p');
-  let i = 0, emj = 0;
+  let emj = 0;
   // emojis do servidor (<:nome:arquivo>) viram imagem; o resto segue para menções
-  const pedaco = (x) => { emj += textoComEmojisSrv(p, x, textoComMencoes, de); };
-  for (const m of t.matchAll(RE_LINK)) {
-    if (m.index > i) pedaco(t.slice(i, m.index));
-    const a = el('a', 'link', m[0]);
-    a.href = '#'; a.title = m[0];
-    a.onclick = (e) => { e.preventDefault(); invoke('abrir_url', { url: m[0] }).catch(() => {}); };
-    p.append(a);
-    i = m.index + m[0].length;
-  }
-  if (i < t.length) pedaco(t.slice(i));
+  const folha = (dest, x) => { emj += textoComEmojisSrv(dest, x, textoComMencoes, de); };
+  const comLinks = (dest, x) => {
+    let i = 0;
+    for (const m of x.matchAll(RE_LINK)) {
+      if (m.index > i) folha(dest, x.slice(i, m.index));
+      const a = el('a', 'link', m[0]);
+      a.href = '#'; a.title = m[0]; a._url = m[0];
+      a.onclick = (e) => { e.preventDefault(); invoke('abrir_url', { url: m[0] }).catch(() => {}); };
+      dest.append(a);
+      i = m.index + m[0].length;
+    }
+    if (i < x.length) folha(dest, x.slice(i));
+  };
+  // linhas que começam com "> " viram citação (fora de bloco de código)
+  if (/^> /m.test(t) && !t.includes('```')) {
+    const grupos = [];
+    for (const l of t.split('\n')) {
+      const q = l.startsWith('> ') || l === '>';
+      const g = grupos.at(-1);
+      if (g && g.q === q) g.l.push(q ? l.slice(2) : l); else grupos.push({ q, l: [q ? l.slice(2) : l] });
+    }
+    for (const g of grupos) {
+      const txt = g.l.join('\n');
+      if (g.q) { const b = el('span', 'citacao'); formatar(b, txt, comLinks); p.append(b); }
+      else if (txt) formatar(p, txt, comLinks);
+    }
+  } else formatar(p, t, comLinks);
+  if (p.querySelector('.mencao.voce')) p._mencionouVoce = true; // a menção pode estar dentro de um negrito
   // só emojis (até 3): maiores, como nos apps de conversa
   const t2 = emj ? t.replace(RE_TOKEN_EMOJI, '\uE000') : t, n2 = [...t2.matchAll(/\p{Extended_Pictographic}|\uE000/gu)].length;
   if (/^(\p{Extended_Pictographic}|‍|️|\uE000|\s){1,12}$/u.test(t2) && n2 <= 3) p.classList.add('so-emoji');
@@ -2191,6 +2479,7 @@ function abrirImagem(a, m) {
     b(el('span', 'txt', '−'), 'Diminuir', () => zoomar(1 / 1.4)),
     b(el('span', 'txt', '+'), 'Aumentar', () => zoomar(1.4)),
     b(el('span', 'txt', '1:1'), 'Tamanho real', () => { zoom = Math.max(1, img.naturalWidth / img.clientWidth); dx = 0; dy = 0; aplicar(); }),
+    b('copiar', 'Copiar imagem (Ctrl+C)', () => copiarImagem(atual())),
     b('baixar', 'Salvar em Downloads', () => invoke('anexo_salvar', { nome: atual().nome, original: atual().original }).catch((e) => { aviso('Não foi possível concluir.', true); registrar('erro', String(e)); })),
     b('destacar', 'Abrir no Windows', () => invoke('anexo_abrir', { nome: atual().nome, pasta: false }).catch(() => {})),
     b('fechar', 'Fechar (Esc)', fecharImagem),
@@ -2206,6 +2495,7 @@ function abrirImagem(a, m) {
   // fechar clicando fora da imagem; roda do mouse dá zoom; arrastar move quando ampliada
   v.addEventListener('click', (e) => { if (e.target === v || e.target === palco) fecharImagem(); });
   v.addEventListener('wheel', (e) => { e.preventDefault(); zoomar(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX, e.clientY); }, { passive: false });
+  v.addEventListener('keydown', (e) => { if (e.ctrlKey && (e.key === 'c' || e.key === 'C') && !getSelection()?.toString()) { e.preventDefault(); copiarImagem(atual()); } });
   img.addEventListener('dblclick', (e) => zoomar(zoom > 1 ? 1 / zoom : 2.5, e.clientX, e.clientY));
   img.addEventListener('pointerdown', (e) => {
     if (zoom <= 1) return;
@@ -2227,9 +2517,24 @@ function abrirImagem(a, m) {
 }
 function fecharImagem() { document.querySelector('.ver-imagem')?._fechar(); }
 
+/** Copiar a imagem para colar em outro lugar (a área de transferência só aceita PNG). */
+async function copiarImagem(a) {
+  try {
+    const b = await (await fetch(urlAnexo(a.nome))).blob();
+    let png = b;
+    if (b.type !== 'image/png') {
+      const bmp = await createImageBitmap(b);
+      const c = new OffscreenCanvas(bmp.width, bmp.height); c.getContext('2d').drawImage(bmp, 0, 0); bmp.close();
+      png = await c.convertToBlob({ type: 'image/png' });
+    }
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+    aviso('Imagem copiada.', 'ok');
+  } catch (e) { aviso('Não foi possível copiar.', true); registrar('aviso', 'copiar imagem: ' + e); }
+}
 function menuAnexo(pos, a) {
   if (a.fig) return UI.abrirMenu(pos, [{ texto: 'Salvar nas figurinhas', icone: icone('figurinha'), acao: () => salvarFigurinha(a) }]);
   UI.abrirMenu(pos, [
+    a.mime?.startsWith('image/') && { texto: 'Copiar imagem', icone: icone('copiar'), acao: () => copiarImagem(a) },
     { texto: ehExecutavel(a.nome) ? 'Mostrar na pasta' : 'Abrir', acao: () => invoke('anexo_abrir', { nome: a.nome, pasta: ehExecutavel(a.nome) }).catch(() => {}) },
     { texto: 'Salvar em Downloads', icone: icone('baixar'), acao: () => invoke('anexo_salvar', { nome: a.nome, original: a.original }).catch((e) => { aviso('Não foi possível concluir.', true); registrar('erro', String(e)); }) },
   ]);
@@ -2284,9 +2589,18 @@ function playerAudio(url, tam) {
   else if ((tam || 0) < 8 * 1024 * 1024) calcularOnda(url).then((o) => { ondas.set(url, o); aplicarOnda(o); }).catch(() => {});
   au.onplay = () => { if (audioTocando && audioTocando !== au) audioTocando.pause(); audioTocando = au; iconeBtn(); cancelAnimationFrame(raf); laco(); };
   au.onpause = () => { iconeBtn(); cancelAnimationFrame(raf); pintar(); };
-  au.onended = () => { au.currentTime = 0; iconeBtn(); pintar(); };
+  au.onended = () => {
+    au.currentTime = 0; iconeBtn(); pintar();
+    // como no celular: o áudio logo abaixo (a próxima mensagem) toca em seguida, na mesma velocidade
+    let x = w.closest('.msg')?.nextElementSibling;
+    while (x && !x.matches('.msg')) x = x.nextElementSibling; // pula a linha do dia e a de novas
+    const prox = x?.querySelector('.player-audio');
+    if (prox?._au && prox._au.paused && !prox._au.currentTime) { prox._velocidade?.(au.playbackRate); prox._au.play().catch(() => {}); }
+  };
   btn.onclick = (e) => { e.stopPropagation(); if (au.paused) au.play().catch(() => {}); else au.pause(); };
   const velocidades = [1, 1.5, 2];
+  w._au = au;
+  w._velocidade = (v) => { if (!velocidades.includes(v)) return; au.playbackRate = v; vel.textContent = String(v).replace('.', ',') + '×'; };
   vel.onclick = (e) => { e.stopPropagation(); const v = velocidades[(velocidades.indexOf(au.playbackRate) + 1) % velocidades.length]; au.playbackRate = v; vel.textContent = String(v).replace('.', ',') + '×'; };
   // clicar ou arrastar na onda muda o ponto
   const irPara = (e) => { if (!dur) return; const r = onda.getBoundingClientRect(); au.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * dur; pintar(); };
@@ -2506,8 +2820,9 @@ function renderDigitando() {
     if (!ult) continue;
     const ate = digitando.get(convDm(item.dataset.id))?.get(item.dataset.id) || 0;
     const sim = ate > agora;
-    if (sim && !ult.classList.contains('digitando-lista')) { ult.dataset.antes = ult.textContent; ult.textContent = 'digitando…'; ult.classList.add('digitando-lista'); }
-    else if (!sim && ult.classList.contains('digitando-lista')) { ult.textContent = ult.dataset.antes || ''; ult.classList.remove('digitando-lista'); }
+    // guarda os nós (recibo, "Rascunho:") e não só o texto, para voltar como estava
+    if (sim && !ult.classList.contains('digitando-lista')) { ult._antes = [...ult.childNodes]; ult.textContent = eu.idioma === 'en' ? 'typing…' : 'digitando…'; ult.classList.add('digitando-lista'); }
+    else if (!sim && ult.classList.contains('digitando-lista')) { ult.replaceChildren(...(ult._antes || [])); ult.classList.remove('digitando-lista'); }
   }
 }
 
@@ -2536,6 +2851,29 @@ Object.assign(ICONES, {
 });
 $('btn-novo-grupo').append(icone('grupoMais'));
 $('btn-novo-grupo').onclick = () => abrirGrupoConversa();
+/** Marcar tudo como lido (Shift+Esc, ou botão direito em Conversas): privadas, grupos e canais com mensagem nova. */
+async function marcarTudoLido() {
+  const ids = [...Object.entries(eu.dms).filter(([, d]) => d.nl).map(([k]) => convDm(k)), ...[...(st.naoLidasSala || [])].filter(([, n]) => n > 0).map(([k]) => k)];
+  if (!ids.length) return aviso('Nada para marcar.');
+  for (const id of ids) { try { await carregarConv(id); marcarVistas(id); } catch {} }
+  for (const d of Object.values(eu.dms)) if (d.nl) d.nl = 0; // conversa que não abriu (sem histórico aqui)
+  st.naoLidasSala?.clear(); st.mencoesSala?.clear();
+  salvarEmBreve(); renderConversas();
+  aviso('Tudo marcado como lido.', 'ok');
+}
+/** Botão direito no servidor: os canais dele (os que estão à vista) ficam lidos. */
+async function marcarSrvLido(srv) {
+  const v = st.srv; st.srv = srv;
+  let ids;
+  try { ids = new Set([...salasVisiveis().map((x) => 's:' + x.id), ...(st.sala && srv === (st.salaSrv || 'geral') ? ['s:' + st.sala] : [])]); } finally { st.srv = v; }
+  const lidas = [...(st.naoLidasSala || [])].filter(([k, n]) => n > 0 && ids.has(k)).map(([k]) => k);
+  for (const id of lidas) { try { await carregarConv(id); marcarVistas(id); } catch {} st.naoLidasSala.delete(id); st.mencoesSala?.delete(id); }
+  renderConversas(); render();
+}
+$('topo-conversas').oncontextmenu = (e) => {
+  e.preventDefault();
+  UI.abrirMenu({ x: e.clientX, y: e.clientY }, [{ texto: 'Marcar tudo como lido', icone: icone('checks'), dica: 'Shift+Esc', acao: marcarTudoLido }]);
+};
 const MAX_GRUPO = 16;
 const idGrupoValido = (g) => typeof g === 'string' && /^[a-z0-9-]{8,40}$/.test(g);
 function membrosValidos(l, min = 2) {
@@ -2629,7 +2967,13 @@ async function sairDoGrupo(k) {
 }
 /** Item "Marcar como lida" do botão direito na lista de Conversas (só com não lidas). Avisa quem mandou, como abrir a conversa. */
 function itemMarcarLida(pessoa) {
-  if (!eu.dms[pessoa]?.nl) return null;
+  const d = eu.dms[pessoa];
+  if (!d) return null;
+  if (!d.nl) {
+    // marcar como não lida: volta o contador para 1 (some quando abrir a conversa de novo)
+    if (convVisivel() === convDm(pessoa)) return null;
+    return { texto: 'Marcar como não lida', icone: icone('balao'), acao: () => { d.nl = 1; salvarEmBreve(); renderConversas(); atualizarAvisos(); } };
+  }
   return { texto: 'Marcar como lida', icone: icone('checks'), acao: () => carregarConv(convDm(pessoa)).then(() => marcarVistas(convDm(pessoa))).catch(() => {}) };
 }
 function menuGrupo(pos, k) {

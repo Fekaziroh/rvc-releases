@@ -7,6 +7,7 @@ use tauri::{AppHandle, Emitter, Manager, Wry};
 pub struct Bandeja {
     mic: CheckMenuItem<Wry>,
     audio: CheckMenuItem<Wry>,
+    chamada: MenuItem<Wry>,
     status: Vec<(String, CheckMenuItem<Wry>)>,
 }
 
@@ -26,6 +27,7 @@ pub fn criar(app: &AppHandle) -> tauri::Result<Bandeja> {
     let abrir = MenuItem::with_id(app, "abrir", "Abrir o RVC!", true, None::<&str>)?;
     let mic = CheckMenuItem::with_id(app, "mic", "Silenciar microfone", true, false, None::<&str>)?;
     let audio = CheckMenuItem::with_id(app, "audio", "Silenciar áudio", true, false, None::<&str>)?;
+    let chamada = MenuItem::with_id(app, "sair-chamada", "Sair da chamada", false, None::<&str>)?;
     let mut status = Vec::new();
     for (id, nome) in STATUS {
         status.push((id.to_string(), CheckMenuItem::with_id(app, format!("st-{id}"), nome, true, id == "disp", None::<&str>)?));
@@ -35,7 +37,7 @@ pub fn criar(app: &AppHandle) -> tauri::Result<Bandeja> {
     let sair = MenuItem::with_id(app, "sair", "Sair", true, None::<&str>)?;
     let sep1 = PredefinedMenuItem::separator(app)?;
     let sep2 = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&abrir, &sep1, &mic, &audio, &sub, &sep2, &sair])?;
+    let menu = Menu::with_items(app, &[&abrir, &sep1, &mic, &audio, &chamada, &sub, &sep2, &sair])?;
 
     let mut b = TrayIconBuilder::with_id("rvc").tooltip("RVC!").menu(&menu).show_menu_on_left_click(false);
     if let Some(ic) = app.default_window_icon() {
@@ -57,12 +59,13 @@ pub fn criar(app: &AppHandle) -> tauri::Result<Bandeja> {
         }
     })
     .build(app)?;
-    Ok(Bandeja { mic, audio, status })
+    Ok(Bandeja { mic, audio, chamada, status })
 }
 
 impl Bandeja {
     /// O menu mostra o estado real (a interface manda sempre que muda).
-    pub fn atualizar(&self, mudo: bool, surdo: bool, status: &str) {
+    pub fn atualizar(&self, mudo: bool, surdo: bool, status: &str, em_chamada: bool) {
+        let _ = self.chamada.set_enabled(em_chamada);
         let _ = self.mic.set_checked(mudo);
         let _ = self.audio.set_checked(surdo);
         for (id, c) in &self.status {

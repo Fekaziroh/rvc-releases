@@ -8,6 +8,11 @@ function ligarMenuProprio() {
     const t = e.target, pos = { x: e.clientX, y: e.clientY };
     const campo = t.closest('input:not([type=range]):not([type=checkbox]):not([type=radio]), textarea');
     if (campo) return menuTexto(pos, campo);
+    const tela = t.closest('.tela:not(.cam):not(.tela-aviso)');
+    if (tela && (tela._visor || tela._video) && !t.closest('button, input, .tela-ctrl, canvas.risco')) return menuTela(pos, tela);
+    const lk = t.closest('a.link');
+    if (lk?._url) return UI.abrirMenu(pos, [{ texto: 'Abrir link', icone: icone('link'), acao: () => invoke('abrir_url', { url: lk._url }).catch(() => {}) },
+      { texto: 'Copiar link', icone: icone('copiar'), acao: () => navigator.clipboard.writeText(lk._url).then(() => aviso('Link copiado.', 'ok')).catch(() => {}) }]);
     if (t.closest('#btn-mic')) return menuDispositivos(pos, 'audioinput');
     if (t.closest('#btn-fone')) return menuDispositivos(pos, 'audiooutput');
     const pessoa = t.closest('.pessoa[data-id], .membro[data-id], .t-pessoa[data-id], .sala-membros li[data-id], .conv-item[data-id]');
@@ -93,12 +98,13 @@ function menuPessoa(pos, id, ancora) {
     if (!c && eu.dms[id]) return UI.abrirMenu(pos, [{ texto: 'Mensagem', icone: icone('balao'), acao: () => abrirDm(id) }, itemMarcarLida(id), itemFixarConv(id),
       { texto: 'Limpar conversa', icone: icone('lixo'), acao: () => limparConversa(convDm(id)) },
       '-', { texto: 'Remover da lista', icone: icone('fechar'), perigo: true, acao: () => removerDaConversas(id) }]);
-    if (c) UI.abrirMenu(pos, [{ texto: 'Mensagem', icone: icone('balao'), acao: () => abrirDm(id) }, itemMarcarLida(id), itemFixarConv(id), { texto: 'Ver perfil', icone: icone('pessoa'), acao: () => abrirCartaoPerfil({ id, ...c, offline: true }, ancora) },
+    if (c) UI.abrirMenu(pos, [{ texto: 'Mensagem', icone: icone('balao'), acao: () => abrirDm(id) }, itemMarcarLida(id), itemFixarConv(id), { texto: 'Ver perfil', icone: icone('pessoa'), acao: () => abrirCartaoPerfil({ id, ...c, offline: true }, ancora) }, itemAvisoOnline(id),
       eu.dms[id] && { texto: 'Limpar conversa', icone: icone('lixo'), acao: () => limparConversa(convDm(id)) },
       '-', { texto: 'Remover da lista', icone: icone('fechar'), perigo: true, acao: () => removerConhecido(id) }]);
     return;
   }
   const itens = [{ texto: 'Mensagem', icone: icone('balao'), acao: () => abrirDm(id) }, itemMarcarLida(id), itemFixarConv(id), { texto: 'Ver perfil', icone: icone('pessoa'), acao: () => abrirCartaoPerfil(p, ancora) }].filter(Boolean);
+  { const a = itemAvisoOnline(id); if (a) itens.push(a); }
   if (tagDe(id)) itens.push({ texto: 'Copiar nome de usuário', icone: icone('copiar'), acao: () => navigator.clipboard.writeText('@' + tagDe(id)).then(() => aviso('Copiado.', 'ok')).catch(() => {}) });
   if (p.porta && chaveGiphy()) itens.push({ texto: 'Enviar chave do GIF', icone: icone('figurinha'), acao: () => enviarChaveGif(p) });
   if (eu.dms[id]) itens.push({ texto: 'Limpar conversa', icone: icone('lixo'), acao: () => limparConversa(convDm(id)) });
@@ -154,7 +160,7 @@ function menuSala(pos, s) {
       : { texto: `Entrar no ${s.nome}`, icone: icone('altoFalante'), acao: () => entrarSala(s.id, s.nome) },
     { texto: 'Conversa', icone: icone('balao'), acao: () => abrirChatSala(s) },
     ...(s.fixo && podeGerenciar() ? [{ texto: 'Renomear', icone: icone('lapis'), acao: () => abrirRenomear(s) }] : []),
-    { texto: eu.silenciadas?.includes('s:' + s.id) ? 'Avisar mensagens' : 'Silenciar mensagens', icone: icone(eu.silenciadas?.includes('s:' + s.id) ? 'altoFalante' : 'somPcOff'), acao: () => alternarSilenciarConv('s:' + s.id) },
+    { texto: silenciada('s:' + s.id) ? 'Avisar mensagens' : 'Silenciar mensagens', icone: icone(silenciada('s:' + s.id) ? 'altoFalante' : 'somPcOff'), acao: () => alternarSilenciarConv('s:' + s.id) },
     { texto: 'Limpar conversa', icone: icone('lixo'), acao: () => limparConversa('s:' + s.id) },
     ...(s.fixo && podeGerenciar() ? ['-', { texto: 'Excluir canal', icone: icone('lixo'), perigo: true, acao: () => excluirCanal(s) }] : []),
   ]);
@@ -253,6 +259,7 @@ setInterval(() => { if (Date.now() - st.ultimaBusca > eu.atualizar.horas * 36000
 // Menus, cartões, emojis, diálogos e imagens fecham com o Esc deles (este não faz nada quando um deles está aberto).
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || e.defaultPrevented) return;
+  if (e.shiftKey && !document.querySelector('dialog[open], .menu-app:not(.oculto)')) { e.preventDefault(); marcarTudoLido(); return; }
   // live em tela cheia: o Esc sai da tela cheia (a janela em tela cheia segurava o Esc)
   if (document.fullscreenElement) { e.preventDefault(); document.exitFullscreen().catch(() => {}); return; }
   const aberto = document.querySelector('dialog[open], .menu-app:not(.oculto), #cartao-perfil:not(.oculto), .painel-emoji, .ver-imagem, .dlg-recorte')
@@ -299,9 +306,41 @@ document.addEventListener('keydown', (e) => {
   // com um atalho global igual, quem age é o global (senão mutava e desmutava no mesmo toque)
   const global = (x) => { const a = atalhoGlobalDe(x); return a && a.vk === vkDe(e) && a.mods === ((e.ctrlKey ? 1 : 0) | (e.altKey ? 2 : 0) | (e.shiftKey ? 4 : 0)); };
   if (k === 'k' && !e.shiftKey) { e.preventDefault(); abrirBuscaRapida(); }
+  else if (k === 'f' && !e.shiftKey && !document.querySelector('dialog[open]')) {
+    e.preventDefault();
+    const b = [$('btn-dm-buscar'), $('btn-sala-buscar')].find((x) => x?.offsetParent && !x.disabled);
+    if (b) b.click(); else abrirBuscaRapida();
+  }
+  else if (k === ',' && !e.shiftKey && !document.querySelector('dialog[open]')) { e.preventDefault(); abrirConfig(eu.nome ? 'voz' : 'perfil'); }
   else if (k === 'm' && e.shiftKey) { e.preventDefault(); if (!(st.sala && global('mic'))) $('btn-mic').click(); }
   else if (k === 'd' && e.shiftKey) { e.preventDefault(); if (!(st.sala && global('fone'))) $('btn-fone').click(); }
+  else if (!e.shiftKey && (k === '/' || e.code === 'Slash' || e.code === 'IntlRo' || e.code === 'NumpadDivide')) { e.preventDefault(); mostrarAtalhos(); }
 });
+/** Ctrl+/: os atalhos do teclado. */
+function mostrarAtalhos() {
+  if (document.querySelector('.dlg-atalhos')) return;
+  const lista = [
+    ['Ctrl+K', 'Buscar'], ['Ctrl+F', 'Buscar na conversa'], ['Ctrl+1 · 2 · 3', 'Início · Servidor · Mensagens'],
+    ['Alt+↑ · Alt+↓', 'Conversa de cima · de baixo'], ['Alt+Shift+↑ · ↓', 'Próxima não lida'], ['Shift+Esc', 'Marcar tudo como lido'],
+    ['↑', 'Editar a última mensagem'], [':nome', 'Emoji pelo nome'], ['@nome', 'Mencionar'], ['Ctrl+B · I · U', 'Negrito · itálico · sublinhado'], ['Botão direito no Enviar', 'Enviar mais tarde'], ['Esc', 'Fechar'],
+    ['Ctrl+Shift+M', 'Microfone'], ['Ctrl+Shift+D', 'Fone'], ['Shift+F10', 'Menu do item'], ['Ctrl+,', 'Configurações'], ['Ctrl+/', 'Atalhos'],
+  ];
+  const d = el('dialog', 'dlg-pequeno dlg-atalhos');
+  const f = el('form', 'dlg'); f.method = 'dialog';
+  const fechar = el('button', 'fechar'); fechar.value = 'x'; fechar.title = 'Fechar'; fechar.setAttribute('aria-label', 'Fechar');
+  fechar.innerHTML = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>';
+  const g = el('div', 'grade-atalhos');
+  for (const [t, o] of lista) g.append(el('span', 'tecla', t), el('span', '', o));
+  // as marcas de formatação do chat, com o resultado ao lado
+  const fmt = el('div', 'grade-atalhos');
+  for (const [marca, tag, txt] of [['**texto**', 'strong', 'Negrito'], ['*texto*', 'em', 'Itálico'], ['__texto__', 'u', 'Sublinhado'], ['~~texto~~', 's', 'Riscado'], ['`texto`', 'code', 'Código'], ['||texto||', 'span', 'Spoiler'], ['> texto', 'span', 'Citação']]) {
+    fmt.append(el('span', 'tecla', marca), el(tag, '', txt));
+  }
+  f.append(el('h2', '', 'Atalhos do teclado'), fechar, g, el('h3', 'sub-atalhos', 'Formatação'), fmt);
+  d.append(f); document.body.append(d);
+  d.addEventListener('close', () => setTimeout(() => d.remove(), 300));
+  d.showModal();
+}
 
 /** Ctrl+K: acha sala, pessoa, @tag ou conversa e vai direto. */
 function abrirBuscaRapida() {
@@ -339,12 +378,19 @@ function abrirBuscaRapida() {
       if (vistos.has(id)) continue;
       r.push({ nome: c.nome, sub: id.startsWith('g:') ? 'Grupo' : 'Conversa', ic: id.startsWith('g:') ? avatarGrupo(c, 'p') : avatar({ ...(eu.conhecidos[id] || {}), id, nome: c.nome, cor: c.cor }, 'p'), acao: () => abrirMensagens(id) });
     }
+    // seções das Configurações: só aparecem buscando ("tema", "microfone", "radmin"...)
+    const chaves = { perfil: 'foto nome bio banner moldura', voz: 'microfone mic fone saida camera ruido apertar falar', aparencia: 'tema fundo ceu bolhas cor escuro claro grafite',
+      sons: 'som aviso volume pacote', aplicativo: 'atualizacao idioma iniciar windows privacidade gif atalho', rede: 'radmin ipv6 tailscale vpn conexao codigo', sobre: 'versao novidades notas' };
+    for (const b of document.querySelectorAll('#dlg-config .config-aba[data-sec]')) {
+      const sec = b.dataset.sec, nome = b.querySelector('b')?.textContent || sec;
+      r.push({ nome, sub: b.querySelector('small')?.textContent || '', chave: sem(nome + ' ' + (chaves[sec] || '')), soBusca: true, ic: icone(ICONES_CFG[sec] || 'engrenagem'), acao: () => abrirConfig(sec) });
+    }
     return r;
   };
   const base = todos();
   const desenhar = () => {
     const q = sem(inp.value.trim().replace(/^@/, ''));
-    itens = (q ? base.filter((i) => sem(i.nome).includes(q) || (i.chave && i.chave.includes(q))) : base).slice(0, 8);
+    itens = (q ? base.filter((i) => sem(i.nome).includes(q) || (i.chave && i.chave.includes(q))) : base.filter((i) => !i.soBusca)).slice(0, 8);
     sel = Math.min(sel, Math.max(0, itens.length - 1));
     ul.replaceChildren(...itens.map((i, n) => {
       const li = el('li', 'busca-item' + (n === sel ? ' sel' : ''));

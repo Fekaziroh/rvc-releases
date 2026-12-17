@@ -16,7 +16,7 @@ const EN = {
   'Escolher': 'Choose', 'Escolher…': 'Choose…', 'Trocar': 'Change', 'Definir': 'Set', 'Tirar': 'Clear', 'Nenhum': 'None', 'Padrão': 'Default',
   'Automático': 'Automatic', 'Automática': 'Automatic', 'Auto': 'Auto', 'Personalizado': 'Custom', 'Opcional': 'Optional', 'Mais': 'More',
   'Carregando…': 'Loading…', 'Procurando…': 'Searching…', 'Medindo…': 'Measuring…', 'Enviando…': 'Sending…', 'Chamando…': 'Calling…',
-  'Copiado.': 'Copied.', 'Não foi possível concluir.': 'Could not finish.', 'Não foi possível carregar.': 'Could not load.', 'Nada encontrado': 'Nothing found',
+  'Copiado.': 'Copied.', 'Texto longo vai como arquivo.': 'Long text will be sent as a file.', 'Marcar como lido': 'Mark as read', 'Mencionar': 'Mention', 'Emoji pelo nome': 'Emoji by name', 'Buscar na conversa': 'Search in conversation', 'Abrir link': 'Open link', 'Copiar link': 'Copy link', 'Link copiado.': 'Link copied.', 'Não foi possível concluir.': 'Could not finish.', 'Não foi possível carregar.': 'Could not load.', 'Nada encontrado': 'Nothing found',
   'Nada aqui': 'Nothing here', 'Buscar': 'Search', 'Procurar': 'Search', 'Início': 'Home', 'Sair': 'Leave', 'Entrar': 'Join', 'Minimizar': 'Minimize',
   'Maximizar': 'Maximize', 'Restaurar': 'Restore', 'Recolher': 'Collapse', 'Recolher a coluna': 'Collapse column', 'Esconder': 'Hide', 'Anterior': 'Previous',
   'Próxima': 'Next', 'Baixar': 'Download', 'Mostrar na pasta': 'Show in folder', 'Você': 'You', 'Você:': 'You:', 'Alguém': 'Someone', 'Amigo': 'Friend',
@@ -37,7 +37,7 @@ const EN = {
   'Ajustar foto': 'Adjust photo', 'Zoom': 'Zoom', 'Tirar foto': 'Take photo', 'Editar perfil': 'Edit profile', 'Ver perfil': 'View profile',
   'Copiar nome de usuário': 'Copy username', 'Só letras, números, _ e .': 'Only letters, numbers, _ and .', 'Já está em uso': 'Already taken',
   'Nome de usuário já definido': 'Username already set', 'Imagem grande demais (máximo 15 MB).': 'Image too large (15 MB max).',
-  'Não foi possível abrir a imagem.': 'Could not open the image.', 'Imagem inválida.': 'Invalid image.', 'Seu status': 'Your status', 'Mudar status': 'Change status',
+  'Não foi possível abrir a imagem.': 'Could not open the image.', 'Não foi possível abrir.': 'Could not open.', 'GIF grande demais: a foto fica estática.': 'GIF too large: the photo will be static.', 'Passa do limite do Radmin (100 Mbps).': 'Over the Radmin limit (100 Mbps).', 'Imagem inválida.': 'Invalid image.', 'Seu status': 'Your status', 'Mudar status': 'Change status',
   'Status personalizado': 'Custom status', 'Ex.: 🎮 jogando até tarde': 'E.g.: 🎮 gaming late', 'Disponível': 'Online', 'Ausente': 'Away', 'Ocupado': 'Busy',
   'Invisível': 'Invisible', 'Sem notificações': 'No notifications', 'Cor tirada da sua foto': 'Color from your photo', 'Escolher uma cor': 'Pick a color',
   'Transparente': 'Transparent', 'Foto de vidro, sem cor': 'Glass photo, no color', 'Código da cor': 'Color code', 'Pegar uma cor da tela': 'Pick a color from the screen',
@@ -76,8 +76,9 @@ const EN = {
   'Desligado: só abre ao clicar em Assistir': 'Off: only opens when you click Watch', 'Confirmação de leitura': 'Read receipts',
   'Desligada: ninguém vê sua leitura e você não vê a dos outros': "Off: nobody sees your read receipts and you don't see theirs",
   'Conversas privadas. Em grupos e servidores fica sempre ligada': 'Private chats. Always on in groups and servers',
-  'Dados da mensagem': 'Message info', 'Novas mensagens': 'New messages', 'Marcar como lida': 'Mark as read', 'Fixar conversa': 'Pin chat', 'Desafixar conversa': 'Unpin chat', 'Até 5 conversas fixadas.': 'Up to 5 pinned chats.', 'Enviada': 'Sent', 'Lida': 'Read', 'Lida por': 'Read by', 'Entregue a': 'Delivered to', 'Ainda não recebeu': 'Not delivered yet',
+  'Dados da mensagem': 'Message info', 'Novas mensagens': 'New messages', 'Marcar como lida': 'Mark as read', 'Marcar como não lida': 'Mark as unread', 'Responder em particular': 'Reply privately', 'Lembrar depois': 'Remind me later', 'Copiar imagem': 'Copy image', 'Atalhos do teclado': 'Keyboard shortcuts', 'Formatação': 'Formatting', 'Negrito': 'Bold', 'Itálico': 'Italic', 'Sublinhado': 'Underline', 'Riscado': 'Strikethrough', 'Código': 'Code', 'Citação': 'Quote', '**texto**': '**text**', '*texto*': '*text*', '__texto__': '__text__', '~~texto~~': '~~text~~', '`texto`': '`text`', '||texto||': '||text||', '> texto': '> text', 'Negrito · itálico · sublinhado': 'Bold · italic · underline', 'Início · Servidor · Mensagens': 'Home · Server · Messages', 'Conversa de cima · de baixo': 'Chat above · below', 'Próxima não lida': 'Next unread', 'Editar a última mensagem': 'Edit last message', 'Botão direito no Enviar': 'Right-click Send', 'Menu do item': 'Item menu', 'Fone': 'Headphones', 'Marcar tudo como lido': 'Mark all as read', 'Tudo marcado como lido.': 'All marked as read.', 'Nada para marcar.': 'Nothing to mark.', 'Silenciada': 'Muted', 'Copiar imagem (Ctrl+C)': 'Copy image (Ctrl+C)', 'Imagem copiada.': 'Image copied.', 'Enviar mais tarde': 'Send later', 'Agendadas': 'Scheduled', '30 minutos': '30 minutes', 'Escreva algo para enviar mais tarde': 'Type something to send later', 'Agendamento cancelado.': 'Scheduled message canceled.', 'Só texto pode ser agendado.': 'Only text can be scheduled.', 'Enviar|Botão direito: enviar mais tarde': 'Send|Right-click: send later', 'Lembrar': 'Remind me', 'Amanhã às 9h': 'Tomorrow at 9 AM', '20 minutos': '20 minutes', '3 horas': '3 hours', '1 hora': '1 hour', 'Avisar quando ficar online': 'Notify when online', 'Até amanhã': 'Until tomorrow', 'Até eu mudar': 'Until I change it', 'Fixar conversa': 'Pin chat', 'Desafixar conversa': 'Unpin chat', 'Até 5 conversas fixadas.': 'Up to 5 pinned chats.', 'Enviada': 'Sent', 'Lida': 'Read', 'Lida por': 'Read by', 'Entregue a': 'Delivered to', 'Ainda não recebeu': 'Not delivered yet',
   'Prévia de links': 'Link previews', 'Título e imagem dos links. O site recebe seu IP': 'Link title and image. The site gets your IP', 'Chave do GIPHY': 'GIPHY key',
+  'Arrastar para mudar o tamanho': 'Drag to resize', 'Foto, banner e nome de quem já esteve online, para aparecerem na lista de offline e nas conversas. Passou do limite, sai quem foi visto há mais tempo. 0 = sem limite.': 'Photo, banner and name of people who have been online, so they show in the offline list and in chats. Past the limit, whoever was seen longest ago is removed. 0 = no limit.',
   'Colar chave': 'Paste key', 'Armazenamento': 'Storage', 'Fotos guardadas': 'Saved photos', 'Perfis guardados': 'Saved profiles', 'Maiores': 'Largest', 'Tudo': 'All', 'Imagens': 'Images', 'Vídeos': 'Videos', 'Outros': 'Other', 'Limite de perfis guardados': 'Saved profiles limit', 'Nada guardado': 'Nothing saved', 'Apagar foto e banner': 'Delete photo and banner', 'Desconhecido': 'Unknown', 'Atualizações': 'Updates', 'Procurar atualizações': 'Check for updates',
   'A cada': 'Every', 'Versões experimentais': 'Experimental versions', 'Chegam antes e podem ter falhas.': 'Arrive earlier and may have bugs.', 'Procurar agora': 'Check now',
   'Versões': 'Versions', 'Notas de versão': 'Release notes', 'Voltar para outra versão': 'Go back to another version', 'Problemas': 'Problems', 'Relatório': 'Report',
@@ -213,6 +214,9 @@ const PATENTE_EN = { Recruta: 'Recruit', Cabo: 'Corporal', Sargento: 'Sergeant',
 const EN_PADROES = [
   [/^(\d+) (dias?|mês|meses|anos?) de RVC!(?: · (\S+) em (\d+) (dias?|mês|meses|anos?))?$/, (_, n, u, p, n2, u2) => `${unidadeEn(n, u)} on RVC!` + (p ? ` · ${PATENTE_EN[p] || p} in ${unidadeEn(n2, u2)}` : '')],
   [/^Nova patente: (\S+)$/, (_, p) => `New rank: ${PATENTE_EN[p] || p}`],
+  [/^(.{1,40}) ficou online\.$/, '$1 is online.'],
+  [/^Vai às (\d{1,2}:\d{2}(?: [AP]M)?)\.$/, 'Sends at $1.'], [/^Lembrete às (\d{1,2}:\d{2}(?: [AP]M)?)\.$/, 'Reminder at $1.'], [/^Lembrete: ([\s\S]{0,90})$/, 'Reminder: $1'],
+  [/^Até (\d{1,2}:\d{2}(?: ?[AP]M)?)$/, 'Until $1'], [/^(\d+) (minutos|horas?)$/, (_, n, u) => `${n} ${u === 'minutos' ? 'minutes' : +n === 1 ? 'hour' : 'hours'}`],
   [/^Lida (Ontem )?([\d/: ]+(?:AM|PM)?)$/, (_, o, h) => `Read ${o ? 'yesterday ' : ''}${h}`], [/^Entregue (Ontem )?([\d/: ]+(?:AM|PM)?)$/, (_, o, h) => `Delivered ${o ? 'yesterday ' : ''}${h}`], [/^Ontem ([\d:]+(?: ?[AP]M)?)$/, 'Yesterday $1'],
   [/^Versões no (.+)$/, 'Versions in $1'], [/^(\d+) jogos$/, '$1 games'], [/^(\d+) (dias?|mês|meses|anos?)$/, (_, n, u) => unidadeEn(n, u)],
   [/^Você entrou no (.+)\. Conexão: Automático\.$/, 'You joined $1. Connection: Automatic.'], [/^(\d+) horas ao vivo$/, '$1 hours live'], [/^(\d+) jogos na coleção$/, '$1 games in the collection'], [/^No grupo há (\d+) meses$/, 'In the group for $1 months'], [/^No grupo há (\d+) anos$/, 'In the group for $1 years'],
@@ -267,7 +271,8 @@ function traduzirTexto(t) {
   return r == null ? t : m[1] + r + m[3];
 }
 // dicas com título e texto ("Título|texto"): cada parte
-const traduzirAtr = (v) => v.split('|').map(traduzirTexto).join('|');
+// (a dica inteira tem tradução própria? vale ela; senão, parte por parte)
+const traduzirAtr = (v) => (Object.hasOwn(EN, v.trim()) ? traduzirTexto(v) : v.split('|').map(traduzirTexto).join('|'));
 
 // conteúdo das pessoas: nunca traduz (mensagem "Sair" continua "Sair")
 const SEM_TRADUCAO = '.corpo, .bio, .previa, .ult, .ultima, .onde, [contenteditable], [translate="no"], .ini-nome, #inicio-grupo, .dm-nome, #dm-nome';

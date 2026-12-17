@@ -173,6 +173,7 @@ const UI = (() => {
     const f = aoFecharMenu; aoFecharMenu = null; f?.();
   }
   /** Abre na posição (x, y) da tela, ou acima/abaixo de um elemento com { ancora }. */
+  let posItem = { x: 100, y: 100 }; // onde estava o último item clicado de um menu (para abrir um segundo menu ali)
   function abrirMenu(pos, itens, opcoes = {}) {
     fecharMenu();
     clearTimeout(menu._t); menu.classList.remove('fechando');
@@ -203,7 +204,7 @@ const UI = (() => {
       b.append(novo('span', 'txt', it.texto));
       if (it.marcado) b.append(novo('span', 'certo', '✓'));
       if (it.dica) { b.dataset.dica = it.dica; b.dataset.dicaLado = 'direita'; }
-      b.onclick = () => { fecharMenu(); it.acao?.(); };
+      b.onclick = () => { const r = b.getBoundingClientRect(); posItem = { x: r.left + 12, y: r.top }; fecharMenu(); it.acao?.(); };
       menu.append(b);
     }
     if (!menu.children.length) return;
@@ -810,7 +811,7 @@ const UI = (() => {
     }, { once: true });
   });
 
-  return { SUAVE, MOLA, animar, sair, semMovimento, abrirMenu, fecharMenu, esconderDica, dicaRapida, tocar, definirSaida, definirFundo, definirTecla, definirPacote, pulsar };
+  return { SUAVE, MOLA, animar, sair, semMovimento, abrirMenu, fecharMenu, posItem: () => posItem, esconderDica, dicaRapida, tocar, definirSaida, definirFundo, definirTecla, definirPacote, pulsar };
 })();
 
 // ------------------------------------------------------------ diálogos: fechar também anima

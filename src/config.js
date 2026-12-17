@@ -1523,10 +1523,18 @@ function menuStatus(ancora = $('btn-perfil')) {
   const doCartao = $('cartao-perfil').contains(ancora);
   if (doCartao) { const r = ancora.getBoundingClientRect(); fecharCartaoPerfil(); ancora = null; menuStatus.pos = { x: r.left, y: r.bottom + 6 }; }
   else fecharCartaoPerfil();
+  const onde = ancora ? { ancora } : menuStatus.pos;
+  const hora = (t) => new Date(t).toLocaleTimeString(eu.idioma === 'en' ? 'en-US' : 'pt-BR', { hour: '2-digit', minute: '2-digit' });
+  // Ausente, Ocupado e Invisível: por quanto tempo (depois volta para Disponível)
+  const porTempo = (k) => {
+    const amanha = amanha9() - 3600e3; // amanhã às 8 h (de madrugada, o 8 h de hoje)
+    UI.abrirMenu(onde, [{ rotulo: STATUS[k] }, ...[['30 minutos', 30 * 60e3], ['1 hora', 60 * 60e3], ['8 horas', 8 * 60 * 60e3]].map(([t, ms]) => ({ texto: t, acao: () => definirStatus(k, Date.now() + ms) })),
+      { texto: 'Até amanhã', acao: () => definirStatus(k, amanha) }, { texto: 'Até eu mudar', acao: () => definirStatus(k) }]);
+  };
   const itens = Object.entries(STATUS).map(([k, nome]) => ({
     texto: nome, icone: el('span', 'marca-st s-' + k), marcado: eu.status === k,
-    dica: k === 'ocup' ? 'Sem notificações' : undefined,
-    acao: () => definirStatus(k),
+    dica: eu.status === k && eu.statusAte > Date.now() ? 'Até ' + hora(eu.statusAte) : k === 'ocup' ? 'Sem notificações' : undefined,
+    acao: () => (k === 'disp' ? definirStatus(k) : porTempo(k)),
   }));
   const personalizado = { texto: 'Status personalizado', icone: icone('lapis'), acao: async () => {
     const v = await dialogoSimples('Status personalizado', (corpo) => { const i = el('input'); i.maxLength = 80; i.value = eu.bio || ''; i.placeholder = 'Ex.: 🎮 jogando até tarde'; corpo.append(i); return () => i.value.trim(); }, 'Salvar');

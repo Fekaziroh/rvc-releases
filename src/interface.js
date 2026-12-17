@@ -3,6 +3,7 @@
 
 // ------------------------------------------------------------ desenhar a interface
 function render() {
+  if ((st.sala || null) !== st.salaBandeja) sincronizarBandeja(); // entrou ou saiu da chamada: "Sair da chamada" na bandeja
   if (typeof renderInicioTela === 'function') renderInicioTela();
   if (typeof renderDocaServidor === 'function') renderDocaServidor();
   if (bv.passo === 6 && !$('boas-vindas').classList.contains('oculto')) renderBvPronto();
@@ -34,6 +35,17 @@ function render() {
     const nomeCv = st.privada ? st.salaNome.replace(/^Chamada com /, '') : st.salaNome;
     const cs = $('cv-sala'), trocou = cs._nome !== undefined && cs._nome !== nomeCv;
     cs._nome = nomeCv;
+    if (!cs._dica) {
+      cs.classList.add('tem-dica');
+      // passar o mouse: há quanto tempo está na chamada (sem relógio rodando)
+      cs._dica = () => {
+        if (!st.sala || !st.entrouEm) return null;
+        const min = Math.floor((Date.now() - st.entrouEm) / 60000), en = eu.idioma === 'en';
+        const t = min < 1 ? (en ? 'Just joined' : 'Agora mesmo') : min < 60 ? (en ? `${min} min in call` : `Na chamada há ${min} min`)
+          : (en ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} in call` : `Na chamada há ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`);
+        return document.createTextNode(t);
+      };
+    }
     const txtCv = nomeCv + latenciaMedia();
     // trocou de sala: o nome antigo sobe e some enquanto o novo sobe por baixo, ao mesmo tempo (como um letreiro)
     if (trocou && !UI.semMovimento() && cs.offsetWidth) {
@@ -268,7 +280,11 @@ function renderSalas() {
       li.tabIndex = 0;
       li.setAttribute('role', 'button');
       li.onclick = () => entrarSala(li._sala.id, li._sala.nome);
-      li.onkeydown = (e) => { if (e.key === 'Enter') entrarSala(li._sala.id, li._sala.nome); };
+      li.onkeydown = (e) => {
+        if (e.target !== li) return; // Enter no botão da conversa (dentro da sala) não entra na voz junto
+        if (e.key === 'Enter') entrarSala(li._sala.id, li._sala.nome);
+        else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { e.preventDefault(); const r = li.getBoundingClientRect(); menuSala({ x: r.left + 24, y: r.top + 28 }, li._sala); }
+      };
       st.salaEls.set(s.id, li);
     }
     li._sala = s;
@@ -276,14 +292,15 @@ function renderSalas() {
     li.classList.toggle('atual', s.id === st.sala);
     li.classList.toggle('ocupada', s.membros.length > 0);
     const nl = st.naoLidasSala?.get('s:' + s.id) || 0, men = st.mencoesSala?.get('s:' + s.id) || 0;
-    const chave = JSON.stringify([s.nome, nl, men, st.verSala?.id === s.id, s.membros.map((m) => [m.id, m.nome, m.cor, m.eu ? eu.fotoId : m.fotoId, !!fotoDe(m), m.transmitindo, m.mudo, m.surdo, st.silenciados.has(m.id)])]);
+    const sil = typeof silenciada === 'function' && silenciada('s:' + s.id);
+    const chave = JSON.stringify([s.nome, nl, men, sil, st.verSala?.id === s.id, s.membros.map((m) => [m.id, m.nome, m.cor, m.eu ? eu.fotoId : m.fotoId, !!fotoDe(m), m.transmitindo, m.mudo, m.surdo, st.silenciados.has(m.id)])]);
     if (li._chave !== chave) {
       li._chave = chave;
       const cab = el('div', 'sala-cab');
       li._tempo = el('span', 'sala-tempo');
       cab.append(icone('altoFalante'), el('span', 'nome', s.nome), li._tempo);
       // no lugar do "vazia": abrir a conversa da sala sem entrar na voz
-      const bc = el('button', 'chat-sala' + (nl ? ' tem' : '') + (st.verSala?.id === s.id ? ' aberta' : ''));
+      const bc = el('button', 'chat-sala' + (nl && (!sil || men) ? ' tem' : '') + (sil ? ' sil' : '') + (st.verSala?.id === s.id ? ' aberta' : ''));
       bc.type = 'button'; bc.title = 'Conversa'; bc.setAttribute('aria-label', `Conversa do ${s.nome}`);
       bc.append(icone('balao'));
       { const c = contador('sala:' + s.id, nl, 'naolidas' + (men ? ' arroba' : ''), men ? '@' : undefined); if (c) bc.append(c); }
@@ -392,6 +409,13 @@ function renderPessoas() {
       info.append(li._nome, li._onde);
       li.append(wrap, info);
       li.onclick = (e) => { e.stopPropagation(); if (li.dataset.id === eu.id) abrirMeuPerfil(li); else abrirCartaoPerfil(st.presenca.get(li.dataset.id) || p, li); };
+      // teclado: Tab chega na pessoa, Enter abre o perfil, a tecla de menu (ou Shift+F10) abre o botão direito
+      li.tabIndex = 0; li.setAttribute('role', 'button');
+      li.onkeydown = (e) => {
+        if (e.target !== li) return;
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); li.onclick(e); }
+        else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { e.preventDefault(); const r = li.getBoundingClientRect(); menuPessoa({ x: r.left + 24, y: r.bottom }, li.dataset.id, li); }
+      };
       st.pessoaEls.set(p.id, li);
       UI.animar(li, [{ opacity: 0, transform: 'translateX(10px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: UI.SUAVE });
     }
