@@ -405,12 +405,36 @@ function renderPessoas() {
     li._onde.textContent = linhaPessoa(p);
     // placa de nome: o banner da pessoa atrás da linha (se ela ligou "Banner na lista")
     const pl = placaDe(p);
-    if (li._pl !== pl) { li._pl = pl; li.classList.toggle('placa', !!pl); if (pl) li.style.setProperty('--placa', 'url("' + pl + '")'); else li.style.removeProperty('--placa'); }
+    if (li._pl !== pl) { li._pl = pl; li.classList.toggle('placa', !!pl); if (pl) li.style.setProperty('--placa', 'url("' + pl + '")'); else li.style.removeProperty('--placa'); congelarPlaca(li, pl); }
+    li.classList.toggle('gif-solto', !!st.gifSolto && st.gifSolto === (p.id || eu.id));
     li._onde.classList.toggle('vivo', !!(p.transmitindo && p.sala && !p.privada));
     if ((anterior ? anterior.nextSibling : ul.firstChild) !== li) ul.insertBefore(li, anterior ? anterior.nextSibling : ul.firstChild);
     anterior = li;
   }
   for (const [id, li] of st.pessoaEls) if (!vistos.has(id)) { UI.sair(li); st.pessoaEls.delete(id); }
+}
+
+/** Imagem animada atrás do nome: um quadro parado (canvas → PNG pequeno) para a lista não ficar animando sem parar. */
+const placasParadas = new Map();
+function congelarPlaca(li, pl) {
+  const gif = !!pl && !/^data:image\/(jpeg|png)/.test(pl);
+  li.classList.toggle('placa-gif', gif);
+  li.style.removeProperty('--placa-parada');
+  if (!gif) return;
+  const pronta = (u) => { if (li._pl === pl && u) li.style.setProperty('--placa-parada', 'url("' + u + '")'); };
+  if (placasParadas.has(pl)) return pronta(placasParadas.get(pl));
+  const img = new Image();
+  img.onload = () => {
+    try {
+      const k = Math.min(1, 480 / (img.naturalWidth || 1)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const u = c.toDataURL('image/png');
+      if (placasParadas.size > 40) placasParadas.delete(placasParadas.keys().next().value);
+      placasParadas.set(pl, u); pronta(u);
+    } catch { pronta(null); }
+  };
+  img.src = pl;
 }
 
 /** Você também aparece na lista (em ordem alfabética com os outros). Para você, até invisível. */
@@ -488,6 +512,8 @@ function abrirMeuPerfil(ancora) { abrirCartaoPerfil({ id: eu.id, eu: true, nome:
 function fecharCartaoPerfil() { if ($('cartao-perfil').classList.contains('oculto')) return; gifDoPerfil(null); someAnimado($('cartao-perfil')); }
 /** Foto em GIF: com o perfil da pessoa aberto, as fotos dela mexem também na lista; fora disso, ficam paradas. */
 function gifDoPerfil(id) {
+  st.gifSolto = id || null;
+  for (const [pid, li] of st.pessoaEls) li.classList.toggle('gif-solto', !!id && pid === id); // imagem atrás do nome
   for (const a of document.querySelectorAll('.avatar.gif-solto')) if (a.dataset.fala !== id) a.classList.remove('gif-solto');
   if (id) for (const a of document.querySelectorAll(`.avatar[data-fala="${CSS.escape(id)}"]`)) a.classList.add('gif-solto');
 }
