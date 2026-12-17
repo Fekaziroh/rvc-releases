@@ -65,7 +65,7 @@ const EN = {
   'Sem animações': 'No animations', 'Aba do meio': 'Middle tab', 'Telas e painéis': 'Screens and panels', 'Voltar ao padrão': 'Reset to default',
   'Pequena': 'Small', 'Média': 'Medium', 'Grande': 'Large', 'Aero': 'Aero', 'Claro': 'Light', 'Escuro': 'Dark', 'Céu automático': 'Automatic sky', 'Preto': 'Black',
   'Azul': 'Blue', 'Verde-água': 'Teal', 'Folha': 'Leaf', 'Sol': 'Sun', 'Rosa': 'Pink', 'Lilás': 'Lilac', 'Branco': 'White', 'Automático (segue o tema)': 'Automatic (follows the theme)',
-  'Vidro claro': 'Clear glass', 'Vidro fumê': 'Smoked glass', 'Fogo': 'Fire', 'Arco-íris': 'Rainbow', 'Gelo': 'Ice', 'Ouro': 'Gold', 'Mar': 'Sea', 'Aqua': 'Aqua',
+  'Vidro claro': 'Clear glass', 'Vidro fumê': 'Smoked glass', 'Fogo': 'Fire', 'Arco-íris': 'Rainbow', 'Gelo': 'Ice', 'Ouro': 'Gold', 'Mar': 'Sea', 'Aqua': 'Aqua', 'Destaque da hora': 'Sky accent', 'Segue a cor do céu': 'Follows the sky color',
   'Pôr do sol': 'Sunset', 'Ametista': 'Amethyst', 'Noite': 'Night', 'Chiclete': 'Bubblegum', 'Ângulo': 'Angle', 'Lagoa': 'Lagoon', 'Pérola': 'Pearl',
   'Crepúsculo': 'Dusk', 'Âmbar': 'Amber', 'Circuito': 'Circuit', 'Zen': 'Zen', 'Cristal': 'Crystal', 'Simples': 'Simple', 'Cromo': 'Chrome', 'Neon': 'Neon',
   'Orvalho': 'Dew', 'Recado': 'Note', 'Console': 'Console', 'Original': 'Original', 'Segure: versão A ou B': 'Hold: version A or B',

@@ -125,7 +125,7 @@ const UI = (() => {
       if (!a?.isConnected) return;
       if (!a._luz?.isConnected) {
         if (getComputedStyle(a).position === 'static') a.style.position = 'relative';
-        a._luz = novo('span', 'luz-mouse'); a.append(a._luz);
+        a._luz = novo('span', 'luz-vidro'); a.append(a._luz);
       }
       const r = a.getBoundingClientRect(), x = luzX - r.left, y = luzY - r.top;
       a.style.setProperty('--mx', x.toFixed(0) + 'px'); a.style.setProperty('--my', y.toFixed(0) + 'px');
