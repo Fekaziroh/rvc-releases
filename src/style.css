@@ -2161,8 +2161,9 @@ button:hover > .icone-svg[data-ic="figurinha"] { animation: ic-descola .45s var(
 /* ---------- foto em GIF: parada; mexe só com o mouse na lista de online, falando na chamada e no seu perfil ---------- */
 .avatar canvas.gif-parado { width: 100%; height: 100%; object-fit: cover; display: block; }
 .avatar img.gif-anim { display: none; }
-:root:not(.calmo) :is(.pessoa:hover .avatar, .coluna-online .avatar:hover, .avatar.falando, #perfil-previa .avatar, #cartao-perfil .avatar) > img.gif-anim { display: block; }
-:root:not(.calmo) :is(.pessoa:hover .avatar, .coluna-online .avatar:hover, .avatar.falando, #perfil-previa .avatar, #cartao-perfil .avatar) > canvas.gif-parado { display: none; }
+/* GIF na foto: mexe só com o mouse no painel da direita, com o perfil da pessoa aberto ou falando (economiza processador) */
+:root:not(.calmo) :is(.coluna-online:hover .avatar, .avatar.gif-solto, .avatar.falando, #perfil-previa .avatar, #cartao-perfil .avatar) > img.gif-anim { display: block; }
+:root:not(.calmo) :is(.coluna-online:hover .avatar, .avatar.gif-solto, .avatar.falando, #perfil-previa .avatar, #cartao-perfil .avatar) > canvas.gif-parado { display: none; }
 /* tela de mensagens: "Conversas" com o envelope vira o título, com a mesma divisória do cabeçalho do servidor */
 :root.modo-msgs #topo-conversas { position: relative; padding: 16px 12px 14px 16px; margin-bottom: 6px; }
 :root.modo-msgs #topo-conversas::after { content: ""; position: absolute; left: 22px; right: 22px; bottom: 0; height: 1px;
@@ -4138,34 +4139,31 @@ dialog:not(.dlg-config) .fechar::after { background: radial-gradient(120% 70% at
 :root:not(.calmo) .cart:hover:not(.pego) { translate: 0 -3px; }
 :root:not(.calmo) :is(.cartao-sala, .membro.vidro):hover { translate: 0 -2px; }
 .cartao-sala, .membro.vidro { transition: translate .45s var(--mola), box-shadow .3s var(--suave), border-color .3s var(--suave); }
-/* sombra colorida: a foto (ou a cor da pessoa) tinge a sombra quando o mouse passa */
-.avatar { transition: box-shadow .35s var(--suave), translate .35s var(--mola); }
-:is(.pessoa, .ini-pessoa, .membro, .conv-item, .t-pessoa):hover .avatar:not(.falando) { box-shadow: 0 6px 16px -5px color-mix(in srgb, var(--cor-foto, var(--cor)) 85%, transparent), 0 0 0 1px color-mix(in srgb, var(--cor-foto, var(--cor)) 35%, transparent); }
-:root:not(.calmo) :is(.pessoa, .conv-item):hover .avatar { translate: 0 -1px; }
 .ini-pilula .srv:hover .grupo-foto, .t-sala:hover .t-orbe { box-shadow: 0 6px 16px -4px color-mix(in srgb, var(--acento) 70%, transparent); }
 
 /* ---------- 1.3.1 (8ª lista): cores e degradês ---------- */
 /* luz do alto igual em tudo: vem de cima à esquerda, com a mesma força nos painéis, cartões e diálogos */
 :root { --luz-alto: radial-gradient(140% 80% at 16% -18%, rgba(255,255,255,.5), rgba(255,255,255,.12) 42%, transparent 62%); --luz-fundo-reflexo: rgba(255,255,255,.18); }
 :root[data-tema="claro"] { --luz-alto: radial-gradient(140% 80% at 16% -18%, rgba(255,255,255,.7), rgba(255,255,255,.18) 42%, transparent 62%); }
-:root[data-tema="escuro"] { --luz-alto: radial-gradient(140% 80% at 16% -18%, rgba(150,220,245,.11), rgba(150,220,245,.03) 42%, transparent 62%); --luz-fundo-reflexo: rgba(150,220,245,.05); }
+:root[data-tema="escuro"]:not(.grafite) { --luz-alto: radial-gradient(140% 80% at 16% -18%, rgba(150,220,245,.11), rgba(150,220,245,.03) 42%, transparent 62%); --luz-fundo-reflexo: rgba(150,220,245,.05); }
 .vidro { background: var(--luz-alto), linear-gradient(in oklab 180deg, color-mix(in oklab, var(--vidro-forte) 50%, var(--vidro)), var(--vidro)); }
 .app > .vidro { background: var(--luz-alto), var(--col-fundo); }
 .cart { background: var(--luz-alto), radial-gradient(90% 40% at 80% 104%, var(--luz-fundo-reflexo), transparent 70%), var(--vl-fundo); }
 .ini-barra { background: var(--luz-alto), var(--vl-fundo); }
 dialog { background: var(--luz-alto), linear-gradient(in oklab 180deg, var(--vidro-forte), color-mix(in oklab, var(--vidro-forte) 88%, var(--ceu-1))); }
-/* brilho dos botões de vidro: a faixa do meio passa por cima da cor (sem a banda acinzentada) e embaixo volta a luz da própria cor */
+/* cor dos botões de vidro: degradê contínuo, claro em cima e a cor cheia embaixo, sem faixa no meio
+   (o brilho de gel por cima vem do ::before; embaixo, a luz por dentro vem da sombra interna) */
 .btn.primario, .segmento.sel, .paleta-chip.sel, .paleta-seg button.sel {
-  background: linear-gradient(in oklch 180deg, color-mix(in oklch, var(--btn-1) 82%, #fff), var(--btn-1) 44%, var(--btn-2) 56%, color-mix(in oklch, var(--btn-2) 70%, var(--btn-1))); }
+  background: linear-gradient(in oklab 180deg, color-mix(in oklab, var(--btn-1) 80%, #fff), var(--btn-1) 34%, color-mix(in oklab, var(--btn-1) 45%, var(--btn-2)) 62%, var(--btn-2) 94%); }
 .btn.verde, .sw.on, .orbe.atender, .gota.ao-vivo {
-  background: linear-gradient(in oklch 180deg, color-mix(in oklch, var(--verde) 45%, #fff), color-mix(in oklch, var(--verde) 72%, #fff) 44%, var(--verde) 56%, color-mix(in oklch, var(--verde) 80%, #fff)); }
+  background: linear-gradient(in oklab 180deg, color-mix(in oklab, var(--verde) 50%, #fff), color-mix(in oklab, var(--verde) 74%, #fff) 34%, color-mix(in oklab, var(--verde) 90%, #fff) 62%, var(--verde) 94%); }
 .btn.perigo, .orbe.recusar {
-  background: linear-gradient(in oklch 180deg, color-mix(in oklch, var(--vivo) 50%, #fff), color-mix(in oklch, var(--vivo) 74%, #fff) 44%, var(--vivo) 56%, color-mix(in oklch, var(--vivo) 80%, #fff)); }
+  background: linear-gradient(in oklab 180deg, color-mix(in oklab, var(--vivo) 52%, #fff), color-mix(in oklab, var(--vivo) 76%, #fff) 34%, color-mix(in oklab, var(--vivo) 90%, #fff) 62%, var(--vivo) 94%); }
 .t-sala.atual { background: linear-gradient(in oklch 180deg, color-mix(in oklch, var(--acento) 28%, var(--vidro-forte)), color-mix(in oklch, var(--acento) 16%, var(--vidro-forte))); }
-:root[data-tema="escuro"] .t-sala.atual { background: linear-gradient(in oklch 180deg, color-mix(in oklch, var(--acento) 42%, var(--ceu-2)), color-mix(in oklch, var(--acento) 26%, var(--ceu-1))); }
+:root[data-tema="escuro"]:not(.grafite) .t-sala.atual { background: linear-gradient(in oklch 180deg, color-mix(in oklch, var(--acento) 42%, var(--ceu-2)), color-mix(in oklch, var(--acento) 26%, var(--ceu-1))); }
 
 /* Escuro: azul-petróleo (era quase preto chapado) */
-:root[data-tema="escuro"] {
+:root[data-tema="escuro"]:not(.grafite) {
   --ceu-1: #08121a; --ceu-2: #12252f; --bolha: #2a7590; --bolha2: #1f6b5c;
   --brilho: rgba(190,235,255,.13);
   --vidro: rgba(24,44,55,.72); --vidro-forte: rgba(30,54,66,.92); --vidro-campo: rgba(8,20,27,.72);
@@ -4179,9 +4177,9 @@ dialog { background: var(--luz-alto), linear-gradient(in oklab 180deg, var(--vid
   --bolha-cor1: #2b6f86; --bolha-cor2: #24604f;
   --lente: linear-gradient(180deg, rgba(190,235,255,.18), rgba(190,235,255,.06));
 }
-:root[data-tema="escuro"] .grupo-foto { background: linear-gradient(in oklch 160deg, #3f8aa4, #143341); }
-:root[data-tema="escuro"] .ir-ao-fim { background: linear-gradient(180deg, #1f3e4c, #142b36); }
-:root[data-tema="escuro"] :is(.cart, .ini-barra) { --vl-fundo: color-mix(in oklab, var(--vidro-forte) 48%, transparent); }
+:root[data-tema="escuro"]:not(.grafite) .grupo-foto { background: linear-gradient(in oklch 160deg, #3f8aa4, #143341); }
+:root[data-tema="escuro"]:not(.grafite) .ir-ao-fim { background: linear-gradient(180deg, #1f3e4c, #142b36); }
+:root[data-tema="escuro"]:not(.grafite) :is(.cart, .ini-barra) { --vl-fundo: color-mix(in oklab, var(--vidro-forte) 48%, transparent); }
 .tema-opcao[data-tema="escuro"] .tema-amostra { background: linear-gradient(160deg, #07111a, #1b3a48); }
 .tema-opcao[data-tema="escuro"] .tema-amostra::before { background: rgba(40,80,98,.6); border-color: rgba(170,225,245,.14); }
 
@@ -4268,3 +4266,13 @@ dialog { background: var(--luz-alto), linear-gradient(in oklab 180deg, var(--vid
 .msg-chamada.agora .ic { animation-iteration-count: 5; }
 :root:not(.calmo) .msg-chamada.agora:hover .ic { animation: ch-pulso-de-novo 1.8s 2; }
 @keyframes ch-pulso-de-novo { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--verde) 50%, transparent); } 70%, 100% { box-shadow: 0 0 0 7px transparent; } }
+
+/* GIF da conversa fora da tela: não é pintado, então não fica animando à toa */
+img.gif-fora { visibility: hidden; }
+
+/* Grafite: o escuro preto de antes (amostra na escolha de tema) */
+.tema-opcao[data-tema="grafite"] .tema-amostra { background: linear-gradient(160deg, #030303, #2a2b2f); }
+.tema-opcao[data-tema="grafite"] .tema-amostra::before { background: rgba(60,60,66,.6); border-color: rgba(255,255,255,.12); }
+:root.grafite .luz-vidro::before { background: radial-gradient(calc(var(--mr, 200px) * .75) circle at var(--mx, 50%) var(--my, 0), rgba(255,255,255,.12), transparent 65%); }
+:root.grafite .luz-vidro::after { background: radial-gradient(calc(var(--mr, 200px) * .6) circle at var(--mx, 50%) var(--my, 0), rgba(255,255,255,.55), rgba(255,255,255,.15) 40%, transparent 72%); }
+:root.grafite { --esq-luz: rgba(255,255,255,.1); }

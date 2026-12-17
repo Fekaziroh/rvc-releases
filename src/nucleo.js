@@ -59,7 +59,7 @@ const STATUS = { disp: 'Disponível', aus: 'Ausente', ocup: 'Ocupado', inv: 'Inv
 const AUSENTE_MIN = 10; // minutos sem mexer no PC até virar "Ausente" sozinho
 const REPO = 'https://github.com/Fekaziroh/rvc-releases';
 
-const TEMAS = [['aero', 'Aero'], ['aqua', 'Aqua'], ['claro', 'Claro'], ['escuro', 'Escuro'], ['ceu', 'Céu automático'], ['automatico', 'Automático'], ['cor', 'Cor']];
+const TEMAS = [['aero', 'Aero'], ['aqua', 'Aqua'], ['claro', 'Claro'], ['escuro', 'Escuro'], ['grafite', 'Grafite'], ['ceu', 'Céu automático'], ['automatico', 'Automático'], ['cor', 'Cor']];
 /** O Céu automático só aparece com o fundo de céu ligado (ou se já for o tema escolhido). */
 const temasVisiveis = () => TEMAS.filter(([k]) => k !== 'ceu' || eu.ceu || eu.tema === 'ceu');
 const ICONES_APP = [['auto', 'Automático'], ['azul', 'Azul'], ['branco', 'Branco'], ['preto', 'Preto']];
@@ -73,7 +73,7 @@ function opcoesMeio() {
   }
   return eu.meio;
 }
-const ICONE_DO_TEMA = { aero: 'azul', aqua: 'azul', claro: 'preto', escuro: 'branco', ceu: 'azul', automatico: 'azul', cor: 'azul', pers: 'azul' };
+const ICONE_DO_TEMA = { aero: 'azul', aqua: 'azul', claro: 'preto', escuro: 'branco', grafite: 'branco', ceu: 'azul', automatico: 'azul', cor: 'azul', pers: 'azul' };
 // (os temas que mudam sozinhos usam o ícone da base em uso agora: Aero, Claro ou Escuro)
 const iconeAtual = () => (eu.icone === 'auto' ? ICONE_DO_TEMA[document.documentElement.dataset.tema || eu.tema] || 'azul' : eu.icone);
 function icone(nome, cls = '', titulo = '') {
@@ -369,7 +369,7 @@ function preencherAvatar(a, p) {
   const chave = (foto ? 'f' + (p.fotoId || eu.fotoId) : 'l' + (p.nome || '?').charAt(0)) + (p.cor || '') + fmt + (sem ? 's' : '') + (semBorda ? 'b' : '') + (gp ? gp.join() : '') + mo;
   if (a._chave === chave) return;
   a._chave = chave;
-  a.style.removeProperty('background'); a.style.removeProperty('--cor-foto');
+  a.style.removeProperty('background');
   a.style.setProperty('--cor', p.cor || CORES[0]);
   a.classList.toggle('redondo', fmt === 'redondo');
   a.classList.toggle('sem-cor', sem);
@@ -382,38 +382,10 @@ function preencherAvatar(a, p) {
     img.onload = () => { parado.width = img.naturalWidth; parado.height = img.naturalHeight; parado.getContext('2d').drawImage(img, 0, 0); };
     img.src = foto;
     a.append(parado, img);
-    corDaFoto(p.fotoId || eu.fotoId || foto.length, img, a);
-  } else if (foto) { const img = el('img'); img.src = foto; img.alt = ''; a.append(img); corDaFoto(p.fotoId || eu.fotoId || foto.length, img, a); }
+  } else if (foto) { const img = el('img'); img.src = foto; img.alt = ''; a.append(img); }
   else a.textContent = (p.nome || '?').trim().charAt(0).toUpperCase() || '?';
   a.classList.toggle('carregando', !foto && !p.eu && p.id !== eu.id && !(p.nome || '').trim()); // ainda sem o perfil: contorno brilhando no lugar do "?"
   if (!foto && !sem && gp) a.style.background = gradCss(gp, 160); // gradiente do perfil no lugar da cor
-}
-
-/** A cor que mais aparece na foto (média puxando para as cores vivas): vira a sombra colorida da foto (--cor-foto).
- *  Calculada uma vez por foto, numa miniatura de 8×8. */
-const corDasFotos = new Map();
-function corDaFoto(chave, img, a) {
-  const pronta = corDasFotos.get(chave);
-  if (pronta) { a.style.setProperty('--cor-foto', pronta); return; }
-  const fazer = () => {
-    try {
-      const cv = document.createElement('canvas'); cv.width = cv.height = 8;
-      const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, 8, 8);
-      const d = g.getImageData(0, 0, 8, 8).data;
-      let r = 0, v = 0, b = 0, w = 0;
-      for (let i = 0; i < d.length; i += 4) {
-        const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
-        const peso = ((mx - mn) / 255 + .06) * (d[i + 3] / 255) * (mx > 30 ? 1 : .2);
-        r += d[i] * peso; v += d[i + 1] * peso; b += d[i + 2] * peso; w += peso;
-      }
-      if (!w) return;
-      const cor = `rgb(${Math.round(r / w)} ${Math.round(v / w)} ${Math.round(b / w)})`;
-      if (corDasFotos.size > 300) corDasFotos.clear();
-      corDasFotos.set(chave, cor);
-      a.style.setProperty('--cor-foto', cor);
-    } catch {}
-  };
-  if (img.complete && img.naturalWidth) fazer(); else img.addEventListener('load', fazer, { once: true });
 }
 
 /** Cópia de teste (perfis de uma letra: a, b, c...). O perfil "dono" (a build nova que o dono usa no dia a dia) conta como app de verdade. */

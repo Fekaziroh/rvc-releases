@@ -609,13 +609,6 @@ function renderAparencia() {
     t.append(b);
   }
   renderPers();
-  // destaque da hora: só nos temas de cor fixa (os vivos já tiram o destaque de outro lugar)
-  const ac = $('cfg-sw-acento-ceu');
-  if (ac) {
-    $('grp-acento-ceu').classList.toggle('oculto', ['ceu', 'cor', 'pers'].includes(eu.tema));
-    chave(ac, !!eu.acentoCeu);
-    ac.onclick = () => { eu.acentoCeu = !eu.acentoCeu; chave(ac, eu.acentoCeu); aplicarAparencia(); salvarEmBreve(); };
-  }
   renderGradeBolhas();
   const i = $('grp-icone');
   i.replaceChildren();

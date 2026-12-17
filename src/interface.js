@@ -447,6 +447,7 @@ function abrirCartaoPerfil(p, ancora, deNovo = false) {
   c._pessoa = p; c._ancora = ancora;
   if (!deNovo && !p.eu && !p.offline) pedirAmigosEmComum(st.presenca.get(p.id));
   c.replaceChildren(montarCartao(p, true));
+  gifDoPerfil(p.id);
   cancelarSumico(c);
   c.classList.remove('oculto');
   const r = ancora.getBoundingClientRect();
@@ -463,7 +464,12 @@ function abrirCartaoPerfil(p, ancora, deNovo = false) {
   c.style.left = (esquerda < 10 ? Math.min(window.innerWidth - c.offsetWidth - 10, r.right + 12) : esquerda) + 'px';
 }
 function abrirMeuPerfil(ancora) { abrirCartaoPerfil({ id: eu.id, eu: true, nome: eu.nome, cor: eu.cor }, ancora); }
-function fecharCartaoPerfil() { someAnimado($('cartao-perfil')); }
+function fecharCartaoPerfil() { if ($('cartao-perfil').classList.contains('oculto')) return; gifDoPerfil(null); someAnimado($('cartao-perfil')); }
+/** Foto em GIF: com o perfil da pessoa aberto, as fotos dela mexem também na lista; fora disso, ficam paradas. */
+function gifDoPerfil(id) {
+  for (const a of document.querySelectorAll('.avatar.gif-solto')) if (a.dataset.fala !== id) a.classList.remove('gif-solto');
+  if (id) for (const a of document.querySelectorAll(`.avatar[data-fala="${CSS.escape(id)}"]`)) a.classList.add('gif-solto');
+}
 document.addEventListener('click', (e) => { if (!$('cartao-perfil').contains(e.target)) fecharCartaoPerfil(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharCartaoPerfil(); });
 

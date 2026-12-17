@@ -656,7 +656,7 @@ function avisoMsn({ pessoa, titulo, texto: txt, alvo = '', cutucada = false, cha
   invoke('mostrar_aviso', { dados: {
     titulo: `RVC! · ${titulo}`, nome: p.nome || '', texto: txt || '', alvo, cutucada, chamada,
     cor: p.cor || '#ffc857', foto: fotoDe(p) || null, formato: formatoDe(p),
-    tema: document.documentElement.dataset.tema, icone: iconeAtual(), gel: document.documentElement.classList.contains('botoes-gel'),
+    tema: document.documentElement.classList.contains('grafite') ? 'grafite' : document.documentElement.dataset.tema, icone: iconeAtual(), gel: document.documentElement.classList.contains('botoes-gel'),
   } }).catch((e) => registrar('aviso', 'aviso na tela: ' + e));
 }
 // ------------------------------------------------------------ cutucar (como o "chamar atenção" do MSN)
@@ -1947,6 +1947,7 @@ function desenharAnexo(m) {
     if (!a.fig) img.title = a.original;
     if (!a.fig) img.onclick = () => abrirImagem(a, m);
     img.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); menuAnexo({ x: e.clientX, y: e.clientY }, a); };
+    if (a.gif || a.mime === 'image/gif') vigiarGif(img);
     return img;
   }
   if (tem && tipo === 'video') {
@@ -2506,4 +2507,15 @@ async function carregarHistorico(c) {
     c.versao++;
     return true;
   } catch (e) { registrar('aviso', 'ler histórico: ' + e); return false; } finally { c.lendoArq = false; }
+}
+
+/** GIF na conversa: fora da tela fica parado (escondido, sem ser redesenhado), e só mexe quando aparece. */
+const vigiaGifs = typeof IntersectionObserver === 'function'
+  ? new IntersectionObserver((itens) => { for (const it of itens) { if (!it.target.isConnected) { vigiaGifs.unobserve(it.target); gifsVigiados.delete(it.target); continue; } it.target.classList.toggle('gif-fora', !it.isIntersecting); } }, { rootMargin: '120px 0px' })
+  : null;
+const gifsVigiados = new Set();
+function vigiarGif(img) {
+  if (!vigiaGifs) return;
+  if (gifsVigiados.size > 150) for (const x of gifsVigiados) if (!x.isConnected) { vigiaGifs.unobserve(x); gifsVigiados.delete(x); } // conversa trocada: solta os que saíram
+  img.classList.add('gif-fora'); vigiaGifs.observe(img); gifsVigiados.add(img);
 }

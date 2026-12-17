@@ -65,7 +65,7 @@ const EN = {
   'Sem animações': 'No animations', 'Aba do meio': 'Middle tab', 'Telas e painéis': 'Screens and panels', 'Voltar ao padrão': 'Reset to default',
   'Pequena': 'Small', 'Média': 'Medium', 'Grande': 'Large', 'Aero': 'Aero', 'Claro': 'Light', 'Escuro': 'Dark', 'Céu automático': 'Automatic sky', 'Preto': 'Black',
   'Azul': 'Blue', 'Verde-água': 'Teal', 'Folha': 'Leaf', 'Sol': 'Sun', 'Rosa': 'Pink', 'Lilás': 'Lilac', 'Branco': 'White', 'Automático (segue o tema)': 'Automatic (follows the theme)',
-  'Vidro claro': 'Clear glass', 'Vidro fumê': 'Smoked glass', 'Fogo': 'Fire', 'Arco-íris': 'Rainbow', 'Gelo': 'Ice', 'Ouro': 'Gold', 'Mar': 'Sea', 'Aqua': 'Aqua', 'Destaque da hora': 'Sky accent', 'Segue a cor do céu': 'Follows the sky color',
+  'Vidro claro': 'Clear glass', 'Vidro fumê': 'Smoked glass', 'Fogo': 'Fire', 'Arco-íris': 'Rainbow', 'Gelo': 'Ice', 'Ouro': 'Gold', 'Mar': 'Sea', 'Aqua': 'Aqua',
   'Pôr do sol': 'Sunset', 'Ametista': 'Amethyst', 'Noite': 'Night', 'Chiclete': 'Bubblegum', 'Ângulo': 'Angle', 'Lagoa': 'Lagoon', 'Pérola': 'Pearl',
   'Crepúsculo': 'Dusk', 'Âmbar': 'Amber', 'Circuito': 'Circuit', 'Zen': 'Zen', 'Cristal': 'Crystal', 'Simples': 'Simple', 'Cromo': 'Chrome', 'Neon': 'Neon',
   'Orvalho': 'Dew', 'Recado': 'Note', 'Console': 'Console', 'Original': 'Original', 'Segure: versão A ou B': 'Hold: version A or B',
@@ -196,7 +196,7 @@ const EN = {
   'Carregando prévia…': 'Loading preview…', 'Sem prévia': 'No preview', 'Parar a live': 'Stop stream',
   'Criou este servidor': 'Created this server', 'Fundador do grupo': 'Group founder', 'No grupo desde o começo do RVC!': 'In the group since RVC! began',
   'Veterano bronze': 'Bronze veteran', 'Veterano prata': 'Silver veteran', 'Veterano ouro': 'Gold veteran', 'Streamer bronze': 'Bronze streamer', 'Streamer prata': 'Silver streamer', 'Streamer ouro': 'Gold streamer',
-  'No grupo há 1 mês': 'In the group for 1 month', 'No grupo há 1 ano': 'In the group for 1 year', 'Tester': 'Tester', 'Colecionador': 'Collector', '5 jogos ou mais na coleção': '5 or more games in the collection',
+  'No grupo há 1 mês': 'In the group for 1 month', 'No grupo há 1 ano': 'In the group for 1 year', 'Tester': 'Tester', 'Colecionador': 'Collector', 'Colecionador bronze': 'Bronze collector', 'Colecionador prata': 'Silver collector', 'Colecionador ouro': 'Gold collector', '5 jogos ou mais na coleção': '5 or more games in the collection',
   'Só para você': 'Just for you', 'Remover emoji': 'Remove emoji', 'Remover som': 'Remove sound', 'Ouvir só para mim': 'Preview for me', 'Adicionar emoji': 'Add emoji', 'Nome do emoji': 'Emoji name',
   'Nome do som': 'Sound name', 'Novo emoji': 'New emoji', 'Saída': 'Output', 'Código de um amigo': "A friend's code", 'Fone ou caixa': 'Headphones or speakers',
   'Entre numa chamada para tocar.': 'Join a call to play.', 'Som ainda não chegou.': 'Sound not downloaded yet.', 'Som grande demais (máximo 1 MB).': 'Sound too large (1 MB max).',
@@ -208,7 +208,7 @@ const EN = {
 // textos com partes que mudam (nome, número, hora...): a parte do meio é traduzida também, se der
 const EN_PADROES = [
   [/^Versões no (.+)$/, 'Versions in $1'], [/^(\d+) jogos$/, '$1 games'],
-  [/^Você entrou no (.+)\. Conexão: Automático\.$/, 'You joined $1. Connection: Automatic.'], [/^(\d+) horas ao vivo$/, '$1 hours live'], [/^No grupo há (\d+) meses$/, 'In the group for $1 months'], [/^No grupo há (\d+) anos$/, 'In the group for $1 years'],
+  [/^Você entrou no (.+)\. Conexão: Automático\.$/, 'You joined $1. Connection: Automatic.'], [/^(\d+) horas ao vivo$/, '$1 hours live'], [/^(\d+) jogos na coleção$/, '$1 games in the collection'], [/^No grupo há (\d+) meses$/, 'In the group for $1 months'], [/^No grupo há (\d+) anos$/, 'In the group for $1 years'],
   [/^Entrar no (.+)$/, 'Join $1'], [/^Você cutucou (.+) · (.+) às (.+)$/, 'You nudged $1 · $2 at $3'], [/^(.+) te cutucou · (.+) às (.+)$/, '$1 nudged you · $2 at $3'], [/^(\d+) · (\d+) online$/, '$1 · $2 online'], [/^Expulsar (.+)\?$/, 'Kick $1?'], [/^Banir (.+)\?$/, 'Ban $1?'], [/^Banidos · (\d+)$/, 'Banned · $1'], [/^O (.+) foi excluído\.$/, '$1 was deleted.'], [/^Você foi banido do (.+)\.$/, 'You were banned from $1.'], [/^Você foi expulso do (.+)\.$/, 'You were kicked from $1.'], [/^Você entrou no (.+)\.$/, 'You joined $1.'], [/^Sair do (.+)\?$/, 'Leave $1?'], [/^No máximo (\d+) servidores\.$/, 'Up to $1 servers.'], [/^(\d+) membros$/, '$1 members'], [/^O dono \((.+)\) pode tudo\.$/, 'The owner ($1) can do everything.'], [/^Cargo (\d+)$/, 'Role $1'], [/^(.+) liberados\.$/, '$1 freed.'], [/^Tirar (.+)$/, (_, a) => 'Remove ' + (traduzirMiolo(a) ?? a)], [/^Pacote de (.+)$/, (_, a) => (traduzirMiolo(a) ?? a) + ' pack'], [/^Volume de (.+)$/, "$1's volume"], [/^(.+) tirou você da sala\.$/, '$1 removed you from the room.'],
   [/^(.+) moveu você para (.+)\.$/, '$1 moved you to $2.'], [/^Atualizar para a (.+)$/, 'Update to $1'], [/^Conversar com (.+)$/, 'Message $1'], [/^Você: (.+)$/, 'You: $1'], [/^Você, (.+)$/, 'You, $1'], [/^Versão (\S+)$/, 'Version $1'],
   [/^RVC! (\S+) disponível$/, 'RVC! $1 available'], [/^Clique para atualizar$/, 'Click to update'], [/^Clique para procurar atualização$/, 'Click to check for updates'],

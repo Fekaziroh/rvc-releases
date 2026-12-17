@@ -97,7 +97,8 @@
     function mostrar(d) {
       if (!d) return;
       alvo = String(d.alvo || '');
-      document.documentElement.dataset.tema = ['aero', 'aqua', 'claro', 'escuro'].includes(d.tema) ? d.tema : 'aero';
+      document.documentElement.dataset.tema = d.tema === 'grafite' ? 'escuro' : ['aero', 'aqua', 'claro', 'escuro'].includes(d.tema) ? d.tema : 'aero';
+      document.documentElement.classList.toggle('grafite', d.tema === 'grafite');
       $('ic').src = `img/rvc-${['azul', 'branco', 'preto'].includes(d.icone) ? d.icone : 'azul'}-128.png`;
       $('tit').textContent = d.titulo || 'RVC!';
       $('nome').textContent = d.nome || '';

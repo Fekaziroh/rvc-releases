@@ -258,10 +258,12 @@ function blocoAtividade(p) {
 // Cada uma tem um formato (escudo, estrela, hexágono...), um degradê com aro e brilho, e o símbolo em branco por cima.
 // Veterano e Streamer sobem de nível: bronze, prata e ouro.
 const FUNDADOR_ATE = Date.UTC(2026, 11, 1); // entrou no grupo em novembro de 2026, quando o RVC! começou
-const METAIS = {
-  bronze: ['#f2b27a', '#b8692f', '#6e3a15'], prata: ['#f4f7fb', '#98a5b6', '#4a5667'], ouro: ['#fff1b0', '#f2b632', '#8a5a00'],
-  dono: ['#fff1b0', '#f2b632', '#8a5a00'], fundador: ['#e6c8ff', '#8f4fe0', '#3c1676'], tester: ['#b8f0ff', '#2ea7e0', '#0b4f78'], jogador: ['#c8f7b0', '#3fb64a', '#145c1c'],
+// cada insígnia tem o seu tom pastel; o nível (bronze, prata, ouro) aparece no aro, no filete de dentro e, no ouro, em faíscas
+const TONS = {
+  dono: ['#fff4cf', '#f3cd6a', '#b7862a'], fundador: ['#efe3ff', '#b993ee', '#6f4bb0'], veterano: ['#dcf7ee', '#7fd1b4', '#2f8a6c'],
+  streamer: ['#ffe1e6', '#f39aa9', '#b8475c'], tester: ['#dcf3ff', '#86c9ef', '#2f7fae'], jogador: ['#e6f7d6', '#a3d97f', '#4c8f2b'],
 };
+const NIVEIS = { bronze: ['#e3a77c', '#a8653b', 1.5], prata: ['#eef2f7', '#9aa7b8', 1.7], ouro: ['#ffe9a3', '#d9a521', 1.9] };
 const FORMAS = {
   escudo: 'M12 1.6 20.6 4.6v6.6c0 5.3-3.6 9.7-8.6 11.2C7 20.9 3.4 16.5 3.4 11.2V4.6Z',
   estrela: 'M12.00 0.60L14.48 2.73L17.70 2.13L18.79 5.21L21.87 6.30L21.27 9.52L23.40 12.00L21.27 14.48L21.87 17.70L18.79 18.79L17.70 21.87L14.48 21.27L12.00 23.40L9.52 21.27L6.30 21.87L5.21 18.79L2.13 17.70L2.73 14.48L0.60 12.00L2.73 9.52L2.13 6.30L5.21 5.21L6.30 2.13L9.52 2.73Z', // selo com 12 pontas
@@ -279,17 +281,20 @@ const SIMBOLOS = {
   controle: '<path d="M8.6 8.4h6.8a3.6 3.6 0 0 1 3.5 2.9l.6 3a1.9 1.9 0 0 1-3.3 1.6l-1.5-1.7H9.3l-1.5 1.7a1.9 1.9 0 0 1-3.3-1.6l.6-3a3.6 3.6 0 0 1 3.5-2.9Z" fill="#fff"/><path d="M8.3 10.6v2.2M7.2 11.7h2.2" stroke="#0006" stroke-width="1.1" stroke-linecap="round"/><circle cx="15.2" cy="11.2" r=".75" fill="#0006"/><circle cx="16.4" cy="12.5" r=".75" fill="#0006"/>',
 };
 let emblemaSeq = 0;
-/** Um emblema em SVG: forma com degradê de metal, aro escuro, filete claro por dentro, brilho em cima e o símbolo. */
-function emblema(forma, metal, simbolo) {
-  const [c1, c2, c3] = METAIS[metal], id = 'em' + ++emblemaSeq, d = FORMAS[forma];
+/** Um emblema em SVG: forma com degradê pastel, aro na cor do nível, filete claro por dentro, brilho em cima e o símbolo. */
+function emblema(forma, tom, simbolo, nivel) {
+  const [c1, c2, c3] = TONS[tom], id = 'em' + ++emblemaSeq, d = FORMAS[forma], nv = NIVEIS[nivel];
+  const aro = nv ? `url(#${id}a)` : c3, larg = nv ? nv[2] : 1.2;
+  const faiscas = nivel === 'ouro' ? '<path d="M19.6 1.2l.55 1.45 1.45.55-1.45.55-.55 1.45-.55-1.45-1.45-.55 1.45-.55Z M4.2 17.6l.4 1 1 .4-1 .4-.4 1-.4-1-1-.4 1-.4Z" fill="#fffbe6" stroke="#d9a521" stroke-width=".35"/>' : '';
   return `<svg viewBox="0 0 24 24" aria-hidden="true"><defs>
-    <linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset=".55" stop-color="${c2}"/><stop offset="1" stop-color="${c3}"/></linearGradient>
-    <radialGradient id="${id}b" cx=".5" cy="0" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset=".6" stop-color="${c2}"/><stop offset="1" stop-color="${c3}" stop-opacity=".85"/></linearGradient>
+    ${nv ? `<linearGradient id="${id}a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${nv[0]}"/><stop offset=".5" stop-color="${nv[1]}"/><stop offset="1" stop-color="${nv[0]}"/></linearGradient>` : ''}
+    <radialGradient id="${id}b" cx=".5" cy="0" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".8"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
     <clipPath id="${id}c"><path d="${d}"/></clipPath></defs>
-    <path d="${d}" fill="url(#${id}g)" stroke="${c3}" stroke-width="1.2" stroke-linejoin="round"/>
-    <g clip-path="url(#${id}c)"><ellipse cx="12" cy="2.5" rx="13" ry="9" fill="url(#${id}b)"/><path d="${d}" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.6" transform="translate(12 12) scale(.84) translate(-12 -12)"/></g>
-    <g transform="translate(0 .6)" opacity=".35">${simbolo.replace(/#fff/g, '#000')}</g>
-    <g>${simbolo}</g></svg>`;
+    <path d="${d}" fill="url(#${id}g)" stroke="${aro}" stroke-width="${larg}" stroke-linejoin="round"/>
+    <g clip-path="url(#${id}c)"><ellipse cx="12" cy="2.5" rx="13" ry="9" fill="url(#${id}b)"/><path d="${d}" fill="none" stroke="${nivel === 'ouro' || nivel === 'prata' ? (nv[0]) : '#fff'}" stroke-opacity="${nivel === 'ouro' || nivel === 'prata' ? .9 : .5}" stroke-width="1.4" transform="translate(12 12) scale(.82) translate(-12 -12)"/></g>
+    <g transform="translate(0 .6)" opacity=".3">${simbolo.replace(/#fff/g, c3)}</g>
+    <g>${simbolo}</g>${faiscas}</svg>`;
 }
 const nivelDe = (v, [b, p, o]) => (v >= o ? 'ouro' : v >= p ? 'prata' : v >= b ? 'bronze' : null);
 const NOME_NIVEL = { bronze: 'bronze', prata: 'prata', ouro: 'ouro' };
@@ -297,20 +302,21 @@ function insigniasDe(p) {
   const id = p.eu ? eu.id : p.id, a = atividadeDe(p), l = [];
   // coroa só para o dono DESTE servidor (antes aparecia para quem tinha criado qualquer servidor)
   const srvAqui = st.srv !== 'geral' && eu.servidores.find((e) => e.id === st.srv);
-  if (srvAqui && (srvAqui.rec?.dono || srvAqui.dono) === id) l.push(['escudo', 'dono', SIMBOLOS.coroa, 'Dono do servidor', 'Criou este servidor']);
+  if (srvAqui && (srvAqui.rec?.dono || srvAqui.dono) === id) l.push(['escudo', 'dono', SIMBOLOS.coroa, 'Dono do servidor', 'Criou este servidor', null]);
   const desde = p.eu ? eu.desde : (p.dg || 0) * 864e5;
-  if (desde && desde < FUNDADOR_ATE) l.push(['estrela', 'fundador', SIMBOLOS.estrela, 'Fundador do grupo', 'No grupo desde o começo do RVC!']);
+  if (desde && desde < FUNDADOR_ATE) l.push(['estrela', 'fundador', SIMBOLOS.estrela, 'Fundador do grupo', 'No grupo desde o começo do RVC!', null]);
   const meses = desde ? Math.floor((Date.now() - desde) / (30.44 * 864e5)) : 0, nv = nivelDe(meses, [1, 6, 12]);
-  if (nv) l.push(['hexagono', nv, SIMBOLOS.divisas(nv === 'ouro' ? 3 : nv === 'prata' ? 2 : 1), `Veterano ${NOME_NIVEL[nv]}`, meses >= 12 ? `No grupo há ${Math.floor(meses / 12)} ano${meses >= 24 ? 's' : ''}` : `No grupo há ${meses} ${meses === 1 ? 'mês' : 'meses'}`]);
+  if (nv) l.push(['hexagono', 'veterano', SIMBOLOS.divisas(nv === 'ouro' ? 3 : nv === 'prata' ? 2 : 1), `Veterano ${NOME_NIVEL[nv]}`, meses >= 12 ? `No grupo há ${Math.floor(meses / 12)} ano${meses >= 24 ? 's' : ''}` : `No grupo há ${meses} ${meses === 1 ? 'mês' : 'meses'}`, nv]);
   const horas = p.eu ? Math.floor(eu.horasLive / 36e5) : p.hl || 0, ns = nivelDe(horas, [5, 25, 100]);
-  if (ns) l.push(['circulo', ns, SIMBOLOS.live, `Streamer ${NOME_NIVEL[ns]}`, `${horas} horas ao vivo`]);
-  if (a.tst) l.push(['losango', 'tester', SIMBOLOS.frasco, 'Tester', 'Testa versões experimentais']);
-  if (Math.max(a.nj || 0, a.col?.length || 0) >= 5) l.push(['quadrado', 'jogador', SIMBOLOS.controle, 'Colecionador', '5 jogos ou mais na coleção']);
+  if (ns) l.push(['circulo', 'streamer', SIMBOLOS.live, `Streamer ${NOME_NIVEL[ns]}`, `${horas} horas ao vivo`, ns]);
+  if (a.tst) l.push(['losango', 'tester', SIMBOLOS.frasco, 'Tester', 'Testa versões experimentais', null]);
+  const jogos = Math.max(a.nj || 0, a.col?.length || 0), nj = nivelDe(jogos, [5, 15, 30]);
+  if (nj) l.push(['quadrado', 'jogador', SIMBOLOS.controle, `Colecionador ${NOME_NIVEL[nj]}`, `${jogos} jogos na coleção`, nj]);
   if (!l.length) return null;
   const box = el('span', 'insignias');
-  for (const [forma, metal, simb, nome, sub] of l) {
-    const s = el('span', 'insignia ' + metal);
-    s.innerHTML = emblema(forma, metal, simb); // desenho nosso, sem nada vindo de outra pessoa
+  for (const [forma, tom, simb, nome, sub, nivel] of l) {
+    const s = el('span', 'insignia ' + tom + (nivel ? ' ' + nivel : ''));
+    s.innerHTML = emblema(forma, tom, simb, nivel); // desenho nosso, sem nada vindo de outra pessoa
     s.dataset.dica = `${nome}|${sub}`; s.setAttribute('aria-label', nome);
     box.append(s);
   }

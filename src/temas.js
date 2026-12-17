@@ -108,19 +108,24 @@ function aplicarTema() {
   else if (eu.tema === 'pers') v = coresPers(eu.temaPers);
   else if (eu.tema === 'cor') v = coresCor();
   if (v) base = v.escuro ? 'escuro' : 'aero';
+  const grafite = base === 'grafite'; // o escuro preto de antes: usa tudo do Escuro, menos as cores azul-petróleo
+  if (grafite) base = 'escuro';
   if (!['aero', 'aqua', 'claro', 'escuro'].includes(base)) base = 'aero';
   raiz.dataset.tema = base;
+  raiz.classList.toggle('grafite', grafite);
   raiz.classList.toggle('tema-vivo', !!v);
   raiz.classList.toggle('ceu-noite', (!!eu.ceu && paletaDaHora().noite > .5) || (!eu.ceu && eu.cenario === 'cor' && typeof corFundoEscura === 'function' && corFundoEscura())); // céu de noite no tema Claro: texto do início continua branco
   raiz.classList.toggle('vidro-fosco', !!v && (eu.tema === 'ceu' || eu.tema === 'cor' || eu.temaPers?.fosco !== false));
   const cores = v && coresVivas(v);
   for (const n of VARS_VIVAS) if (cores) raiz.style.setProperty(n, cores[n]); else raiz.style.removeProperty(n);
-  if (!v && eu.acentoCeu) { // destaque da hora: só a cor de destaque segue o céu; o resto do tema fica como está
+  if (!v && acentoSegueHora()) { // fundo Céu ou Pasto seguindo a hora: a cor de destaque acompanha o céu; o resto do tema fica como está
     const vivas = coresVivas({ painel: BRANCO, alfa: 1, texto: PRETO, acento: acentoDaHora(base === 'escuro'), escuro: base === 'escuro' });
     for (const n of VARS_ACENTO) raiz.style.setProperty(n, vivas[n]);
   }
   return antes !== base;
 }
+/** Destaque da hora: vem junto com o fundo Céu ou Pasto quando ele segue a hora do dia. */
+const acentoSegueHora = () => (!!eu.ceu || eu.cenario === 'colina') && eu.horaDia !== false;
 const VARS_ACENTO = ['--acento', '--acento-escuro', '--acento-texto', '--btn-1', '--btn-2', '--btn-borda', '--btn-texto'];
 /** Destaque da hora: âmbar no amanhecer, azul de dia, coral no pôr do sol, azul-violeta à noite (sai da mesma paleta do céu). */
 function acentoDaHora(escuro) {
@@ -134,7 +139,7 @@ function acentoDaHora(escuro) {
 }
 /** A cada minuto: os temas que dependem da hora mudam sozinhos. */
 function temaDaHora() {
-  if (eu.tema !== 'ceu' && eu.tema !== 'automatico') { if (eu.ceu || eu.acentoCeu) aplicarTema(); return; }
+  if (eu.tema !== 'ceu' && eu.tema !== 'automatico') { if (eu.ceu || acentoSegueHora()) aplicarTema(); return; }
   if (aplicarTema()) aplicarAparencia(); // virou dia/noite: ícone, céu e o resto acompanham
 }
 

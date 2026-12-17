@@ -32,8 +32,6 @@ float fbm(vec2 p){ float v = 0., a = .5; mat2 m = mat2(1.6, 1.2, -1.2, 1.6);
 // posição no "teto": perto do horizonte as nuvens ficam menores e achatadas (perspectiva leve)
 vec2 teto(vec2 uv){ float asp = T.x / T.y; float z = 1. / (uv.y * .8 + .3);
   return vec2((uv.x - .5) * asp * z * .95, z * 1.7) * 1.25 + S * .173; }
-// densidade da nuvem (0 = céu, 1 = miolo). Cúmulos com volume: forma grande deformada + detalhe nas bordas;
-// a cobertura decide o limiar (poucas nuvens: só os topos; fechado: quase tudo). Perto do horizonte ficam menores.
 // nuvens finas e altas (cirros), esticadas pelo vento; só com o céu aberto
 float cirros(vec2 uv){ vec2 p = teto(uv) * vec2(.35, 1.8) + 11.; float n = fbm(p + fbm(p * 2.) * .8); return smoothstep(.6, .9, n) * aberto() * .28 * smoothstep(.3, .7, uv.y); }
 // ---------- nuvens de volume: ruído 3D numa camada do céu, com a luz do sol atravessando
@@ -45,29 +43,34 @@ float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * f * (f * (f * 6. 
 const mat3 GIRO = mat3(.00, .80, .60, -.80, .36, -.48, -.60, -.48, .64);
 float fbm3(vec3 p, int o){ float v = 0., a = .5; p = GIRO * p; for (int i = 0; i < 5; i++) { if (i >= o) break; v += a * n3(p); p = GIRO * p * 2.03 + vec3(1.7, 9.2, 3.1); a *= .5; } return v; }
 const float BASE = 1., TOPO = 2.3;
+float kd = 1.; // tamanho das bolhas: fixo em cada raio (mudando ao longo dele, saíam listras)
 // células (Worley): 1 no centro de cada bolha. É o que dá o "couve-flor" dos cúmulos (só ruído comum sai em blocos)
 vec3 h33(vec3 p){ p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
 float celula(vec3 p){ vec3 i = floor(p), f = fract(p); float d = 1.;
   for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec3 o = vec3(x, y, z), r = o + h33(i + o) - f; d = min(d, dot(r, r)); }
   return 1. - sqrt(d); }
 float remap(float v, float a, float b, float c, float d){ return c + (v - a) / (b - a) * (d - c); }
-// densidade: forma grande (base reta, topo redondo) inflada pelas células; com "detalhe", as bordas ganham bolhinhas
+// densidade: cúmulos em cúpula (o miolo sobe mais que a borda, a base é reta), inflados por células (couve-flor).
+// Bem em cima há menos nuvens, mas inteiras: antes elas eram apagadas aos poucos ali e viravam um borrão.
 float dens(vec3 p, bool detalhe){
   float hn = (p.y - BASE) / (TOPO - BASE);
   if (hn < 0. || hn > 1.) return 0.;
-  vec3 q = p * .95 + vec3(S * .37 + desl * 2.2, 0., S * .21 + ev * .3);
-  float forma = fbm3(q, 4);
-  float perfil = smoothstep(0., .16, hn) * smoothstep(1., .35 + .3 * forma, hn); // base arredondada (com .07 aparecia um corte reto perto do horizonte)
-  float lim = mix(.83, .3, clamp(cob, 0., 1.2));
-  if (forma * perfil < lim - .12) return 0.; // longe de qualquer nuvem: nem calcula as células
-  float cel = detalhe ? celula(q * 1.7) * .6 + celula(q * 3.4) * .3 + celula(q * 6.1) * .1 : celula(q * 1.7); // a luz não precisa do detalhe
-  float f = remap(forma, (cel - 1.) * .48, 1., 0., 1.) * perfil; // bolhas mais marcadas: cúmulo de couve-flor, não um bloco liso
-  float d = remap(f, lim, 1., 0., 1.) - .045; // sem a sobra: tirava os farelos soltos em volta das nuvens
+  float dist = length(p.xz);
+  vec3 q = p * .62 + vec3(S * .37 + desl * 2.2, 0., S * .21 + ev * .3);
+  float c = clamp(cob, 0., 1.2);
+  float lim = mix(.6, .36, c) + .2 * (1. - smoothstep(2.5, 6., dist)) * (1. - smoothstep(.85, 1.05, c));
+  float cov = fbm3(q, 4) - lim;
+  if (cov < -.08) return 0.; // longe de qualquer nuvem: nem calcula as células
+  float topo = clamp(.22 + cov * 3.2, .15, 1.);
+  float D0 = clamp(cov * 3. + .3, 0., 1.) * smoothstep(0., .06, hn) * (1. - smoothstep(topo * .45, topo, hn));
+  if (D0 <= 0.) return 0.;
+  vec3 qc = q + p * .62 * (kd - 1.); // perto (alto na tela), bolhas menores: nuvem grande e lisa parecia um borrão
+  float cel = detalhe ? celula(qc * 2.1) * .5 + celula(qc * 4.3) * .32 + celula(qc * 8.7) * .18 : celula(qc * 2.1); // a luz não precisa do detalhe
+  float d = remap(D0, (1. - cel) * .75, 1., 0., 1.);
   if (d <= 0.) return 0.;
-  if (detalhe) d = remap(d, (1. - celula(q * 7.3 + vec3(0., ev, 0.))) * .2 * (1. - hn * .5) * clamp(1.5 - length(p) * .05, .25, 1.), 1., 0., 1.); // longe, o detalhe vira chiado: some
-  if (detalhe) d -= (1. - celula(q * 15. + 3.1)) * .08 * clamp(1.4 - length(p) * .09, 0., 1.); // gominhos finos nas nuvens perto (sem eles, viravam borrão)
-  d *= smoothstep(2.4, 4.4, length(p.xz)); // nada bem em cima: ali ficavam enormes e sem detalhe
-  return max(d, 0.) * 13.;
+  if (detalhe) d -= (1. - celula(qc * 17. + 3.1)) * .1 * clamp(1.4 - dist * .045, .2, 1.) * (1. - d); // gominhos finos nas nuvens perto
+  d = max(d, 0.);
+  return d * smoothstep(0., .12, d) * 10.; // sem o fiapo ralo da borda: contorno definido
 }
 float hg(float c, float g){ float g2 = g * g; return (1. - g2) / pow(1. + g2 - 2. * g * c, 1.5) / 12.566; }
 vec3 raio(vec2 s, float asp){ return normalize(vec3((s.x - .5) * asp, s.y * .8 + .03, 1.2)); }
@@ -75,30 +78,34 @@ vec4 volume(vec2 u, float asp){
   vec3 dir = raio(u, asp);
   if (dir.y < .004) return vec4(0.);
   vec3 sd = raio(sol, asp);
-  float t0 = BASE / dir.y, t1 = min(TOPO / dir.y, t0 + 6.);
+  kd = mix(1., 1.6, smoothstep(.22, .5, dir.y));
+  float t0 = BASE / dir.y, t1 = min(TOPO / dir.y, t0 + 7.);
   if (t0 > 45.) return vec4(0.);
   // passo de tamanho fixo: raio comprido (nuvem perto, de lado) ganha mais passos; com número fixo, saía em fatias
   int N = int(clamp((t1 - t0) / (qual > .5 ? .03 : .045), 24., 200.));
   float dt = (t1 - t0) / float(N), t = t0 + dt * .5; // sem sorteio por pixel: ele deixava chiado na borda
-  float cs = dot(dir, sd), fase = min(mix(hg(cs, .55), hg(cs, -.15), .35) * 12.566, 3.);
-  vec3 amb = mix(nEscura, mix(zen, hor, .45), .3);
+  float cs = dot(dir, sd);
+  float f1 = min(mix(hg(cs, .6), hg(cs, -.2), .3) * 12.566, 2.), f2 = min(mix(hg(cs, .3), hg(cs, -.1), .4) * 12.566, 2.), fp = min(hg(cs, .85) * 12.566, 8.);
+  vec3 ambTop = mix(zen, nClara, .6), ambBot = mix(nEscura, hor, .2) * .92, luzSol = mix(nClara, solCor, .25 * clamp(altoSol * 4., 0., 1.)) * 1.08; // de noite, sem sol (a nuvem não brilha azul)
   vec3 C = vec3(0.); float T = 1.;
   for (int i = 0; i < 200; i++) {
-    if (i >= N || T < .02) break;
+    if (i >= N || T < .015) break;
     vec3 p = dir * t;
     float d = dens(p, true);
     if (d > .002) {
       // quanta nuvem há entre o ponto e o sol
       float od = 0.;
-      for (int j = 1; j <= 4; j++) { if (qual < .5 && j > 3) break; od += dens(p + sd * (.09 * float(j * j)), false) * .09 * float(2 * j - 1); }
-      float luz = max(exp(-od * 2.1), exp(-od * .5) * .28) * (1. - esc * .6); // luz do sol que chega (duas escalas: miolo escuro sem ficar preto)
-      float po = 1. - exp(-d * 6.);                                        // efeito pó: dobras e miolo mais escuros, gomos em relevo
+      for (int j = 1; j <= 4; j++) { if (qual < .5 && j > 3) break; od += dens(p + sd * (.07 * float(j * j)), false) * .07 * float(2 * j - 1); }
+      // luz que atravessa e volta várias vezes: o miolo não fica preto e a borda contra o sol acende
+      float luz = (exp(-od * 1.2) * f1 * .75 + exp(-od * .4) * f2 * .3 + exp(-od * .12) * .24) * (1. - esc * .6);
+      float po = 1. - exp(-d * .9);                                        // efeito pó: gomo voltado para o sol claro, dobra escura
       float hn = (p.y - BASE) / (TOPO - BASE);
-      vec3 baixo = mix(amb, nEscura, .35) * .86, cima = mix(amb, zen * .6 + nClara * .55, .35);
-      vec3 c = mix(mix(baixo, cima, smoothstep(0., .8, hn)), nClara * 1.04, luz * mix(.55, 1., po)) + solCor * luz * fase * .09 * (1. - esc); // base cinza-azulada, topo branco, borda prateada contra o sol
-      if (lua > .01) c += vec3(.5, .6, .85) * luz * lua * .25;
-      c = mix(c, hor * 1.02, 1. - exp(-t * .07));                         // ao longe, some na névoa do horizonte (as pequenas viravam chiado)
-      float a = 1. - exp(-d * dt * 16.); // borda mais definida
+      vec3 amb = mix(ambBot, ambTop, smoothstep(0., .9, hn));             // de baixo, a cor do horizonte; de cima, a do céu
+      vec3 c = amb * .55 + luzSol * (1. - exp(-luz * mix(.6, 1., po) * 1.8)) * .6; // sem estourar: o lado claro ainda tem degradê
+      c += solCor * (1. - po) * exp(-od * .7) * fp * .25 * (1. - esc) * (1. - noite * .9);    // borda prateada (ou dourada) com o sol logo atrás
+      if (lua > .01) c += vec3(.5, .6, .85) * luz * lua * .2;
+      c = mix(c, hor * 1.02, 1. - exp(-t * .055));                        // ao longe, some na névoa do horizonte
+      float a = 1. - exp(-d * dt * 14.);
       C += T * a * c; T *= 1. - a;
     }
     t += dt;
@@ -435,39 +442,58 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
     gr.addColorStop(0, '#fffdf5'); gr.addColorStop(.6, `rgb(${Math.min(255, r + 20)},${Math.min(255, gg + 20)},${Math.min(255, b + 20)})`); gr.addColorStop(1, `rgb(${r},${gg},${b})`);
     g.fillStyle = gr; g.beginPath(); g.arc(m, m, R, 0, Math.PI * 2); g.fill();
   }
-  /** A lua com a fase de hoje: mares e crateras fixos, a parte apagada quase sumindo (luz da Terra).
-   *  No hemisfério sul a lua crescente aparece acesa do lado esquerdo. */
+  /** A lua com a fase de hoje, pixel a pixel: uma esfera iluminada pelo sol na direção da fase, com o terminador curvo e
+   *  macio (serrilhado de leve pelo relevo), mares e crateras fixos e a parte apagada quase sumindo (luz da Terra).
+   *  No hemisfério sul a lua crescente aparece acesa do lado esquerdo. Só redesenha quando a fase ou o tamanho muda. */
+  function pixelsDaLua(N, R, fase, sul) {
+  const out = new Uint8ClampedArray(N * N * 4), m = N / 2;
+  const ang = 2 * Math.PI * fase, sx = (sul ? -1 : 1) * Math.sin(ang), sz = -Math.cos(ang);
+  // ruído de valor determinístico (mares e manchas iguais em toda fase)
+  const h = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+  const ruido = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    return (h(xi, yi) * (1 - u) + h(xi + 1, yi) * u) * (1 - v) + (h(xi, yi + 1) * (1 - u) + h(xi + 1, yi + 1) * u) * v; };
+  const MARES = [[-.28, -.22, .34, .9], [.18, -.34, .24, .75], [.1, .08, .28, .85], [-.34, .26, .2, .6], [.4, .3, .15, .55], [-.05, -.05, .18, .5], [.34, -.05, .14, .5]];
+  const CRAT = [[-.5, .52, .08], [.46, -.5, .07], [.08, .64, .1], [-.06, -.6, .06], [.62, .08, .06], [-.64, -.06, .05], [.22, .42, .05], [-.3, -.48, .045]];
+  const liso = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  for (let py = 0; py < N; py++) for (let px = 0; px < N; px++) {
+    const dx = (px + .5 - m) / R, dy = (py + .5 - m) / R, r2 = dx * dx + dy * dy, dist = Math.sqrt(r2) * R;
+    const borda = Math.min(1, Math.max(0, R - dist + .5));
+    if (borda <= 0) continue;
+    const nz = Math.sqrt(Math.max(0, 1 - r2));
+    // albedo: claro, mares escuros com borda irregular, crateras com aro claro
+    let alb = .95 - .05 * ruido(dx * 9 + 3, dy * 9 + 7) - .04 * ruido(dx * 23, dy * 23);
+    for (const [x, y, r, f] of MARES) {
+      const d = Math.hypot(dx - x, dy - y) / r + (ruido(dx * 5 + x * 9, dy * 5 + y * 9) - .5) * .5 + (ruido(dx * 13 + 2, dy * 13 + 8) - .5) * .25;
+      alb -= .2 * f * (1 - liso(.35, 1.15, d));
+    }
+    for (const [x, y, r] of CRAT) {
+      const d = Math.hypot(dx - x, dy - y) / r;
+      alb += .06 * (liso(.75, .95, d) - liso(1, 1.4, d)) - .035 * (1 - liso(.3, .85, d));
+    }
+    alb = Math.min(1, Math.max(.45, alb));
+    // luz: esfera com o sol na direção da fase; terminador curvo e macio (mais largo perto da borda)
+    const lam = dx * sx + nz * sz + (ruido(dx * 11 + 5, dy * 11 + 1) - .5) * .06 + (ruido(dx * 27, dy * 27) - .5) * .015; // relevo: o terminador fica serrilhado como na lua de verdade
+    const luz = liso(-.1, .2, lam);
+    const sombra = .55 + .45 * Math.pow(Math.max(0, lam), .35); // escurece um pouco perto do terminador
+    const limbo = .86 + .14 * Math.pow(nz, .5);
+    const v = alb * limbo * (luz * sombra);
+    const terra = .09 * alb * (1 - luz); // luz da Terra no lado apagado
+    const cor = [v * 252 + terra * 150, v * 248 + terra * 165, v * 236 + terra * 205];
+    const a = Math.min(1, luz * 1.4 + .26) * borda;
+    const i = (py * N + px) * 4;
+    out[i] = cor[0] / Math.max(a, .001) * borda; out[i + 1] = cor[1] / Math.max(a, .001) * borda; out[i + 2] = cor[2] / Math.max(a, .001) * borda; out[i + 3] = a * 255;
+  }
+      return out;
+  }
   function pintarLua(R, fase, sul) {
-    const k = Math.min(2, devicePixelRatio || 1), L = Math.ceil(R * 2 + 4), m = L / 2;
-    luaCv.width = luaCv.height = Math.ceil(L * k); luaCv.style.width = luaCv.style.height = L + 'px';
-    const g = luaCv.getContext('2d'); g.scale(k, k);
-    // a lua inteira, com relevo
-    const cheia = document.createElement('canvas'); cheia.width = cheia.height = Math.ceil(L * k);
-    const c = cheia.getContext('2d'); c.scale(k, k);
-    let gr = c.createRadialGradient(m - R * .3, m - R * .3, R * .1, m, m, R);
-    gr.addColorStop(0, '#fbfaf4'); gr.addColorStop(.75, '#e6e4dc'); gr.addColorStop(1, '#c9c8c4');
-    c.fillStyle = gr; c.beginPath(); c.arc(m, m, R, 0, Math.PI * 2); c.fill();
-    c.save(); c.clip();
-    const MARES = [[-.25, -.2, .38], [.2, -.32, .26], [.12, .1, .3], [-.32, .28, .2], [.38, .3, .16]];
-    for (const [x, y, r] of MARES) { gr = c.createRadialGradient(m + x * R, m + y * R, 0, m + x * R, m + y * R, r * R); gr.addColorStop(0, 'rgba(120,124,134,.42)'); gr.addColorStop(1, 'rgba(120,124,134,0)'); c.fillStyle = gr; c.fillRect(0, 0, L, L); }
-    const CRAT = [[-.5, .5, .09], [.45, -.5, .07], [.1, .62, .08], [-.05, -.58, .06], [.6, .05, .06], [-.62, -.05, .05]];
-    for (const [x, y, r] of CRAT) { c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = Math.max(.6, R * .025); c.beginPath(); c.arc(m + x * R, m + y * R, r * R, Math.PI * .9, Math.PI * 1.9); c.stroke(); c.fillStyle = 'rgba(110,112,120,.25)'; c.beginPath(); c.arc(m + x * R + r * R * .15, m + y * R + r * R * .15, r * R * .8, 0, Math.PI * 2); c.fill(); }
-    c.restore();
-    // parte apagada: a mesma lua bem fraca
-    g.globalAlpha = .1; g.drawImage(cheia, 0, 0, L, L); g.globalAlpha = 1;
-    // parte acesa: metade de um lado + a elipse do terminador
-    const ilum = (1 - Math.cos(2 * Math.PI * fase)) / 2;
-    if (ilum < .02) return;
-    let direita = fase < .5; if (sul) direita = !direita;
-    const kx = Math.cos(2 * Math.PI * fase); // 1 na nova, -1 na cheia
-    g.save(); g.translate(m, m); if (!direita) g.scale(-1, 1);
-    g.beginPath(); g.arc(0, 0, R + .5, -Math.PI / 2, Math.PI / 2, false);
-    g.ellipse(0, 0, Math.abs(kx) * (R + .5), R + .5, 0, Math.PI / 2, -Math.PI / 2, kx > 0);
-    g.closePath(); g.restore();
-    g.save(); g.clip(); g.drawImage(cheia, 0, 0, L, L); g.restore();
+    const k = Math.min(2, devicePixelRatio || 1), L = Math.ceil(R * 2 + 4), N = Math.ceil(L * k);
+    luaCv.width = luaCv.height = N; luaCv.style.width = luaCv.style.height = L + 'px';
+    const g = luaCv.getContext('2d');
+    g.putImageData(new ImageData(pixelsDaLua(N, R * k, fase, sul), N, N), 0, 0);
+    const ilum = (1 - Math.cos(2 * Math.PI * fase)) / 2, m = N / 2;
     g.save(); g.globalCompositeOperation = 'destination-over';
-    gr = g.createRadialGradient(m, m, R * .9, m, m, m); gr.addColorStop(0, `rgba(210,225,255,${(.18 * ilum).toFixed(3)})`); gr.addColorStop(1, 'rgba(210,225,255,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, L, L); g.restore();
+    const gr = g.createRadialGradient(m, m, R * k * .9, m, m, m); gr.addColorStop(0, `rgba(210,225,255,${(.18 * ilum).toFixed(3)})`); gr.addColorStop(1, 'rgba(210,225,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, N, N); g.restore();
   }
   /** Põe o sol e a lua no lugar (a cada minuto; um passo de 1 px, sem animação contínua). */
   function posicionarAstros(A, clima) {
