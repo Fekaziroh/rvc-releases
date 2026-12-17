@@ -4,8 +4,8 @@
 
 use serde::Serialize;
 use windows::core::{BOOL, PWSTR};
-use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, RECT};
-use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
+use windows::Win32::Foundation::{CloseHandle, FILETIME, HWND, LPARAM, RECT};
+use windows::Win32::System::Threading::{GetProcessTimes, OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 #[derive(Serialize, Default)]
@@ -15,6 +15,8 @@ pub struct Atividade {
     pub jogo_ic: Option<String>,
     /// capa vertical da biblioteca da Steam
     pub jogo_capa: Option<String>,
+    /// quando o processo do jogo abriu (ms desde 1970): o tempo de jogo continua certo se o RVC! reiniciar
+    pub jogo_ini: Option<f64>,
     pub musica: Option<Musica>,
 }
 
@@ -43,6 +45,20 @@ pub(crate) fn caminho(pid: u32) -> Option<String> {
         let ok = QueryFullProcessImageNameW(h, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut n).is_ok();
         let _ = CloseHandle(h);
         ok.then(|| String::from_utf16_lossy(&buf[..n as usize]))
+    }
+}
+
+/// Hora em que o processo abriu, em ms desde 1970.
+fn aberto_em(pid: u32) -> Option<f64> {
+    unsafe {
+        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let (mut cri, mut sai, mut k, mut u) = (FILETIME::default(), FILETIME::default(), FILETIME::default(), FILETIME::default());
+        let ok = GetProcessTimes(h, &mut cri, &mut sai, &mut k, &mut u).is_ok();
+        let _ = CloseHandle(h);
+        if !ok { return None; }
+        let t = ((cri.dwHighDateTime as u64) << 32) | cri.dwLowDateTime as u64;
+        let ms = (t / 10_000) as f64 - 11_644_473_600_000.0;
+        (ms > 0.0).then_some(ms)
     }
 }
 
@@ -103,6 +119,7 @@ pub fn ler() -> Atividade {
                         }
                         let j = &ult.as_ref().unwrap().1;
                         (a.jogo, a.jogo_ic, a.jogo_capa) = (Some(j.nome.clone()), j.ic.clone(), j.capa.clone());
+                        a.jogo_ini = aberto_em(pid);
                     }
                 }
             }

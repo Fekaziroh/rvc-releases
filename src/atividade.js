@@ -35,7 +35,9 @@ async function lerAtividade() {
   const mudou = jogo !== st.atv.jogo || musica !== st.atv.musica || m?.artista !== st.atv.mus?.artista;
   const capa = !m?.capa ? null : !mudou && st.atv.mus?.capa ? st.atv.mus.capa : { id: agora.toString(36), img: m.capa };
   const mus = m && { artista: m.artista, app: m.app, ini: agora - m.pos * 1000, dur: m.dur, capa };
-  st.atv = { jogo, musica, mus, desde: jogo && jogo === st.atv.jogo ? st.atv.desde : jogo ? agora : 0, ult: agora };
+  // jogo novo: conta desde que o processo abriu (reiniciar o RVC! não zera o tempo de jogo)
+  const ini = typeof a.jogo_ini === 'number' && a.jogo_ini <= agora && agora - a.jogo_ini < 7 * 864e5 ? a.jogo_ini : agora;
+  st.atv = { jogo, musica, mus, desde: jogo && jogo === st.atv.jogo ? st.atv.desde : jogo ? ini : 0, ult: agora };
   if (jogo && !eu.jogos[jogo]) { eu.jogos[jogo] = { s: 0, u: agora }; podarColecao(); salvarEmBreve(); }
   if (jogo && icValido(a.jogo_ic) && eu.jogos[jogo].ic !== a.jogo_ic) { eu.jogos[jogo].ic = a.jogo_ic; salvarEmBreve(); if (!mudou) render(); }
   if (jogo && cpValido(a.jogo_capa) && eu.jogos[jogo].cp !== a.jogo_capa) { eu.jogos[jogo].cp = a.jogo_capa; salvarEmBreve(); if (!mudou) render(); }
@@ -217,7 +219,7 @@ function iconesGuardados(id) {
       let veio = false;
       for (const x of Array.isArray(l) ? l : []) if (Array.isArray(x) && !c.l.has(x[0]) && (icValido(x[1]) || cpValido(x[2]))) { c.l.set(x[0], { ic: icValido(x[1]) ? x[1] : null, cp: cpValido(x[2]) ? x[2] : null }); veio = true; }
       const cp = $('cartao-perfil');
-      if (veio && cp?._pessoa?.id === id && cp.isConnected && cp.querySelector('.perfil-atv')) abrirCartaoPerfil(cp._pessoa, cp._ancora, true);
+      if (veio && cp?._pessoa?.id === id && cp.isConnected && !cp.classList.contains('oculto') && cp.querySelector('.perfil-atv')) abrirCartaoPerfil(cp._pessoa, cp._ancora, true);
     }).catch(() => {});
   }
   return c.l;
@@ -240,7 +242,7 @@ function receberIcones(m) {
     if (c.salvo !== assin) { c.salvo = assin; invoke('jogos_guardar', { dono: m.de, l }).catch(() => {}); }
   }
   const cp = $('cartao-perfil');
-  if (cp?._pessoa?.id === m.de && cp.isConnected && cp.querySelector('.perfil-atv')) abrirCartaoPerfil(cp._pessoa, cp._ancora, true);
+  if (cp?._pessoa?.id === m.de && cp.isConnected && !cp.classList.contains('oculto') && cp.querySelector('.perfil-atv')) abrirCartaoPerfil(cp._pessoa, cp._ancora, true);
 }
 /** Na coleção a capa da Steam vem primeiro; no Jogando, o ícone (para os dois ficarem diferentes). */
 const imagemJogo = (a, nome, iconePrimeiro) => { const j = a.icones?.get(nome); return !j ? null : iconePrimeiro ? (j.ic ? ['ic', j.ic] : j.cp && ['cp', j.cp]) : j.cp ? ['cp', j.cp] : j.ic && ['ic', j.ic]; };
@@ -280,7 +282,7 @@ function receberCapa(m) {
   if (!/^[a-z0-9]{6,12}$/.test(m.id || '') || typeof m.img !== 'string' || m.img.length > 40000 || !m.img.startsWith('data:image/jpeg;base64,')) return;
   (st.capas ||= new Map()).set(m.de, { id: m.id, img: m.img, pedida: Date.now() });
   const c = $('cartao-perfil');
-  if (c?._pessoa?.id === m.de && c.querySelector('.atv-capa:not(:has(img))')) abrirCartaoPerfil(c._pessoa, c._ancora, true);
+  if (c?._pessoa?.id === m.de && !c.classList.contains('oculto') && c.querySelector('.atv-capa:not(:has(img))')) abrirCartaoPerfil(c._pessoa, c._ancora, true);
 }
 const relogioMus = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 const tempoJogando = (ms) => { const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : ''); };
@@ -442,7 +444,7 @@ function insigniasDe(p) {
   const srvAqui = st.srv !== 'geral' && eu.servidores.find((e) => e.id === st.srv);
   if (srvAqui && (srvAqui.rec?.dono || srvAqui.dono) === id) l.push(['escudo', 'dono', SIMBOLOS.coroa, 'Dono do servidor', 'Criou este servidor', null]);
   const desde = p.eu ? eu.desde : (p.dg || 0) * 864e5;
-  if (desde && desde < FUNDADOR_ATE) l.push(['estrela', 'fundador', SIMBOLOS.estrela, 'Fundador do grupo', 'No grupo desde o começo do RVC!', null]);
+  if (desde && desde < FUNDADOR_ATE) l.push(['estrela', 'fundador', SIMBOLOS.estrela, 'Fundador', 'No grupo desde o começo do RVC!', null]);
   const pt = patenteDe(desde);
   if (pt) l.push(['hexagono', 'veterano', pt.simbolo, pt.nome, pt.sub, pt.nivel]);
   const horas = p.eu ? Math.floor(eu.horasLive / 36e5) : p.hl || 0, ns = nivelDe(horas, [5, 25, 100]);

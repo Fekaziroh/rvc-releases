@@ -421,16 +421,24 @@ function aplicarDivisaoSalas() { $('coluna-salas').style.setProperty('--f-salas'
   d.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     fim?.();
+    // conversas recolhidas: não há o que dividir (antes o total virava só a altura das salas, e cada arrasto
+    // encolhia mais, até travar lá em cima; só os dois cliques voltavam)
+    if (convs.classList.contains('oculto') || !convs.offsetHeight) return;
     const y0 = e.clientY, h0 = salas.getBoundingClientRect().height, total = h0 + convs.getBoundingClientRect().height;
-    if (total < 90) return;
+    if (total < 120) return;
+    // o flex divide só o que sobra depois dos respiros (padding) de cada lista: a conta usa esse espaço livre,
+    // para o sulco andar junto com o mouse em vez de escorregar
+    const pad = (el) => { const c = getComputedStyle(el); return (parseFloat(c.paddingTop) || 0) + (parseFloat(c.paddingBottom) || 0); };
+    const ps = pad(salas), livre = Math.max(1, total - ps - pad(convs));
+    const minimo = Math.max(56, total * 0.12); // nenhuma das duas some de vez
     e.preventDefault();
     try { d.setPointerCapture(e.pointerId); } catch {}
     d.classList.add('arrastando');
     document.body.classList.add('arrastando-div');
-    // os limites ficam iguais aos que valem ao abrir de novo (10% a 90%): antes passava deles e voltava para a metade
+    // limites: cada lista fica com pelo menos ~12% (e nunca fora de 10% a 90%, o que vale ao abrir de novo)
     const mover = (ev) => {
-      const h = Math.max(total * 0.1, Math.min(total * 0.9, h0 + ev.clientY - y0));
-      eu.divSalas = Math.round((h / total) * 1000) / 1000;
+      const h = Math.max(minimo, Math.min(total - minimo, h0 + ev.clientY - y0));
+      eu.divSalas = Math.round(Math.max(0.1, Math.min(0.9, (h - ps) / livre)) * 1000) / 1000;
       aplicarDivisaoSalas();
     };
     fim = () => {

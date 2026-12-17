@@ -1862,9 +1862,13 @@ function balaoLogo(logo, texto, tipo) {
   const b = el('div', 'balao-logo ' + tipo);
   b.append(icone(tipo === 'ok' ? 'check' : tipo === 'nova' || tipo === 'build' ? 'baixar' : 'fechar'), el('span', '', texto));
   document.body.append(b);
-  const r = logo.getBoundingClientRect();
-  b.style.right = (innerWidth - r.left + 8) + 'px'; b.style.top = (r.top + r.height / 2) + 'px';
+  // balãozinho saindo do logo: em cima dele, centrado, com a ponta para baixo (perto da borda, a ponta acompanha o logo)
+  const r = logo.getBoundingClientRect(), w = b.offsetWidth, cx = r.left + r.width / 2;
+  const x = Math.max(8, Math.min(innerWidth - w - 8, cx - w / 2));
+  b.style.left = x + 'px'; b.style.bottom = (innerHeight - r.top + 10) + 'px';
+  b.style.setProperty('--ponta', Math.max(14, Math.min(w - 14, cx - x)) + 'px');
+  b.style.transformOrigin = `${cx - x}px calc(100% + 8px)`;
   som(tipo === 'erro' ? 'fechar' : 'chegou');
-  UI.animar(b, [{ opacity: 0, transform: 'translate(14px, -50%) scale(.9)' }, { opacity: 1, transform: 'translate(0, -50%)' }], { duration: 260, easing: UI.SUAVE });
-  setTimeout(() => { const a = UI.animar(b, [{ opacity: 1 }, { opacity: 0, transform: 'translate(10px, -50%)' }], { duration: 220, fill: 'forwards' }); (a?.finished || Promise.resolve()).catch(() => {}).then(() => b.remove()); }, 1800);
+  UI.animar(b, [{ opacity: 0, transform: 'translateY(6px) scale(.4)' }, { opacity: 1, transform: 'translateY(-2px) scale(1.04)', offset: .7 }, { opacity: 1, transform: 'none' }], { duration: 320, easing: UI.SUAVE });
+  setTimeout(() => { const a = UI.animar(b, [{ opacity: 1 }, { opacity: 0, transform: 'translateY(4px) scale(.85)' }], { duration: 200, fill: 'forwards' }); (a?.finished || Promise.resolve()).catch(() => {}).then(() => b.remove()); }, 1800);
 }

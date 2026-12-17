@@ -194,7 +194,7 @@ const EN = {
   'Voltar ao vivo': 'Back to live', 'Pausado': 'Paused', 'Posição': 'Position', 'Twitch': 'Twitch', 'Kick': 'Kick',
   'Link do YouTube, SoundCloud, Twitch ou Kick': 'YouTube, SoundCloud, Twitch or Kick link', 'Link do YouTube, SoundCloud, Twitch ou Kick.': 'YouTube, SoundCloud, Twitch or Kick link.',
   'Carregando prévia…': 'Loading preview…', 'Sem prévia': 'No preview', 'Parar a live': 'Stop stream',
-  'Criou este servidor': 'Created this server', 'Fundador do grupo': 'Group founder', 'No grupo desde o começo do RVC!': 'In the group since RVC! began',
+  'Criou este servidor': 'Created this server', 'Fundador': 'Founder', 'No grupo desde o começo do RVC!': 'In the group since RVC! began',
   'Recruta': 'Recruit', 'Cabo': 'Corporal', 'Sargento': 'Sergeant', 'Tenente': 'Lieutenant', 'Veterano': 'Veteran', 'Lenda': 'Legend', 'Experimental': 'Experimental',   'Veterano bronze': 'Bronze veteran', 'Veterano prata': 'Silver veteran', 'Veterano ouro': 'Gold veteran', 'Streamer bronze': 'Bronze streamer', 'Streamer prata': 'Silver streamer', 'Streamer ouro': 'Gold streamer',
   'No grupo há 1 mês': 'In the group for 1 month', 'No grupo há 1 ano': 'In the group for 1 year', 'Tester': 'Tester', 'Colecionador': 'Collector', 'Patentes': 'Ranks', 'Streamer': 'Streamer', 'Colecionador bronze': 'Bronze collector', 'Colecionador prata': 'Silver collector', 'Colecionador ouro': 'Gold collector', '5 jogos ou mais na coleção': '5 or more games in the collection',
   'Só para você': 'Just for you', 'Remover emoji': 'Remove emoji', 'Remover som': 'Remove sound', 'Ouvir só para mim': 'Preview for me', 'Adicionar emoji': 'Add emoji', 'Nome do emoji': 'Emoji name',

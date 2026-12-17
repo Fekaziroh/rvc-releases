@@ -240,9 +240,9 @@ function arrumarIni(itens, fixo) {
   for (const it of [...postos].sort((a, b) => a.y - b.y || a.x - b.x)) {
     while (it.y > it.y0 && !postos.some((o) => o !== it && cruza({ ...it, y: it.y - 1 }, o))) it.y--;
   }
-  // linha vazia em cima de tudo não serve para nada (e deixava os cartões "presos" mais embaixo): todos sobem juntos
-  const topo = Math.min(...itens.map((it) => it.y));
-  if (topo > 0 && Number.isFinite(topo)) for (const it of itens) { it.y -= topo; it.y0 = Math.max(0, it.y0 - topo); it.c.y0 = it.y0; }
+  // (até a 1.3.1 as linhas vazias de cima eram cortadas e todos subiam juntos: a linha do cartão mais alto virava a
+  //  primeira da grade, e o espaço acima dela ficava fora da grade, sem onde soltar. Agora a grade começa no topo
+  //  da tela e linha vazia em cima fica, para dar para pôr um cartão ali.)
 }
 function lugarLivreIni(id) {
   const { w, h } = CARTOES_INI[id], cards = cfgInicio().cards;

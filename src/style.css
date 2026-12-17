@@ -2164,6 +2164,9 @@ button:hover > .icone-svg[data-ic="figurinha"] { animation: ic-descola .45s var(
 /* GIF na foto: mexe só com o mouse no painel da direita, com o perfil da pessoa aberto ou falando (economiza processador) */
 :root:not(.calmo) :is(.coluna-online:hover .avatar, .avatar.gif-solto, .avatar.falando, #perfil-previa .avatar, #cartao-perfil .avatar) > img.gif-anim { display: block; }
 :root:not(.calmo) :is(.coluna-online:hover .avatar, .avatar.gif-solto, .avatar.falando, #perfil-previa .avatar, #cartao-perfil .avatar) > canvas.gif-parado { display: none; }
+/* na lista de online só o mouse em cima da coluna conta (falando na chamada ou perfil aberto mexem só no resto) */
+.coluna-online:not(:hover) .avatar > img.gif-anim { display: none !important; }
+.coluna-online:not(:hover) .avatar > canvas.gif-parado { display: block !important; }
 /* tela de mensagens: "Conversas" com o envelope vira o título, com a mesma divisória do cabeçalho do servidor */
 :root.modo-msgs #topo-conversas { position: relative; padding: 16px 12px 14px 16px; margin-bottom: 6px; }
 :root.modo-msgs #topo-conversas::after { content: ""; position: absolute; left: 22px; right: 22px; bottom: 0; height: 1px;
@@ -3261,6 +3264,9 @@ dialog:not([open])::backdrop { opacity: 0; }
 /* sem conversas: as salas ficam com tudo, e o sulco some */
 :root:not(.modo-msgs) .coluna-salas .cheia:has(#topo-conversas.oculto) > #lista-salas { flex-grow: 1; }
 .coluna-salas .cheia:has(#topo-conversas.oculto) > .div-conv { display: none; }
+/* conversas recolhidas: as salas ficam com o espaço e o título Conversas desce para o pé (sem sulco, não há o que dividir) */
+:root:not(.modo-msgs) .coluna-salas .cheia:has(> #lista-conversas.oculto) > #lista-salas { flex-grow: 1; }
+.coluna-salas .cheia:has(> #lista-conversas.oculto) > .div-conv { display: none; }
 :root.modo-msgs .div-conv { display: none; }
 body.arrastando-div, body.arrastando-div * { cursor: row-resize !important; user-select: none; }
 /* o + só aparece com o mouse nos servidores */
@@ -3798,7 +3804,7 @@ dialog:not(.dlg-config):not(.dlg-ligacao) { transition: --bolha-x 2.6s cubic-bez
 @starting-style { :root:not(.calmo) dialog:not(.dlg-config):not(.dlg-ligacao)[open] { --bolha-y: 150px; --bolha-x: 30px; } }
 }
 /* grade presa no topo (centralizada, descer um cartão só recentralizava tudo e parecia não mexer) */
-.ini-meio { justify-content: flex-start; padding-top: max(40px, 8vh); }
+.ini-meio { justify-content: flex-start; padding-top: 16px; } /* a grade começa no topo: o espaço de cima também é lugar para cartão */
 /* arquivos em galeria */
 .armaz-lista:has(.armaz-grade) { max-height: none; overflow: visible; }
 .armaz-filtros { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; margin: 4px 0 10px; }
@@ -3926,7 +3932,12 @@ dialog.ver-imagem::backdrop { background: transparent; }
 .armaz-tile { cursor: pointer; }
 /* resposta do clique no logo */
 .balao-logo { position: fixed; z-index: 950; display: flex; align-items: center; gap: 6px; padding: 5px 11px 5px 8px; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; pointer-events: none;
-  color: var(--texto); background: var(--vidro-forte); border: 1px solid var(--borda-vidro); box-shadow: inset 0 1px 0 var(--brilho), 0 6px 18px var(--sombra); backdrop-filter: blur(12px); transform: translate(0, -50%); }
+  color: var(--texto); background: var(--vidro-forte); border: 1px solid var(--borda-vidro); box-shadow: inset 0 1px 0 var(--brilho), 0 6px 18px var(--sombra); backdrop-filter: blur(12px); }
+/* a ponta do balão, apontando para o logo (mesmo fundo e borda do balão) */
+.balao-logo::after { content: ''; position: absolute; top: 100%; left: var(--ponta, 50%); width: 10px; height: 10px; margin: -5px 0 0 -5px; transform: rotate(45deg);
+  background: inherit; border: inherit; border-top: 0; border-left: 0; border-radius: 0 0 3px 0; backdrop-filter: none; }
+.balao-logo.nova::after { background: #23a45f; }
+.balao-logo.build::after { background: #2a8fd6; }
 .balao-logo .icone-svg { width: 14px; height: 14px; }
 .balao-logo.ok .icone-svg { color: var(--verde); }
 .balao-logo.nova { color: #fff; background: linear-gradient(180deg, #4fd08a, #23a45f); border-color: rgba(255,255,255,.4); }
