@@ -4419,3 +4419,21 @@ input, textarea { caret-color: var(--acento); }
 .menu-app .item.perigo:hover:not(:disabled), .menu-app .item.perigo:focus-visible { background: color-mix(in srgb, var(--vivo) 13%, transparent); box-shadow: none; }
 /* Grafite: o botão de ir ao fim também fica cinza (só o petróleo tinha o seu) */
 :root[data-tema="escuro"].grafite .ir-ao-fim { background: linear-gradient(180deg, #2c2f36, #202227); }
+
+/* 1.3.2: o aviso de versão fica só no logo, como um cartãozinho (sem o brilho neon e sem o chip na barra de baixo) */
+#btn-versao { display: none !important; }
+.versao-logo.tem-nova, .versao-logo.tem-build {
+  position: relative; opacity: 1; color: #fff; text-shadow: none; padding: 4px 8px 4px 22px; border-radius: 999px;
+  border: 1px solid var(--verde-escuro); font-size: 11.5px;
+  background: linear-gradient(in oklch 180deg, color-mix(in srgb, var(--verde) 55%, #fff), color-mix(in oklch, color-mix(in srgb, var(--verde) 55%, #fff) 45%, var(--verde)) 46%, var(--verde) 54%, color-mix(in oklch, var(--verde) 75%, color-mix(in srgb, var(--verde) 55%, #fff)));
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .18), inset 0 1px 0 rgba(255, 255, 255, .35);
+}
+.versao-logo.tem-build { --verde: #3a9ee0; --verde-escuro: #1f78b4; }
+.versao-logo.tem-nova::before, .versao-logo.tem-build::before {
+  content: ""; position: absolute; left: 8px; top: 50%; width: 8px; height: 8px; margin-top: -5px;
+  border-right: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(45deg);
+}
+:root.anima .versao-logo.tem-nova::before, :root.anima .versao-logo.tem-build::before { animation: flutua 1.2s ease-in-out 2; }
+.versao-logo.tem-nova:hover, .versao-logo.tem-build:hover { filter: brightness(1.06); }
+:root:not([data-tema="escuro"]) .versao-logo.tem-nova, :root:not([data-tema="escuro"]) .versao-logo.tem-build { color: #fff; }
+.ini-barra-fim .marca-icone.tem-nova, .marca-icone.tem-nova, .ini-barra-fim .marca-icone.tem-build, .marca-icone.tem-build { filter: none; }

@@ -250,10 +250,12 @@ async function instalarAtualizacao() {
   if (st.sala) aviso('Atualizando: você sai da sala por alguns segundos.');
   chip.disabled = true;
   $('versao-txt').textContent = 'baixando…';
+  const vl = $('versao-logo'); if (vl) vl.textContent = 'baixando…';
   try { await invoke('instalar_atualizacao', { versao: st.atualizacao.especifica ? st.atualizacao.versao : null }); }
   catch (e) {
     chip.disabled = false;
     $('versao-txt').textContent = st.atualizacao?.versao || st.versao;
+    pintarVersaoLogo();
     aviso('A atualização falhou. Tente de novo mais tarde.', true);
     registrar('erro', 'atualização: ' + e);
   }
