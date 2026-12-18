@@ -54,10 +54,51 @@ function abrirEmojis(botao, campo, op = {}) {
     const e = comTom(base);
     const b = el('button', 'emoji-b', e); b.type = 'button';
     b.title = nomeEmoji(e).split(' ').slice(0, 2).join(' ');
-    b.onclick = () => escolher(e);
+    b.onclick = () => { if (b._segurou) { b._segurou = false; return; } escolher(e); };
+    if (COM_TOM.has(base)) { b.classList.add('tem-tom'); segurarParaTom(b, base); }
     return b;
   }) : [el('span', 'emoji-vazio', vazio)]));
+  // segurar o clique num emoji com tom abre os seis tons em cima dele; o escolhido vale para todos até trocar de novo
+  let bandeja = null;
+  const fecharBandeja = () => { const t = bandeja; bandeja = null; if (t) someAnimado(t, true); };
+  const segurarParaTom = (b, base) => {
+    let tmr = 0;
+    const solta = () => clearTimeout(tmr);
+    b.onpointerdown = (ev) => {
+      if (ev.button !== 0) return;
+      clearTimeout(tmr); b._segurou = false;
+      tmr = setTimeout(() => { b._segurou = true; abrirBandeja(b, base); }, 380);
+    };
+    b.onpointerup = b.onpointerleave = b.onpointercancel = solta;
+    b.oncontextmenu = (ev) => { ev.preventDefault(); abrirBandeja(b, base); };
+  };
+  const abrirBandeja = (b, base) => {
+    fecharBandeja();
+    const t = el('div', 'emoji-bandeja'); t.setAttribute('role', 'listbox'); t.setAttribute('aria-label', 'Tom de pele');
+    TONS_PELE.forEach((_, k) => {
+      const o = el('button', 'emoji-b' + (k === (eu.tomPele || 0) ? ' sel' : ''), comTom(base, k) || base); o.type = 'button';
+      if (!k) o.textContent = base;
+      o.onclick = (ev) => {
+        ev.stopPropagation();
+        eu.tomPele = k; salvarEmBreve(); pintarTom();
+        fecharBandeja(); escolher(comTom(base, k)); redesenhar();
+      };
+      t.append(o);
+    });
+    p.append(t); bandeja = t;
+    // em cima do emoji segurado, sem sair do painel
+    const rp = p.getBoundingClientRect(), rb = b.getBoundingClientRect();
+    const w = t.offsetWidth, x = Math.max(6, Math.min(rp.width - w - 6, rb.left - rp.left + rb.width / 2 - w / 2));
+    t.style.left = x + 'px'; t.style.top = Math.max(6, rb.top - rp.top - t.offsetHeight - 6) + 'px';
+    t.style.transformOrigin = `${rb.left - rp.left + rb.width / 2 - x}px 100%`;
+    som('abrir');
+    UI.animar(t, [{ opacity: 0, transform: 'translateY(6px) scale(.6)' }, { opacity: 1, transform: 'translateY(-1px) scale(1.04)', offset: .7 }, { opacity: 1, transform: 'none' }], { duration: 260, easing: UI.SUAVE });
+    [...t.children].forEach((o, i) => UI.animar(o, [{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'none' }], { duration: 240, delay: 30 + i * 25, easing: UI.MOLA, fill: 'backwards' }));
+  };
+  p.addEventListener('pointerdown', (ev) => { if (bandeja && !bandeja.contains(ev.target)) fecharBandeja(); });
+  grade.addEventListener('scroll', fecharBandeja, { passive: true });
   const mostrar = (i) => {
+    fecharBandeja();
     redesenhar = () => mostrar(i);
     const [, nome, lista] = cats[i];
     busca.value = '';

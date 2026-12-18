@@ -33,7 +33,7 @@ function telaRisco(box) {
       ponto(e);
     };
     c.onpointermove = (e) => { if (desenho.atual) ponto(e); };
-    c.onpointerup = c.onpointercancel = () => {
+    c.onpointerup = c.onpointercancel = c.onlostpointercapture = () => {
       if (!desenho.atual) return;
       const r = riscos.get(eu.id + ':' + desenho.atual.id);
       if (r) r.fim = performance.now();

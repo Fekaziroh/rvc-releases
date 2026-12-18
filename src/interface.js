@@ -581,6 +581,24 @@ function gifDoPerfil(id) {
 }
 document.addEventListener('click', (e) => { if (!$('cartao-perfil').contains(e.target) && !e.target.closest?.('.menu-app')) fecharCartaoPerfil(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharCartaoPerfil(); });
+// inclinação 3D do cartão de perfil com o mouse em cima (no máximo uns 5 graus; parado não gasta nada)
+(() => {
+  const c = $('cartao-perfil');
+  let q = 0, mx = 0, my = 0;
+  c.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || UI.semMovimento() || eu.calmo) return;
+    mx = e.clientX; my = e.clientY;
+    if (q) return;
+    q = requestAnimationFrame(() => {
+      q = 0;
+      if (c.classList.contains('oculto')) return;
+      const r = c.getBoundingClientRect(), px = (mx - r.left) / r.width - .5, py = (my - r.top) / r.height - .5;
+      c.classList.add('inclinando');
+      c.style.setProperty('--inc-x', (-py * 7).toFixed(2) + 'deg'); c.style.setProperty('--inc-y', (px * 9).toFixed(2) + 'deg');
+    });
+  }, { passive: true });
+  c.addEventListener('pointerleave', () => { cancelAnimationFrame(q); q = 0; c.classList.remove('inclinando'); c.style.setProperty('--inc-x', '0deg'); c.style.setProperty('--inc-y', '0deg'); });
+})();
 
 /** Efeito do perfil: umas poucas partículas em CSS (só transform e opacidade) que passam uma vez e somem. */
 // Efeito do perfil: passa uma vez (ao abrir e com o mouse no banner). Cada partícula é um <i> que anda (transform)
@@ -597,18 +615,25 @@ function tocarEfeitoPerfil(card, ef) {
   const cfg = FX_PERFIL[ef];
   if (!cfg || eu.calmo || card.querySelector('.perfil-fx') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const fx = el('div', 'perfil-fx ' + ef), alea = (a, b) => a + Math.random() * (b - a), um = (l) => l[Math.floor(Math.random() * l.length)];
-  for (let i = 0; i < cfg.n; i++) {
+  // cada vez sai diferente: vento (para que lado caem ou sobem), quantidade, ritmo, lado mais cheio e, nos brilhos, faixa e altura
+  const vento = alea(-1, 1), n = Math.round(cfg.n * alea(.75, 1.2)), ritmo = alea(.85, 1.2), atraso = alea(.7, 1.35);
+  const torto = alea(.7, 1.45), espelha = Math.random() < .5;
+  const lado = (x) => { const t = Math.pow(x / 100, torto); return (espelha ? 1 - t : t) * 100; };
+  const [y0, y1] = ef === 'brilhos' ? (() => { const a = alea(0, 32); return [a, a + alea(34, 66)]; })() : cfg.y;
+  for (let i = 0; i < n; i++) {
     const s = el('i'), sz = alea(...cfg.s);
     // espalha pela largura em faixas (sem amontoar) e dá profundidade: as menores são mais lentas e mais apagadas
-    const x = (i + alea(.1, .9)) * 100 / cfg.n;
-    s.style.cssText = `--x:${x.toFixed(1)}%;--y:${alea(...cfg.y).toFixed(1)}%;--d:${alea(...cfg.d).toFixed(2)}s;--t:${(alea(...cfg.t) * (ef === 'neve' ? 1.25 - sz * .25 : 1)).toFixed(2)}s;--s:${sz.toFixed(2)};--r:${Math.round(alea(-200, 200))}deg;--v:${Math.round(alea(-22, 22))}px;--c:${um(cfg.cores)};--o:${(ef === 'neve' ? .45 + sz * .4 : 1).toFixed(2)};--b:${alea(.7, 1.4).toFixed(2)}s`;
+    const x = lado((i + alea(.1, .9)) * 100 / n);
+    const v = Math.round(vento * (ef === 'fogo' ? 18 : 30) + alea(-14, 14));
+    s.style.cssText = `--x:${x.toFixed(1)}%;--y:${alea(y0, y1).toFixed(1)}%;--d:${(alea(...cfg.d) * atraso).toFixed(2)}s;--t:${(alea(...cfg.t) * ritmo * (ef === 'neve' ? 1.25 - sz * .25 : 1)).toFixed(2)}s;--s:${sz.toFixed(2)};--r:${Math.round(alea(-200, 200))}deg;--v:${v}px;--c:${um(cfg.cores)};--o:${(ef === 'neve' ? .45 + sz * .4 : 1).toFixed(2)};--b:${alea(.7, 1.4).toFixed(2)}s`;
     fx.append(s);
   }
-  if (ef === 'fogo') for (let i = 0; i < 9; i++) { // labaredas na base, por baixo das fagulhas
+  if (ef === 'brilhos') { fx.style.setProperty('--faixa-ang', Math.round(alea(-28, -8) * (Math.random() < .5 ? 1 : -1)) + 'deg'); if (Math.random() < .5) fx.classList.add('volta'); }
+  if (ef === 'fogo') { const k = Math.round(alea(7, 10)); for (let i = 0; i < k; i++) { // labaredas na base, por baixo das fagulhas
     const f = el('b');
-    f.style.cssText = `--x:${(i * 11.5 + alea(-3, 3)).toFixed(1)}%;--d:${alea(0, .5).toFixed(2)}s;--t:${alea(.75, 1.1).toFixed(2)}s;--s:${alea(.8, 1.35).toFixed(2)}`;
+    f.style.cssText = `--x:${((i + .5) * 100 / k + alea(-4, 4)).toFixed(1)}%;--d:${alea(0, .5).toFixed(2)}s;--t:${(alea(.75, 1.1) * ritmo).toFixed(2)}s;--s:${alea(.75, 1.4).toFixed(2)}`;
     fx.prepend(f);
-  }
+  } }
   card.append(fx);
   setTimeout(() => fx.remove(), 3700);
 }

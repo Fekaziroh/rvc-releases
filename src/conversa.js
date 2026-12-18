@@ -1147,6 +1147,9 @@ function renderListaConversas() {
   const chave = JSON.stringify([lista, st.dm, lista.map(([id]) => rascDe(id)), st.fotos.size, [...st.presenca.keys()].filter((k) => eu.dms[k]), recibos, new Date().toDateString()]);
   if (box._chave === chave) return;
   box._chave = chave;
+  // a lista é refeita: guarda onde cada conversa estava (para deslizar até o lugar novo) e quem tinha o foco do teclado
+  const antes = new Map([...box.children].map((x) => [x.dataset.id, x.offsetTop]));
+  const focada = box.contains(document.activeElement) ? document.activeElement.closest('.conv-item')?.dataset.id : null;
   box.replaceChildren(...lista.map(([id, d]) => {
     const on = st.presenca.get(id), grupo = id.startsWith('g:');
     const item = el('div', 'conv-item' + (st.dm === id ? ' atual' : '') + (d.nl ? ' nova' : ''));
@@ -1182,6 +1185,13 @@ function renderListaConversas() {
     };
     return item;
   }));
+  if (focada) [...box.children].find((x) => x.dataset.id === focada)?.focus({ preventScroll: true });
+  // mensagem nova sobe a conversa para o topo: ela e as outras deslizam (a nova na lista aparece de leve)
+  if (antes.size && !UI.semMovimento() && box.offsetParent) for (const x of box.children) {
+    const y0 = antes.get(x.dataset.id);
+    if (y0 == null) UI.animar(x, [{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: UI.SUAVE });
+    else if (Math.abs(y0 - x.offsetTop) > 2) UI.animar(x, [{ transform: `translateY(${y0 - x.offsetTop}px)` }, { transform: 'none' }], { duration: 420, easing: UI.MOLA });
+  }
 }
 function chaveConversasTrilho() { return JSON.stringify([dmsRecentes().map(([id, d]) => [id, d.nl, d.nome, d.cor, !!st.presenca.get(id)]), st.dm]); }
 function itensConversasTrilho() {
@@ -2657,7 +2667,9 @@ function abrirImagem(a, m) {
     let x = e.clientX, y = e.clientY;
     const mv = (ev) => { dx += ev.clientX - x; dy += ev.clientY - y; x = ev.clientX; y = ev.clientY; aplicar(); };
     img.addEventListener('pointermove', mv);
-    img.addEventListener('pointerup', () => img.removeEventListener('pointermove', mv), { once: true });
+    // pointerup, cancelamento ou Alt+Tab no meio: a imagem não fica grudada no mouse
+    const fim = () => { img.removeEventListener('pointermove', mv); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) img.removeEventListener(t, fim); };
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) img.addEventListener(t, fim);
   });
   v.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') fecharImagem();
@@ -2759,7 +2771,7 @@ function playerAudio(url, tam) {
   // clicar ou arrastar na onda muda o ponto
   const irPara = (e) => { if (!dur) return; const r = onda.getBoundingClientRect(); au.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * dur; pintar(); };
   onda.onpointerdown = (e) => { e.stopPropagation(); onda.setPointerCapture(e.pointerId); irPara(e); onda.onpointermove = irPara; };
-  onda.onpointerup = () => { onda.onpointermove = null; };
+  onda.onpointerup = onda.onpointercancel = onda.onlostpointercapture = () => { onda.onpointermove = null; };
   return w;
 }
 

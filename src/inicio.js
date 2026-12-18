@@ -625,6 +625,20 @@ function levarMarca() {
     v.onclick = () => logo.onclick?.();
     v.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); mostrarNovidades(true); };
     pe.append(v, logo);
+    // a versão sai de dentro do logo com o mouse em cima; volta pouco depois de sair, e só sai de novo depois de uma pausa
+    let fora = null, ultimo = 0, vem = null;
+    const mostra = () => {
+      clearTimeout(fora);
+      if (pe.classList.contains('mostra-versao') || vem) return;
+      const falta = Math.max(0, 600 - (performance.now() - ultimo));
+      vem = setTimeout(() => { vem = null; pe.classList.add('mostra-versao'); }, falta);
+    };
+    const esconde = () => {
+      clearTimeout(vem); vem = null;
+      fora = setTimeout(() => { if (pe.classList.contains('mostra-versao')) { pe.classList.remove('mostra-versao'); ultimo = performance.now(); } }, 260);
+    };
+    logo.addEventListener('pointerenter', mostra); v.addEventListener('pointerenter', mostra);
+    logo.addEventListener('pointerleave', esconde); v.addEventListener('pointerleave', esconde);
     pintarVersaoLogo();
   }
   m._casa ||= { pai: m.parentNode, depois: m.nextSibling };

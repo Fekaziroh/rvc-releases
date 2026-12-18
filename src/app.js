@@ -179,6 +179,11 @@ function menuPessoa(pos, id, ancora) {
 function moverPessoa(p, sala) {
   enviarDireto(p.ip, p.porta, sala ? { tipo: 'mover', salaId: sala.id, salaNome: sala.nome, de_sala: p.sala } : { tipo: 'tirar', de_sala: p.sala });
   registrar('info', sala ? `moveu alguém para ${sala.nome}` : 'tirou alguém da sala');
+  // vai para o registro de auditoria do servidor da sala (só quando é o servidor que está à vista, o do registro que eu assino)
+  if (servidorDoCanal(p.sala) === (st.srv || 'geral')) {
+    const de = salasVisiveis().find((s) => s.id === p.sala)?.nome || '';
+    publicarServidor(() => {}, sala ? ['moveu', nomeNoServidor(p.id, p.nome || ''), sala.nome] : ['tirou-sala', nomeNoServidor(p.id, p.nome || ''), de], false, true).catch(() => {});
+  }
 }
 /** Alguém do grupo te moveu ou te tirou da sala. Só vale para a sala em que você está agora. */
 function receberMover(m) {

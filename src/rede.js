@@ -734,8 +734,10 @@ const textoServidor = (s) => JSON.stringify(s.id
   : ['rvc-srv', s.ts, s.por, s.dono, s.nome, s.fotoId, s.canais, s.hist, s.cg, ...(s.ap || s.ban || s.exp ? [s.ap || null] : []), ...(s.ban || s.exp ? [s.ban || null, s.exp || null] : [])]);
 const textoCargos = (cg) => JSON.stringify(['rvc-cargos', cg.ts, cg.cargos, cg.membros]);
 // registro de auditoria: cada mudança vai junto, assinada (as últimas HIST_MAX); cada PC guarda até AUDIT_MAX
-const HIST_MAX = 12, AUDIT_MAX = 300, ACOES = ['criou', 'renomeou', 'excluiu', 'grupo', 'foto', 'cargo+', 'cargo-', 'cargo~', 'deu', 'tirou', 'apelido', 'ordem', 'servidor', 'rede', 'expulsou', 'baniu', 'desbaniu', 'fim'];
-const entradasValidas = (h) => (Array.isArray(h) ? h : []).filter((e) => Array.isArray(e) && tsValido(Number(e[0])) && typeof e[1] === 'string' && e[1].length <= 64 && ACOES.includes(e[2]))
+const HIST_MAX = 12, AUDIT_MAX = 300, ACOES = ['criou', 'renomeou', 'excluiu', 'grupo', 'foto', 'cargo+', 'cargo-', 'cargo~', 'deu', 'tirou', 'apelido', 'ordem', 'servidor', 'rede', 'expulsou', 'baniu', 'desbaniu', 'fim', 'moveu', 'tirou-sala'];
+// (1.3.2) ação que esta versão não conhece passa do mesmo jeito: filtrar mudava o texto assinado e o registro inteiro era recusado
+const acaoOk = (a) => typeof a === 'string' && /^[a-z][a-z+~-]{0,15}$/.test(a);
+const entradasValidas = (h) => (Array.isArray(h) ? h : []).filter((e) => Array.isArray(e) && tsValido(Number(e[0])) && typeof e[1] === 'string' && e[1].length <= 64 && acaoOk(e[2]))
   .map((e) => [Number(e[0]), e[1], e[2], texto(e[3], 32), texto(e[4], 32)]);
 const histValido = (h) => entradasValidas(Array.isArray(h) ? h.slice(-HIST_MAX) : []);
 function juntarAuditoria(hist, dono = eu) {
@@ -872,7 +874,9 @@ async function publicarServidor(mudar, evento, cargos = false, livre = false) {
     s.cg.ts = Math.max(Date.now(), s.cg.ts + 1);
     s.cg.sig = b64(new Uint8Array(await crypto.subtle.sign(ASSIN, minhaChave, new TextEncoder().encode(textoCargos(s.cg)))));
   }
-  s.hist = histValido([...(ant?.hist || []), ...(evento ? [[s.ts, eu.id, ...evento]] : [])]);
+  // evento: uma entrada ['acao', a, b] ou várias [[...], [...]] (nome e foto trocados juntos, por exemplo)
+  const eventos = !evento ? [] : Array.isArray(evento[0]) ? evento : [evento];
+  s.hist = histValido([...(ant?.hist || []), ...eventos.map((e) => [s.ts, eu.id, ...e])]);
   s.sig = b64(new Uint8Array(await crypto.subtle.sign(ASSIN, minhaChave, new TextEncoder().encode(textoServidor(s)))));
   adotarServidor(s);
   return true;

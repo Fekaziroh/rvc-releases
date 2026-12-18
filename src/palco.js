@@ -376,10 +376,10 @@ function arrastavel(alca, mover) {
     let x = e.clientX, y = e.clientY;
     const mv = (ev) => { mover(ev.clientX - x, ev.clientY - y); x = ev.clientX; y = ev.clientY; };
     // os dois fins saem juntos (com "once", o que não disparou ficava preso e somava a cada arraste)
-    const fim = () => { alca.removeEventListener('pointermove', mv); alca.removeEventListener('pointerup', fim); alca.removeEventListener('pointercancel', fim); alca.classList.remove('ativo'); salvarEmBreve(); };
+    // Alt+Tab no meio solta a captura sem pointerup: lostpointercapture também encerra (a divisória ficava presa ao mouse)
+    const fim = () => { alca.removeEventListener('pointermove', mv); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) alca.removeEventListener(t, fim); alca.classList.remove('ativo'); salvarEmBreve(); };
     alca.addEventListener('pointermove', mv);
-    alca.addEventListener('pointerup', fim);
-    alca.addEventListener('pointercancel', fim);
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) alca.addEventListener(t, fim);
   });
 }
 function layoutSalaValido(l) {

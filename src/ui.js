@@ -143,8 +143,14 @@ const UI = (() => {
       const a = luzAlvo;
       if (!a?.isConnected) return;
       if (!a._luz?.isConnected) {
-        if (getComputedStyle(a).position === 'static') a.style.position = 'relative';
+        const cs = getComputedStyle(a);
+        if (cs.position === 'static') a.style.position = 'relative';
         a._luz = novo('span', 'luz-vidro'); a.append(a._luz);
+        // o reflexo cobre a borda de verdade (antes ficava por dentro dela e o aro aceso desenhava uma segunda borda);
+        // quando o elemento corta o que passa da borda, o aro sai e o reflexo fica com os cantos de dentro
+        const bw = parseFloat(cs.borderTopWidth) || 0;
+        if (bw && cs.overflow === 'visible') a._luz.style.inset = -bw + 'px';
+        else if (bw) { a._luz.classList.add('sem-aro'); a._luz.style.borderRadius = ['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'].map((k) => `max(0px, calc(${cs['border' + k + 'Radius'].split(' ')[0]} - ${bw}px))`).join(' '); }
       }
       const r = a.getBoundingClientRect(), x = luzX - r.left, y = luzY - r.top;
       a.style.setProperty('--mx', x.toFixed(0) + 'px'); a.style.setProperty('--my', y.toFixed(0) + 'px');
@@ -240,7 +246,9 @@ const UI = (() => {
         b.classList.add('com-sub'); b.append(novo('span', 'seta-sub', '›'));
         b.onclick = () => {
           const r = menu.getBoundingClientRect(), sub = it.sub.filter(Boolean);
-          abrirMenu({ x: r.left, y: r.top }, [{ voltar: true, texto: it.texto, acao: () => abrirMenu({ x: r.left, y: r.top }, itens, opcoes) }, ...sub], { ...opcoes, sub: true });
+          // trocar para o grupo (e voltar) não é fechar: o "ao fechar" de quem abriu o menu só roda no fim de verdade
+          aoFecharMenu = null;
+          abrirMenu({ x: r.left, y: r.top }, [{ voltar: true, texto: it.texto, acao: () => { aoFecharMenu = null; abrirMenu({ x: r.left, y: r.top }, itens, opcoes); } }, ...sub], { ...opcoes, sub: true });
         };
         menu.append(b);
         continue;

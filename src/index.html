@@ -339,7 +339,6 @@
               <div class="campo-com-botao sobre-campo"><textarea id="inp-sobre" maxlength="190" rows="3"></textarea><button id="btn-sobre-emoji" class="gota sem-borda" type="button" title="Emojis" aria-label="Emojis"></button></div>
               <span class="rotulo">Nome</span>
               <div class="cartao-cfg lista-cfg cfg-nome">
-                <div class="previa-nome" id="previa-nome" aria-hidden="true"></div>
                 <div class="opcao-linha"><span>Fonte</span><select id="sel-fonte-nome" aria-label="Fonte do nome"></select></div>
                 <div class="opcao-linha"><span>Contorno</span><div class="grads" id="cfg-nome-contorno"></div></div>
                 <div class="opcao-linha"><span>Sombra</span><div class="grads" id="cfg-nome-sombra"></div></div>
@@ -377,6 +376,8 @@
             <div class="perfil-previa">
               <span class="rotulo">Como os amigos te veem</span>
               <div id="perfil-previa"></div>
+              <span class="rotulo">Na lista de online</span>
+              <div class="previa-nome" id="previa-nome" aria-hidden="true"></div>
             </div>
           </div>
         </section>
@@ -589,9 +590,12 @@
             <button type="button" class="btn" id="btn-licencas">Licenças</button>
           </div>
           <span class="rotulo">Notas da versão</span>
-          <div class="cartao-cfg notas-sobre">
-            <div id="notas-versoes" class="notas-versoes" role="listbox" aria-label="Versões"></div>
-            <div id="notas-texto" class="notas-texto novidades-versao" tabindex="0"></div>
+          <div class="cartao-cfg notas-sobre" id="notas-sobre">
+            <div class="notas-gaveta"><div id="notas-versoes" class="notas-versoes" role="listbox" aria-label="Versões"></div></div>
+            <div class="notas-lado">
+              <div class="notas-cab" id="notas-cab"></div>
+              <div id="notas-texto" class="notas-texto novidades-versao" tabindex="0"></div>
+            </div>
           </div>
           <span class="rotulo" id="rotulo-versoes">Versões no grupo</span>
           <div class="cartao-cfg">

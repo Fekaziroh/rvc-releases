@@ -178,10 +178,12 @@ function mostrarSecSrv(sec) {
   for (const b of $('dlg-servidor').querySelectorAll('.config-aba')) b.classList.toggle('sel', b.dataset.srv === sec);
   for (const s of $('dlg-servidor').querySelectorAll('.config-sec')) {
     const mostrar = s.dataset.srv === sec;
-    if (mostrar) { s.classList.add('entrando'); setTimeout(() => s.classList.remove('entrando'), 600); }
     // igual às Configurações: desliza do lado certo, desfoca de leve e as partes entram em onda
+    // (clique rápido: o que ainda estava entrando para na hora, sem sobrar uma cópia no meio do caminho)
+    if (!mostrar && !s.classList.contains('oculto')) for (const a of s.getAnimations({ subtree: true })) a.cancel();
     if (mostrar && s.classList.contains('oculto')) {
-      requestAnimationFrame(() => ondaEntrada(s.querySelectorAll(':scope > :not(h2)'), 40, 45, true));
+      const tok = s._onda = {};
+      requestAnimationFrame(() => { if (s._onda === tok && !s.classList.contains('oculto')) ondaEntrada(s.querySelectorAll(':scope > div > *'), 40, 45, true); });
       UI.animar(s, [{ opacity: 0, transform: `translateY(${18 * dir}px) scale(.985)`, filter: 'blur(3px)' }, { opacity: 1, filter: 'blur(0)', offset: .6 }, { opacity: 1, transform: 'none', filter: 'none' }], { duration: 380, easing: UI.SUAVE });
     }
     s.classList.toggle('oculto', !mostrar);
@@ -220,6 +222,16 @@ function cartao(titulo, ...filhos) {
   return c;
 }
 
+/** Troca o conteúdo de uma aba só se mudou de verdade: um aviso de rede que não mexe em nada não refaz os cartões
+ * (refazer reiniciava as animações e as bolhas embaixo do mouse, e o campo em edição perdia o foco). */
+function trocarSeMudou(box, filhos) {
+  const t = document.createElement('div'); t.append(...filhos);
+  const valores = [...t.querySelectorAll('input, textarea, select')].map((x) => x.type === 'checkbox' ? x.checked : x.value).join('\u0001');
+  const sig = t.innerHTML + '\u0002' + valores;
+  if (box._sig === sig && box.childElementCount) return false;
+  box._sig = sig; box.replaceChildren(...t.childNodes);
+  return true;
+}
 function renderCfgServidor() {
   if (!$('dlg-servidor').open) return;
   // cabeçalho da coluna: o servidor
@@ -282,7 +294,7 @@ function renderSrvGeral() {
     }
     cartoes.push(cartao(`Banidos · ${rec.ban.length}`, ban));
   }
-  $('srv-geral').replaceChildren(...cartoes);
+  trocarSeMudou($('srv-geral'), cartoes);
 }
 
 function renderSrvCanais() {
@@ -310,7 +322,7 @@ function renderSrvCanais() {
   }
   if (!lista.children.length) lista.append(estadoVazio('altoFalante', 'Nenhum canal', 'pequeno'));
   box.push(cartao('Canais', lista));
-  $('srv-canais').replaceChildren(...box);
+  trocarSeMudou($('srv-canais'), box);
 }
 
 // ------------------------------------------------------------ cargos (só o dono mexe; os outros veem)
@@ -386,7 +398,7 @@ function renderSrvCargos() {
     box.push(card);
   }
   if (!cargos.length) box.push(cartao('', estadoVazio('escudo', dono ? 'Crie um cargo para dar permissões' : 'Nenhum cargo', 'pequeno')));
-  $('srv-cargos').replaceChildren(...box);
+  trocarSeMudou($('srv-cargos'), box);
 }
 
 // ------------------------------------------------------------ apelidos (valem só neste servidor)
@@ -402,23 +414,32 @@ function abrirApelido(id) {
 
 // ------------------------------------------------------------ registro de auditoria
 const ACAO_TXT = { criou: 'criou o canal', renomeou: 'renomeou o canal', excluiu: 'excluiu o canal', grupo: 'renomeou o servidor', foto: 'trocou a foto do servidor',
-  'cargo+': 'criou o cargo', 'cargo-': 'excluiu o cargo', 'cargo~': 'editou o cargo', deu: 'deu o cargo', tirou: 'tirou o cargo', apelido: 'mudou o apelido de', ordem: 'subiu o cargo', servidor: 'criou o servidor', rede: 'mudou a rede para', expulsou: 'expulsou', baniu: 'baniu', desbaniu: 'desbaniu', fim: 'excluiu o servidor' };
-const ACAO_IC = { criou: 'mais', renomeou: 'lapis', excluiu: 'lixo', grupo: 'lapis', foto: 'imagem', 'cargo+': 'escudo', 'cargo-': 'lixo', 'cargo~': 'escudo', deu: 'escudo', tirou: 'escudo', apelido: 'lapis', ordem: 'escudo', servidor: 'mais', rede: 'rede', expulsou: 'portaSair', baniu: 'escudo', desbaniu: 'escudo', fim: 'lixo' };
-const ACAO_LIGA = { renomeou: 'para', grupo: 'para', deu: 'para', tirou: 'de', apelido: 'para' };
+  'cargo+': 'criou o cargo', 'cargo-': 'excluiu o cargo', 'cargo~': 'editou o cargo', deu: 'deu o cargo', tirou: 'tirou o cargo', apelido: 'mudou o apelido de', ordem: 'subiu o cargo', servidor: 'criou o servidor', rede: 'mudou a rede para', expulsou: 'expulsou', baniu: 'baniu', desbaniu: 'desbaniu', fim: 'excluiu o servidor',
+  moveu: 'moveu', 'tirou-sala': 'tirou', 'emoji+': 'adicionou o emoji', 'emoji-': 'removeu um emoji', 'som+': 'adicionou o som', 'som-': 'removeu um som' };
+const ACAO_IC = { criou: 'mais', renomeou: 'lapis', excluiu: 'lixo', grupo: 'lapis', foto: 'imagem', 'cargo+': 'escudo', 'cargo-': 'lixo', 'cargo~': 'escudo', deu: 'escudo', tirou: 'escudo', apelido: 'lapis', ordem: 'escudo', servidor: 'mais', rede: 'rede', expulsou: 'portaSair', baniu: 'escudo', desbaniu: 'escudo', fim: 'lixo',
+  moveu: 'altoFalante', 'tirou-sala': 'sair', 'emoji+': 'emoji', 'emoji-': 'lixo', 'som+': 'sons', 'som-': 'lixo' };
+const ACAO_LIGA = { renomeou: 'para', grupo: 'para', deu: 'para', tirou: 'de', apelido: 'para', moveu: 'para', 'tirou-sala': 'da sala' };
+const ACAO_PERIGO = ['excluiu', 'cargo-', 'expulsou', 'baniu', 'fim', 'tirou-sala', 'emoji-', 'som-'];
+/** Emojis e sons do servidor também entram no registro: cada item já vem assinado por quem o pôs (ou tirou). */
+function auditoriaPacotes() {
+  const srv = st.srv || 'geral';
+  return (eu.pacotes?.[srv]?.itens || []).map((i) => [i.ts, i.por, (i.t === 'e' ? 'emoji' : 'som') + (i.x ? '-' : '+'), i.x ? '' : i.t === 'e' ? ':' + i.n + ':' : i.n, '']);
+}
 function renderSrvAuditoria() {
   const lista = el('ul', 'auditoria');
-  const itens = auditoriaAtual().slice().reverse().map(([ts, por, acao, a, b]) => {
+  const todas = [...auditoriaAtual(), ...auditoriaPacotes()].sort((x, y) => y[0] - x[0]).slice(0, 200);
+  const itens = todas.map(([ts, por, acao, a, b]) => {
     const li = el('li', 'aud-item');
-    const ic = el('span', 'aud-ic' + (['excluiu', 'cargo-', 'expulsou', 'baniu', 'fim'].includes(acao) ? ' perigo' : '')); ic.append(icone(ACAO_IC[acao] || 'lapis'));
+    const ic = el('span', 'aud-ic' + (ACAO_PERIGO.includes(acao) ? ' perigo' : '')); ic.append(icone(ACAO_IC[acao] || 'lapis'));
     const txt = el('span', 'aud-txt');
-    txt.append(el('b', 'nome', por === eu.id ? 'Você' : nomeMembro(por)), ' ', el('span', '', acao === 'apelido' && !b ? 'tirou o apelido de' : ACAO_TXT[acao] || acao));
-    if (a) txt.append(' ', el('b', 'nome', a));
-    if (b) txt.append(' ', el('span', '', ACAO_LIGA[acao] || 'para'), ' ', el('b', 'nome', b));
+    txt.append(el('b', 'nome', por === eu.id ? 'Você' : nomeMembro(por)), ' ', el('span', '', acao === 'apelido' && !b ? 'tirou o apelido de' : ACAO_TXT[acao] || 'fez uma alteração'));
+    if (a && ACAO_TXT[acao]) txt.append(' ', el('b', 'nome', a));
+    if (b && ACAO_TXT[acao]) txt.append(' ', el('span', '', ACAO_LIGA[acao] || 'para'), ' ', el('b', 'nome', b));
     li.append(ic, txt, el('small', '', dataCompleta(ts)));
     return li;
   });
   lista.replaceChildren(...(itens.length ? itens : [estadoVazio('lista', 'Nenhuma alteração ainda', 'pequeno')]));
-  $('srv-auditoria').replaceChildren(cartao('', lista));
+  trocarSeMudou($('srv-auditoria'), [cartao('', lista)]);
 }
 
 // ------------------------------------------------------------ ligar

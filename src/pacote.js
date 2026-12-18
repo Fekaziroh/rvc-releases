@@ -125,7 +125,7 @@ async function receberPacote(m, pres) {
   if (marca() === antes) return;
   salvarEmBreve(); anunciar();
   baixarFaltandoPk(srv, pres);
-  renderPacotesAbertos();
+  renderPacotesAbertos(); auditoriaPkMudou();
 }
 /** Arquivos que ainda não estão neste PC: baixa de quem mandou a lista (um de cada vez). */
 async function baixarFaltandoPk(srv, pres) {
@@ -165,8 +165,10 @@ function mudarPk(srv, f) {
   salvarEmBreve(); anunciar();
   // manda a lista nova para os membros online na hora (sem esperar o próximo anúncio)
   for (const p of st.presenca.values()) if (p.porta && !p.teste && doServidor(p, srv)) enviarPacote(p.ip, p.porta, p, srv);
-  renderPacotesAbertos();
+  renderPacotesAbertos(); auditoriaPkMudou();
 }
+/** Emoji ou som novo (ou tirado): o registro de auditoria aberto mostra na hora. */
+function auditoriaPkMudou() { if ($('dlg-servidor')?.open && typeof secSrv !== 'undefined' && secSrv === 'auditoria') renderCfgServidor(); }
 function tirarPk(srv, it) {
   mudarPk(srv, (p) => { const i = p.itens.find((x) => x.id === it.id); if (i) { delete i.n; delete i.a; delete i.tam; delete i.sig; i.x = 1; i.ts = Math.max(Date.now(), i.ts + 1); i.por = eu.id; } });
 }

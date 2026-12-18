@@ -146,9 +146,11 @@ function seletorCor() {
   const previa = () => { eu.cor = hex(); eu.corFixa = eu.cor; desenhar(); renderPrevia(); };
   const confirmar = () => { guardarRecente(hex()); escolherCor('fixa', hex()); };
   const arrastar = (alvo, mover) => {
-    alvo.onpointerdown = (e) => { alvo.setPointerCapture(e.pointerId); mover(e); previa(); };
+    let pegou = false;
+    alvo.onpointerdown = (e) => { pegou = true; alvo.setPointerCapture(e.pointerId); mover(e); previa(); };
     alvo.onpointermove = (e) => { if (alvo.hasPointerCapture(e.pointerId)) { mover(e); previa(); } };
-    alvo.onpointerup = (e) => { if (alvo.hasPointerCapture(e.pointerId)) alvo.releasePointerCapture(e.pointerId); confirmar(); };
+    // solta (ou perde o mouse no meio, com Alt+Tab): guarda a cor uma vez só (antes, perdida no meio ficava só na prévia)
+    alvo.onpointerup = alvo.onpointercancel = alvo.onlostpointercapture = (e) => { if (!pegou) return; pegou = false; if (alvo.hasPointerCapture(e.pointerId)) alvo.releasePointerCapture(e.pointerId); confirmar(); };
   };
   const frac = (e, el2, eixo) => { const r2 = el2.getBoundingClientRect(); return eixo === 'x' ? Math.min(1, Math.max(0, (e.clientX - r2.left) / r2.width)) : Math.min(1, Math.max(0, (e.clientY - r2.top) / r2.height)); };
   arrastar(sv, (e) => { s = frac(e, sv, 'x'); v = 1 - frac(e, sv, 'y'); });
@@ -328,6 +330,7 @@ let relogioMedidor = null;
 
 async function abrirConfig(secao = 'perfil') {
   fecharCartaoPerfil();
+  cancelarFechamento($('dlg-config'));
   if (!$('dlg-config').open) { som('abrir'); codigoVisivel = false; }
   const d = $('dlg-config');
   mostrarSecao(secao);
@@ -484,7 +487,23 @@ function mostrarSecao(sec) {
 }
 
 /** Fecha um diálogo com uma animação curta (mais rápida que a de abrir). */
-function fecharAnimado(d, valor) { d.close(valor); }
+function fecharAnimado(d, valor) {
+  if (!d.open || d._fechar) return;
+  if (UI.semMovimento()) { d.close(valor); return; }
+  const tok = d._fechar = {};
+  d.classList.add('fechando');
+  const fim = () => {
+    if (d._fechar !== tok) return; // reaberto no meio: fica aberto
+    d._fechar = null; d.classList.remove('fechando'); d.getAnimations().forEach((a) => a.cancel());
+    if (d.open) d.close(valor);
+  };
+  UI.animar(d, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(6px) scale(.97)' }], { duration: 150, easing: 'ease-in', fill: 'forwards' }).finished.then(fim, fim);
+}
+/** Abrir de novo enquanto fecha: desfaz a saída. */
+function cancelarFechamento(d) {
+  if (!d._fechar) return;
+  d._fechar = null; d.classList.remove('fechando'); d.getAnimations().forEach((a) => a.cancel());
+}
 
 function fecharConfig() {
   som('fechar');
@@ -556,12 +575,11 @@ function renderSegTecla() { for (const b of $('seg-tecla').children) b.classList
 
 function renderCores() { montarCores($('cores')); }
 
-/** Prévia do nome em Perfil: grande em cima e a linha como os amigos veem na lista de online. */
+/** Prévia do nome em Perfil: a linha como os amigos veem na lista de online, embaixo do cartão (acompanha a rolagem). */
 function renderPreviaNome() {
   const box = $('previa-nome');
   if (!box) return;
   const p = { ...eu_comoPessoa(), nome: eu.nome || 'Seu nome' };
-  const grande = pintarNome(el('div', 'nome nome-grande', p.nome), p);
   const li = el('li', 'pessoa'), wrap = el('span', 'av-wrap'), av = avatar(p, 'p');
   wrap.append(av, pontoStatus(p.status)); preencherAvatar(av, p);
   const info = el('div', 'info'), nome = pintarNome(el('div', 'nome', p.nome), p, true);
@@ -571,7 +589,7 @@ function renderPreviaNome() {
   li.classList.toggle('placa', !!pl);
   if (pl) { li.style.setProperty('--placa', 'url("' + pl + '")'); li._pl = pl; congelarPlaca(li, pl); }
   const ul = el('ul', 'pessoas'); ul.append(li);
-  box.replaceChildren(grande, ul);
+  box.replaceChildren(ul);
 }
 function renderPrevia() {
   renderGradientes();
@@ -688,7 +706,7 @@ function ajustarFoto(bmp, formato = '', titulo = 'Ajustar foto', botao = 'Salvar
     let arrasto = null;
     cv.onpointerdown = (e) => { arrasto = { x: e.clientX, y: e.clientY, cx, cy }; cv.setPointerCapture(e.pointerId); };
     cv.onpointermove = (e) => { if (!arrasto) return; const k = lado() / T; cx = arrasto.cx - (e.clientX - arrasto.x) * k; cy = arrasto.cy - (e.clientY - arrasto.y) * k; desenhar(); };
-    cv.onpointerup = () => { arrasto = null; };
+    cv.onpointerup = cv.onpointercancel = cv.onlostpointercapture = () => { arrasto = null; };
     cv.onwheel = (e) => { e.preventDefault(); zoom = Math.min(4, Math.max(1, zoom * Math.pow(1.0015, -e.deltaY))); zoomR.value = String(zoom); desenhar(); };
     zoomR.oninput = () => { zoom = +zoomR.value; desenhar(); };
     d.onclose = () => {
@@ -815,6 +833,8 @@ function renderExtrasPerfil() {
     return b;
   };
   const escolher = (k, mo) => { eu.semBorda = k === 'sem'; eu.moldura = k === 'sem' ? '' : mo; mudouExtras(); renderExtrasPerfil(); };
+  const nMold = MOLDURAS.length + 1;
+  box.style.setProperty('--todas', nMold); box.style.setProperty('--meia', Math.ceil(nMold / 2));
   box.replaceChildren(...[['sem', 'Sem borda'], ...MOLDURAS].map(([k, nome]) => {
     // cada moldura mostra a versão escolhida (A ou B); segurar o clique abre as duas
     const mo = k && fam(atual) === k ? atual : k;
@@ -1196,12 +1216,24 @@ function montarNotas(box, texto) {
 }
 function pilula(exp) { return el('span', 'pill ' + (exp ? 'exp' : 'of'), exp ? 'experimental' : 'oficial'); }
 
-/** Sobre: todas as versões (desde a primeira publicada) numa coluna; clicar mostra as notas dela ao lado. */
+/** Sobre: as notas da versão instalada; "Versões" abre, ao lado, a lista com as outras. */
 let notaSobre = null;
+function abrirListaNotas(abrir) {
+  const caixa = $('notas-sobre'), lista = $('notas-versoes');
+  if (!caixa) return;
+  abrir ??= !caixa.classList.contains('lista-aberta');
+  caixa.classList.toggle('lista-aberta', abrir);
+  $('notas-cab')?.querySelector('.notas-outras')?.setAttribute('aria-expanded', String(abrir));
+  som(abrir ? 'abrir' : 'fechar');
+  if (abrir && !UI.semMovimento()) {
+    [...lista.children].slice(0, 18).forEach((x, i) => UI.animar(x, [{ opacity: 0, transform: 'translateX(-14px)' }, { opacity: 1, transform: 'none' }], { duration: 340, delay: 60 + i * 22, easing: UI.MOLA, fill: 'backwards' }));
+    requestAnimationFrame(() => lista.querySelector('.sel')?.scrollIntoView({ block: 'nearest' }));
+  }
+}
 async function renderNotasSobre() {
-  const lista = $('notas-versoes'), texto = $('notas-texto');
+  const lista = $('notas-versoes'), texto = $('notas-texto'), cab = $('notas-cab');
   if (!lista) return;
-  if (!lista.children.length) texto.replaceChildren(el('p', 'sub', 'Carregando…'));
+  if (!lista.children.length) { cab.replaceChildren(); texto.replaceChildren(el('p', 'sub', 'Carregando…')); }
   let versoes;
   try { versoes = await listarVersoes(); } catch (e) { texto.replaceChildren(el('p', 'sub', 'Não foi possível carregar.')); registrar('aviso', 'notas no Sobre: ' + e); return; }
   if (!versoes.length) { texto.replaceChildren(el('p', 'sub', 'Nenhuma versão.')); return; }
@@ -1214,7 +1246,7 @@ async function renderNotasSobre() {
   for (const v of versoes) {
     const g = v.versao.split('.').slice(0, 2).join('.');
     if (g !== grupo) { grupo = g; lista.append(el('span', 'notas-grupo', g)); }
-    const b = el('button', 'notas-v' + (v.versao === notaSobre ? ' sel' : '')); b.type = 'button';
+    const b = el('button', 'nota-ver' + (v.versao === notaSobre ? ' sel' : '')); b.type = 'button';
     b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(v.versao === notaSobre));
     b.append(el('b', '', v.versao), el('span', 'sub', dataCurta(v.data)));
     if (v.versao === st.versao) b.append(el('span', 'notas-atual', 'atual'));
@@ -1222,13 +1254,22 @@ async function renderNotasSobre() {
     lista.append(b);
   }
   const v = versoes.find((x) => x.versao === notaSobre);
+  const tit = el('div', 'notas-tit');
   const h = el('h4'); h.append(`RVC! ${v.versao}`, pilula(v.exp));
-  if (v.data) h.append(el('span', 'sub notas-data', new Date(v.data).toLocaleDateString(local(), { day: '2-digit', month: 'long', year: 'numeric' })));
-  texto.replaceChildren(h);
+  tit.append(h);
+  if (v.data) tit.append(el('span', 'sub notas-data', new Date(v.data).toLocaleDateString(local(), { day: '2-digit', month: 'long', year: 'numeric' })));
+  const outras = el('button', 'notas-outras'); outras.type = 'button';
+  outras.append(icone('lista'), el('span', '', 'Versões'), el('span', 'notas-qtd', String(versoes.length)));
+  outras.setAttribute('aria-expanded', String($('notas-sobre').classList.contains('lista-aberta')));
+  outras.onclick = () => abrirListaNotas();
+  cab.replaceChildren(tit, outras);
+  texto.replaceChildren();
   montarNotas(texto, v.notas?.trim() || 'Melhorias e correções.');
   texto.scrollTop = 0;
-  if (!primeira) UI.animar(texto, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
-  else lista.querySelector('.sel')?.scrollIntoView({ block: 'nearest' });
+  if (!primeira && !UI.semMovimento()) {
+    UI.animar(tit, [{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: UI.SUAVE });
+    [...texto.children].slice(0, 10).forEach((x, i) => UI.animar(x, [{ opacity: 0, transform: 'translateY(8px)', filter: 'blur(2px)' }, { opacity: 1, transform: 'none', filter: 'none' }], { duration: 300, delay: i * 28, easing: UI.SUAVE, fill: 'backwards' }));
+  }
 }
 
 async function abrirNotas() {
@@ -1704,7 +1745,7 @@ function ligarBotoes() {
       eu.grupoFoto = d._foto || null;
       st.grupoFotoTem = fotoId;
     }
-    if (!(await publicarServidor((x) => { x.nome = nome; x.fotoId = fotoId; }, nome !== antigo ? ['grupo', antigo, nome] : ['foto']).catch(() => false))) {
+    if (!(await publicarServidor((x) => { x.nome = nome; x.fotoId = fotoId; }, [...(nome !== antigo ? [['grupo', antigo, nome]] : []), ...((extra ? volta.fotoId : volta.grupo?.fotoId) !== fotoId || nome === antigo ? [['foto']] : [])]).catch(() => false))) {
       if (extra) Object.assign(extra, volta);
       else { eu.grupo = volta.grupo; eu.grupoFoto = volta.grupoFoto; st.grupoFotoTem = volta.tem; }
       render();
@@ -1972,7 +2013,7 @@ async function renderRedeVirtual() {
 
 /** Resposta do clique no logo: uma pílula de vidro que sai de trás dele e volta (no lugar da dica de texto). */
 function balaoLogo(logo, texto, tipo) {
-  document.querySelector('.balao-logo')?.remove();
+  const velho = document.querySelector('.balao-logo'); velho?._solta?.(); velho?.remove();
   const b = el('div', 'balao-logo ' + tipo);
   b.append(icone(tipo === 'ok' ? 'check' : tipo === 'nova' || tipo === 'build' ? 'baixar' : 'fechar'), el('span', '', texto));
   document.body.append(b);
@@ -1982,7 +2023,13 @@ function balaoLogo(logo, texto, tipo) {
   b.style.left = x + 'px'; b.style.bottom = (innerHeight - r.top + 10) + 'px';
   b.style.setProperty('--ponta', Math.max(14, Math.min(w - 14, cx - x)) + 'px');
   b.style.transformOrigin = `${cx - x}px calc(100% + 8px)`;
+  // mouse no logo ou na versão: o balão acende junto com eles
+  const pe = logo.closest('.marca-coluna') || logo;
+  const acende = () => b.classList.add('aceso'), apaga = () => b.classList.remove('aceso');
+  if (pe.matches(':hover')) acende();
+  pe.addEventListener('pointerenter', acende); pe.addEventListener('pointerleave', apaga);
+  b._solta = () => { pe.removeEventListener('pointerenter', acende); pe.removeEventListener('pointerleave', apaga); };
   som(tipo === 'erro' ? 'fechar' : 'chegou');
   UI.animar(b, [{ opacity: 0, transform: 'translateY(6px) scale(.4)' }, { opacity: 1, transform: 'translateY(-2px) scale(1.04)', offset: .7 }, { opacity: 1, transform: 'none' }], { duration: 320, easing: UI.SUAVE });
-  setTimeout(() => { const a = UI.animar(b, [{ opacity: 1 }, { opacity: 0, transform: 'translateY(4px) scale(.85)' }], { duration: 200, fill: 'forwards' }); (a?.finished || Promise.resolve()).catch(() => {}).then(() => b.remove()); }, 1800);
+  setTimeout(() => { const a = UI.animar(b, [{ opacity: 1 }, { opacity: 0, transform: 'translateY(4px) scale(.85)' }], { duration: 200, fill: 'forwards' }); (a?.finished || Promise.resolve()).catch(() => {}).then(() => { b._solta?.(); b.remove(); }); }, 1800);
 }
