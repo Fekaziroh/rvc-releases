@@ -4,6 +4,7 @@
 // ------------------------------------------------------------ desenhar a interface
 function render() {
   if ((st.sala || null) !== st.salaBandeja) sincronizarBandeja(); // entrou ou saiu da chamada: "Sair da chamada" na bandeja
+  if (typeof sincronizarTeclas === 'function') sincronizarTeclas(); // (só manda quando muda)
   if (typeof renderInicioTela === 'function') renderInicioTela();
   if (typeof renderDocaServidor === 'function') renderDocaServidor();
   if (bv.passo === 6 && !$('boas-vindas').classList.contains('oculto')) renderBvPronto();

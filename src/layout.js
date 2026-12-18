@@ -104,6 +104,7 @@ function alternarColuna(k) {
   aplicarColunas();
   renderTrilhos();
   UI.esconderDica?.();
+  if (k === 'meio' && janelaAtiva()) { const id = convVisivel(); if (id) marcarVistas(id); }
 }
 
 function ligarColunas() {

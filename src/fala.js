@@ -35,8 +35,18 @@ function pttValido(p) {
 
 const usandoTecla = () => eu.fala === 'tecla';
 
+// A tecla de falar e os atalhos globais só são vigiados com o microfone aberto ou numa chamada: fora disso o app
+// lia o teclado 100 vezes por segundo o dia todo, para nada (fora da chamada eles não fazem nada).
+let teclasEnviadas = { ptt: null, atalhos: null }, atalhosPausados = false;
+function sincronizarTeclas() {
+  const vk = usandoTecla() && (st.sala || st.micGraph) ? eu.ptt.vk : 0;
+  if (vk !== teclasEnviadas.ptt) { teclasEnviadas.ptt = vk; invoke('definir_ptt', { vk }).catch(() => { teclasEnviadas.ptt = null; }); }
+  const lista = ATALHOS_GLOBAIS.map(([k]) => { const a = st.sala && !atalhosPausados && atalhoGlobalValido(eu.atalhos?.[k]); return a ? a.vk | (a.mods << 8) : 0; });
+  const ch = lista.join();
+  if (ch !== teclasEnviadas.atalhos) { teclasEnviadas.atalhos = ch; invoke('definir_atalhos', { lista }).catch(() => { teclasEnviadas.atalhos = null; }); }
+}
 function aplicarFala() {
-  invoke('definir_ptt', { vk: usandoTecla() ? eu.ptt.vk : 0 }).catch(() => {});
+  sincronizarTeclas();
   if (!usandoTecla()) st.ptt = false;
   // nas Configurações e na configuração inicial
   for (const seg of ['seg-fala', 'bv-fala']) for (const b of $(seg).children) b.classList.toggle('sel', b.dataset.fala === eu.fala);
@@ -120,8 +130,8 @@ function atalhoGlobalValido(a) {
   return vk > 0 && vk < 0xff && (mods || teclaSozinhaOk(vk)) ? { vk, mods, nome: texto(a.nome, 40) || '?' } : null;
 }
 function aplicarAtalhosGlobais(pausar = false) {
-  const lista = ATALHOS_GLOBAIS.map(([k]) => { const a = !pausar && atalhoGlobalValido(eu.atalhos?.[k]); return a ? a.vk | (a.mods << 8) : 0; });
-  invoke('definir_atalhos', { lista }).catch(() => {});
+  atalhosPausados = pausar;
+  sincronizarTeclas();
 }
 function renderAtalhos() {
   const box = $('lista-atalhos');

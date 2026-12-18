@@ -411,12 +411,14 @@ function abrirBuscaRapida() {
   d.append(inp, ul, ulMsgs);
   document.body.append(d);
   let vezMsg = 0, tMsg = null;
+  const cacheArq = new Map(); // histórico lido, enquanto a busca está aberta
+  d.addEventListener('close', () => { vezMsg++; clearTimeout(tMsg); cacheArq.clear(); }); // fechou: a busca que estava rodando para de ler o disco
   const buscarMsgs = () => {
     clearTimeout(tMsg);
     const q = inp.value.trim(), minha = ++vezMsg;
     if (q.length < 2) { ulMsgs.replaceChildren(); return; }
     tMsg = setTimeout(async () => {
-      const res = await buscarMensagens(convsDaBusca(), q, () => minha !== vezMsg);
+      const res = await buscarMensagens(convsDaBusca(), q, () => minha !== vezMsg, cacheArq);
       if (minha !== vezMsg) return;
       ulMsgs.replaceChildren(...(res.length ? [el('li', 'busca-sec', 'Mensagens')] : []), ...res.slice(0, 12).map((x) => { const li = itemResultado(x, q, true); li.onclick = () => { d.close(); irParaResultado(x); }; return li; }));
     }, 220);

@@ -45,8 +45,8 @@ function editarImagem(fonte, op = {}) {
       trab = el('canvas'); trab.width = base.width; trab.height = base.height;
       trab.getContext('2d').drawImage(base, 0, 0);
       if (semFundo) tirarFundo(trab);
-      cx = trab.width / 2; cy = trab.height / 2;
     };
+    const centrar = () => { cx = trab.width / 2; cy = trab.height / 2; }; // só quando o tamanho muda (o recorte escolhido fica)
 
     const d = el('dialog', 'dlg-pequeno dlg-editor');
     const f = el('form', 'dlg'); f.method = 'dialog';
@@ -66,14 +66,14 @@ function editarImagem(fonte, op = {}) {
       const n = el('canvas'); n.width = base.height; n.height = base.width;
       const g = n.getContext('2d'); g.translate(n.width / 2, n.height / 2); g.rotate(sentido * Math.PI / 2); g.drawImage(base, -base.width / 2, -base.height / 2);
       base.width = n.width; base.height = n.height; base.getContext('2d').drawImage(n, 0, 0);
-      refazer(); medir(); desenhar();
+      refazer(); centrar(); medir(); desenhar();
     };
     bt('Girar', () => girar(1));
     bt('Espelhar', () => {
       const n = el('canvas'); n.width = base.width; n.height = base.height;
       const g = n.getContext('2d'); g.translate(n.width, 0); g.scale(-1, 1); g.drawImage(base, 0, 0);
       base.getContext('2d').clearRect(0, 0, base.width, base.height); base.getContext('2d').drawImage(n, 0, 0);
-      refazer(); desenhar();
+      refazer(); cx = trab.width - cx; desenhar();
     });
     const fundoB = bt('Tirar fundo', () => { semFundo = !semFundo; fundoB.classList.toggle('primario', semFundo); refazer(); desenhar(); });
     const acoes = el('div', 'acoes');
@@ -118,7 +118,7 @@ function editarImagem(fonte, op = {}) {
       d.remove();
     };
     if (op.tirarFundo) { semFundo = true; fundoB.classList.add('primario'); }
-    refazer(); medir(); desenhar();
+    refazer(); centrar(); medir(); desenhar();
     d.showModal();
   });
 }

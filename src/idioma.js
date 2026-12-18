@@ -119,7 +119,7 @@ const EN = {
   // grupo, salas e canais
   'Editar o grupo': 'Edit group', 'Editar grupo': 'Edit group', 'Criar canal': 'Create channel', 'Novo canal': 'New channel', 'Nome do canal': 'Channel name',
   'Criar e entrar': 'Create and join', 'Renomear sala': 'Rename room', 'Renomear': 'Rename', 'Excluir canal': 'Delete channel', 'Canal excluído': 'Channel deleted',
-  'Some para todos, com a conversa e os arquivos.': 'Gone for everyone, with its chat and files.', 'Falha ao assinar. Tente de novo.': 'Signing failed. Try again.',
+  'Some para todos, com a conversa e os arquivos.': 'Gone for everyone, with its chat and files.', 'Falha ao assinar. Tente de novo.': 'Signing failed. Try again.', 'Limite de banidos atingido.': 'Ban limit reached.', 'Limite de apelidos atingido.': 'Nickname limit reached.', 'Falha ao salvar. Tente de novo.': 'Saving failed. Try again.',
   'Nome do grupo': 'Group name', 'Ex.: Servidor top': 'E.g.: Best server', 'Nome da sala': 'Room name', 'Ex.: Minecraft': 'E.g.: Minecraft', 'Novo grupo': 'New group',
   'Criar e entrar em outros servidores: em breve': 'Create and join other servers: coming soon', 'Criar ou entrar num servidor': 'Create or join a server',
   'Sair da sala': 'Leave room', 'Entrar na sala': 'Join room', 'Mover para': 'Move to', 'Tirar da sala': 'Remove from room', 'Silenciar só para mim': 'Mute for me only',

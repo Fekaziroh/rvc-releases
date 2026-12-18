@@ -1241,6 +1241,7 @@ let relogioMic = null;
 function vigiarMic(ligar) {
   if (ligar && !relogioMic) relogioMic = setInterval(cuidarMic, 20);
   if (!ligar && relogioMic) { clearInterval(relogioMic); relogioMic = null; }
+  if (typeof sincronizarTeclas === 'function') sincronizarTeclas(); // microfone aberto ou fechado: a tecla de falar passa a ser vigiada ou não
 }
 
 /** "Parar de ouvir": silencia todo mundo (voz e transmissões) e também o seu microfone. */
@@ -1316,7 +1317,8 @@ const filaRx = new Map();
 // com ligações, reações, edições, pedidos de histórico ou de foto. O que passar disso é ignorado (e registrado uma vez).
 const LIMITES = { convite: [2, 10], 'pedir-foto': [3, 30], 'pedir-banner': [6, 30], foto: [4, 30], banner: [6, 30], 'pedir-foto-grupo': [3, 30], 'pedir-previa': [4, 30], 'pedir-capa': [6, 30], 'pedir-icones': [4, 60], amizade: [6, 30], 'amigos-comum': [6, 30], 'amigos-comum-r': [6, 30], 'hist-pedir': [4, 10], 'msg-reagir': [30, 10],
   'msg-mudar': [20, 10], 'msg-fixar': [10, 10], 'chave-gif': [2, 60], msg: [40, 10], digitando: [12, 5], mover: [6, 10], tirar: [6, 10],
-  'pacote-pedir': [6, 30], pacote: [8, 30], 'som-tocar': [5, 10], previa: [6, 30], capa: [8, 30], icones: [6, 60], 'foto-grupo': [6, 30], sdp: [30, 10] };
+  'pacote-pedir': [6, 30], pacote: [8, 30], 'som-tocar': [5, 10], previa: [6, 30], capa: [8, 30], icones: [6, 60], 'foto-grupo': [6, 30], sdp: [30, 10],
+  hist: [10, 10], 'msg-ok': [80, 10], 'msg-visto': [80, 10], grupo: [10, 10] };
 const contagens = new Map();
 function passouDoLimite(de, tipo) {
   const lim = LIMITES[tipo];

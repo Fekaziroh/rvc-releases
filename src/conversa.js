@@ -308,6 +308,8 @@ function grupoDoVisto() {
 }
 /** Conversa aberta na tela agora (a da sala com o painel aberto, ou a privada). */
 function convVisivel() {
+  // atrás da tela inicial ou com o meio recolhido, nada está à vista (antes marcava como Vista o que ninguém leu)
+  if ((typeof noInicio !== 'undefined' && noInicio) || meioRecolhido()) return null;
   if (st.dm) return convDm(st.dm);
   if (st.verSala) return convSala(st.verSala.id);
   if (eu.conversaAberta || (st.sala && !st.privada)) return convDaSala();
@@ -415,6 +417,7 @@ async function receberMsgs(m, ip) {
   if (!lista.length) return;
   for (const x of lista) { x.nome = p.nome; x.cor = p.cor; x.fonte = de; }
   const c = await carregarConv(id);
+  if (!c.carregada) return; // não deu para ler o arquivo: sem recibo, quem mandou tenta de novo em 10 s (senão a mensagem sumia ao reiniciar)
   const novas = juntar(c, lista, de);
   // confirma a entrega (mesmo as repetidas: o recibo anterior pode ter se perdido)
   enviarDireto(ip, p.porta, { tipo: 'msg-ok', ids: lista.map((x) => x.id), ts: Date.now(), ...marcaConv(id) });
@@ -1070,6 +1073,12 @@ async function receberHistorico(m) {
   const c = await carregarConv(id);
   const novas = juntar(c, lista, m.de);
   if (novas.length || novas.mudou) { gravarConv(c); renderConversas(); }
+  // chegou pelo histórico (quem estava fora há mais de uma hora): o autor recebe o recibo de entrega, senão via "Não enviada"
+  if (c.carregada && novas.length) {
+    const porAutor = new Map();
+    for (const x of novas) if (x.de !== eu.id) (porAutor.get(x.de) || porAutor.set(x.de, []).get(x.de)).push(x.id);
+    for (const [a, ids] of porAutor) { const q = st.presenca.get(a); if (q?.porta) enviarDireto(q.ip, q.porta, { tipo: 'msg-ok', ids: ids.slice(-200), ts: Date.now(), ...marcaConv(id) }); }
+  }
   if (novas.length && typeof provasDoHistorico === 'function') provasDoHistorico(novas);
 }
 
@@ -3013,7 +3022,7 @@ function renderDigitando() {
   for (const item of document.querySelectorAll('#lista-conversas .conv-item')) {
     const ult = item.querySelector('.ultima');
     if (!ult) continue;
-    const ate = digitando.get(convDm(item.dataset.id))?.get(item.dataset.id) || 0;
+    const mp = digitando.get(convDm(item.dataset.id)), ate = mp ? Math.max(0, ...mp.values()) : 0; // em grupo, qualquer um digitando
     const sim = ate > agora;
     // guarda os nós (recibo, "Rascunho:") e não só o texto, para voltar como estava
     if (sim && !ult.classList.contains('digitando-lista')) { ult._antes = [...ult.childNodes]; ult.textContent = eu.idioma === 'en' ? 'typing…' : 'digitando…'; ult.classList.add('digitando-lista'); }

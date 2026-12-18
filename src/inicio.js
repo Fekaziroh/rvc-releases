@@ -19,6 +19,7 @@ let iniOnlineVistos = new Set(); // quem já estava no cartão Online (os novos 
 function mostrarInicio(sim, animar = true) {
   const mudou = noInicio !== sim;
   noInicio = sim;
+  if (!sim && mudou && janelaAtiva()) setTimeout(() => { const id = convVisivel(); if (id) marcarVistas(id); }, 0); // a conversa volta à vista
   renderDocaServidor(); // a barra é uma só: só a casinha/servidor marcado muda
   const tela = $('tela-inicio'), raiz = document.documentElement;
   if (sim) {

@@ -10,7 +10,7 @@ function textoBuscavel(m) {
 }
 
 /** Procura os termos (todos têm que aparecer, sem acento) nas conversas dadas. Mais recentes primeiro. */
-async function buscarMensagens(ids, q, cancelada) {
+async function buscarMensagens(ids, q, cancelada, cache = null) {
   const termos = semAcento(q).split(/\s+/).filter(Boolean);
   if (!termos.length) return [];
   const bate = (m) => { const t = semAcento(textoBuscavel(m)); return t && termos.every((x) => t.includes(x)); };
@@ -23,11 +23,15 @@ async function buscarMensagens(ids, q, cancelada) {
     for (let n = (c.arq || 0) - (c.arqLidos || 0); n >= 1 && achados.length < BUSCA_MAX * 2; n--) {
       if (cancelada()) return [];
       try {
-        const d = JSON.parse((await invoke('conversa_ler', { conv: id + '-arq' + n })) || '{}');
-        for (const x of Array.isArray(d.msgs) ? d.msgs : []) {
-          const m = msgValida(x);
-          if (m && !c.ocultas.has(m.id) && m.ts > c.limpoAte && bate(m)) achados.push({ conv: id, m, arq: true });
+        // cada letra digitada refazia a leitura de todos os arquivos: com o cache, cada um é lido uma vez por busca aberta
+        const k = id + '-arq' + n;
+        let l = cache?.get(k);
+        if (!l) {
+          const d = JSON.parse((await invoke('conversa_ler', { conv: k })) || '{}');
+          l = (Array.isArray(d.msgs) ? d.msgs : []).map(msgValida).filter(Boolean);
+          if (cache && cache.size < 400) cache.set(k, l);
         }
+        for (const m of l) if (!c.ocultas.has(m.id) && m.ts > c.limpoAte && bate(m)) achados.push({ conv: id, m, arq: true });
       } catch (e) { registrar('aviso', 'buscar no histórico: ' + e); }
     }
   }
@@ -118,6 +122,7 @@ function abrirBuscaConversa(id, ancora) {
   p.style.left = Math.max(12, Math.min(innerWidth - w - 12, r.right - w)) + 'px';
   p.style.top = r.bottom + 8 + 'px';
   let vez = 0, t = null;
+  const cacheArq = new Map();
   const fechar = () => {
     if (p._fechado) return;
     p._fechado = true; clearTimeout(t); vez++; clearInterval(vigia);
@@ -145,7 +150,7 @@ function abrirBuscaConversa(id, ancora) {
     const q = inp.value.trim(), minha = ++vez;
     if (q.length < 2) { ul.replaceChildren(); return; }
     t = setTimeout(async () => {
-      const res = await buscarMensagens([id], q, () => minha !== vez);
+      const res = await buscarMensagens([id], q, () => minha !== vez, cacheArq);
       if (minha !== vez) return;
       ul.replaceChildren(...res.map((x) => { const li = itemResultado(x, q, false); li.onclick = () => { fechar(); irParaResultado(x); }; return li; }));
       if (!res.length) { const li = el('li', 'busca-nada'); li.append(estadoVazio('lupa', 'Nada encontrado', 'pequeno')); ul.append(li); }

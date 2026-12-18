@@ -1633,7 +1633,8 @@ fn vigiar_teclas(app: AppHandle) {
                     if agora && !antes[i] { let _ = app.emit("atalho", i as u32); }
                     antes[i] = agora;
                 }
-                thread::sleep(Duration::from_millis(if vk == 0 && at == 0 && !algum { 200 } else { 10 }));
+                // só o atalho de trocar o modo: não precisa da precisão da tecla de falar
+                thread::sleep(Duration::from_millis(if vk != 0 || algum { 10 } else if at != 0 { 40 } else { 200 }));
             }
         });
     });
