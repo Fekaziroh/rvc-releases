@@ -4688,3 +4688,7 @@ input, textarea { caret-color: var(--acento); }
 .emoji-bandeja .emoji-b { width: 34px; height: 34px; font-size: 21px; transition: transform .18s var(--mola), background-color .15s; }
 .emoji-bandeja .emoji-b:hover { transform: scale(1.15); }
 .emoji-bandeja .emoji-b.sel { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--acento) 70%, transparent); }
+/* atualização obrigatória: aviso fixo em cima, com a contagem e "Atualizar agora" */
+.aviso-obrig { inset: 14px auto auto 50%; margin: 0; translate: -50% 0; padding: 6px 7px 6px 7px; overflow: hidden; z-index: 1000; }
+.aviso-obrig .aviso-txt { font-variant-numeric: tabular-nums; }
+.aviso-obrig .btn { position: relative; margin-left: 4px; border-radius: 999px; }

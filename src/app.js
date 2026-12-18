@@ -314,6 +314,85 @@ setTimeout(verificarAtualizacao, 8000);
 // confere a cada 10 min se já passou o intervalo escolhido
 setInterval(() => { if (Date.now() - st.ultimaBusca > eu.atualizar.horas * 3600000) verificarAtualizacao(); }, 600000);
 
+// ------------------------------------------------------------ atualização obrigatória
+// Versão publicada com -Obrigatoria: todo mundo instala, mesmo com a atualização automática desligada e sem as
+// experimentais (é o que leva uma correção de segurança a todos). Também vale para uma compilação nova da mesma versão.
+// Como acontece: com a janela aberta, um aviso em cima conta 30 s (com "Atualizar agora"); com o app escondido na
+// bandeja, instala direto; numa chamada ou ao vivo, espera você sair e só então começa a contagem.
+const OBRIG_SEG = 30;
+async function procurarObrigatoria() {
+  if (st.obrig?.instalando) return;
+  if (!(await invoke('build_app').catch(() => 0))) return; // compilação de teste (cópias, RVC teste): nunca instala por cima
+  let lista;
+  try { lista = await listarVersoes(true); } catch (e) { registrar('aviso', 'procurar atualização obrigatória: ' + e); return; }
+  const novas = lista.filter((v) => compararVersao(v.versao, st.versao) > 0).slice(0, 6); // da mais nova para a mais antiga
+  let alvo = null;
+  for (const v of novas) {
+    try { if ((await invoke('info_versao', { versao: v.versao })).obrigatoria) { alvo = v.versao; break; } } catch {}
+  }
+  if (alvo) {
+    // a mais nova a partir da obrigatória que este PC receberia (oficial, ou experimental para quem recebe as experimentais)
+    alvo = novas.find((v) => (eu.atualizar.experimentais || !v.exp) && compararVersao(v.versao, alvo) >= 0)?.versao || alvo;
+  } else if (lista.some((v) => v.versao === st.versao)) {
+    // a mesma versão publicada de novo como obrigatória (correção urgente): instala a compilação nova
+    try {
+      const meu = await invoke('build_app'), i = await invoke('info_versao', { versao: st.versao });
+      if (meu > 0 && i.obrigatoria && i.build > meu) alvo = st.versao;
+    } catch {}
+  }
+  if (!alvo || st.obrig?.versao === alvo) return;
+  registrar('info', `atualização obrigatória: ${alvo}`);
+  st.obrig = { versao: alvo, falta: OBRIG_SEG, instalando: false };
+  cuidarObrigatoria();
+}
+/** A cada segundo, enquanto há uma obrigatória: espera a chamada e a live acabarem, conta e instala. */
+function cuidarObrigatoria() {
+  const o = st.obrig;
+  if (!o || o.instalando) return;
+  clearTimeout(o.timer);
+  const ocupado = !!st.sala || (typeof transmitindo === 'function' && transmitindo());
+  if (ocupado) o.falta = OBRIG_SEG; // a contagem recomeça quando a chamada acabar
+  else if (document.hidden) o.falta = 0; // app escondido: ninguém está usando, instala já
+  else o.falta--;
+  avisoObrigatoria(ocupado);
+  if (o.falta <= 0) { instalarObrigatoria(); return; }
+  o.timer = setTimeout(cuidarObrigatoria, 1000);
+}
+function avisoObrigatoria(ocupado) {
+  const o = st.obrig;
+  let b = $('aviso-obrig');
+  if (!b) {
+    b = el('div', 'aviso-pop info aviso-obrig'); b.id = 'aviso-obrig'; b.setAttribute('role', 'status'); b.popover = 'manual';
+    const orbe = el('span', 'aviso-orbe'); orbe.append(icone('baixar'));
+    const agora = el('button', 'btn pequeno primario', 'Atualizar agora'); agora.type = 'button';
+    agora.onclick = () => instalarObrigatoria();
+    b.append(orbe, el('span', 'aviso-txt'), agora);
+    document.body.append(b);
+  }
+  b.querySelector('.aviso-txt').textContent = o.instalando ? `Baixando a ${o.versao}…`
+    : ocupado ? `Atualização obrigatória (${o.versao}): instala quando você sair da chamada`
+    : `Atualização obrigatória (${o.versao}) em ${Math.max(0, o.falta)} s`;
+  b.querySelector('button').hidden = !!o.instalando;
+  // por cima de qualquer diálogo aberto depois (as Configurações, por exemplo)
+  try { if (!b.matches(':popover-open') || document.querySelector('dialog[open]')) { if (b.matches(':popover-open')) b.hidePopover(); b.showPopover(); } } catch {}
+}
+async function instalarObrigatoria() {
+  const o = st.obrig;
+  if (!o || o.instalando) return;
+  clearTimeout(o.timer);
+  o.instalando = true;
+  avisoObrigatoria(false);
+  try { await invoke('instalar_atualizacao', { versao: o.versao }); } // fecha e reabre o app na versão nova
+  catch (e) {
+    registrar('erro', `atualização obrigatória ${o.versao}: ${e}`);
+    aviso('A atualização falhou. Tente de novo mais tarde.', true);
+    $('aviso-obrig')?.remove();
+    st.obrig = null; // tenta de novo na próxima busca
+  }
+}
+setTimeout(procurarObrigatoria, 15000);
+setInterval(procurarObrigatoria, 3600000); // de hora em hora, com ou sem a atualização automática ligada
+
 // Esc fecha o que estiver aberto no meio: primeiro uma conversa; depois a própria aba do meio.
 // Menus, cartões, emojis, diálogos e imagens fecham com o Esc deles (este não faz nada quando um deles está aberto).
 document.addEventListener('keydown', (e) => {

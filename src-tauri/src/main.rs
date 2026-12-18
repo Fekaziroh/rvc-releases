@@ -1435,6 +1435,18 @@ async fn build_publicado(app: AppHandle) -> Result<u64, String> {
     Ok(buscar_versao(&app, Some(v)).await?.and_then(|u| u.raw_json.get("build").and_then(|b| b.as_u64())).unwrap_or(0))
 }
 
+/// O que o latest.json de uma versão diz além do instalador: o número da compilação e se ela é obrigatória
+/// (publicada com -Obrigatoria: todos instalam, mesmo com a atualização automática desligada).
+#[tauri::command]
+async fn info_versao(app: AppHandle, versao: String) -> Result<Value, String> {
+    let u = buscar_versao(&app, Some(versao)).await?;
+    let raw = u.as_ref().map(|u| &u.raw_json);
+    Ok(json!({
+        "build": raw.and_then(|r| r.get("build")).and_then(|b| b.as_u64()).unwrap_or(0),
+        "obrigatoria": raw.and_then(|r| r.get("obrigatoria")).and_then(|b| b.as_bool()).unwrap_or(false),
+    }))
+}
+
 #[tauri::command]
 async fn instalar_atualizacao(app: AppHandle, versao: Option<String>) -> Result<(), String> {
     let Some(u) = buscar_versao(&app, versao).await? else {
@@ -2244,6 +2256,7 @@ fn main() {
             atividade,
             build_app,
             build_publicado,
+            info_versao,
             capas_jogos,
             definir_rede_virtual, tailscale_estado, abrir_ip_publico, fechar_ip_publico, injetar_controle, soltar_controle, controle_vigem, controle_pads, controle_pad,
             definir_ptt, definir_alternar, definir_atalhos,
