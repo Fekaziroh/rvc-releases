@@ -671,7 +671,7 @@ function aoReceberPresenca({ ip, dados: d }) {
   }
   p.srvs = (Array.isArray(d.srvs) ? d.srvs : []).filter(idServidorOk).slice(0, SERVIDORES_MAX);
   p.salaSrv = idServidorOk(d.salaSrv) ? d.salaSrv : undefined;
-  p.prv = p.transmitindo && /^[a-z0-9]{6,12}$/.test(d.prv || '') ? d.prv : undefined;
+  p.prv = p.transmitindo && typeof d.prv === 'string' && /^[a-z0-9]{6,12}$/.test(d.prv) ? d.prv : undefined;
   p.srvd = {};
   for (const id of p.srvs) if (tsValido(Number(d.srvd?.[id]))) p.srvd[id] = Number(d.srvd[id]);
   for (const e of eu.servidores) {

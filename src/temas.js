@@ -285,7 +285,7 @@ function aplicarFundoGrad() {
   if (eu.fundoGrad === true && !eu.gradFundo) eu.gradFundo = { cores: [...FUNDOS_GRAD[0][1]], ang: FUNDOS_GRAD[0][2] };
   const g = eu.gradFundo, raiz = document.documentElement, on = !eu.ceu && !eu.cenario && eu.fundoGrad === true && gradValido(g?.cores);
   raiz.classList.toggle('fundo-grad', !!on);
-  if (on) raiz.style.setProperty('--fundo-grad', `linear-gradient(${Number(g.ang) || 160}deg, ${g.cores[0]}, ${g.cores[1]} 55%, ${g.cores[2] || g.cores[1]})`);
+  if (on) raiz.style.setProperty('--fundo-grad', `linear-gradient(${Number.isFinite(Number(g.ang)) ? Number(g.ang) : 160}deg, ${g.cores[0]}, ${g.cores[1]} 55%, ${g.cores[2] || g.cores[1]})`);
   else raiz.style.removeProperty('--fundo-grad');
 }
 /** Os escolhedores: amostras prontas + "Nenhum" + cores à mão. */
@@ -403,7 +403,8 @@ function renderFundoGrad() {
   const on = !eu.ceu && !eu.cenario && eu.fundoGrad === true;
   $('linha-fundo-grad').classList.toggle('oculto', !on);
   if (!on) return;
-  const g = eu.gradFundo ||= { cores: [...FUNDOS_GRAD[0][1]], ang: FUNDOS_GRAD[0][2] };
+  if (!gradValido(eu.gradFundo?.cores)) eu.gradFundo = { cores: [...FUNDOS_GRAD[0][1]], ang: FUNDOS_GRAD[0][2] }; // perfil estragado não derruba a Aparência
+  const g = eu.gradFundo;
   box.replaceChildren();
   for (const [nome, cores, ang] of FUNDOS_GRAD) {
     const b = el('button', 'grad-am' + (g.cores.join() === cores.join() ? ' sel' : '')); b.type = 'button';

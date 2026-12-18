@@ -165,18 +165,25 @@ void main(){
     return fim;
   }
   // cores da hora, relativas ao dia (de dia dá 1 em tudo e a colina fica igual à de sempre)
-  let chaveHora = '';
+  let chaveHora = '', tamDesenhado = '';
+  // as cores da hora e a altura do sol em passos de 10% (no meio do dia as cores não mudam, mas o sol sobe e desce)
+  const chaveColina = (pal) => pal.chave.split(';')[0] + '|' + Math.round((pal.P.alto || 0) * 10);
   function luzDaHora(p) {
     const um = { P: { zen: [1, 1, 1], hor: [1, 1, 1], sol: [1, 1, 1], nClara: [1, 1, 1], noite: 0, alto: 1 }, chave: 'dia' };
     const pal = typeof CeuFundo !== 'undefined' ? CeuFundo.paleta(true) : um, dia = typeof CeuFundo !== 'undefined' ? CeuFundo.dia() : um.P;
     const k = (a, b) => a.map((v, i) => v / Math.max(.01, b[i]));
-    chaveHora = pal.chave.split(';')[0]; // só as cores (o sol andando não redesenha a colina)
+    chaveHora = chaveColina(pal); // (o sol andando de lado não redesenha a colina)
     p.gl.uniform3fv(p.u('kZen'), k(pal.P.zen, dia.zen)); p.gl.uniform3fv(p.u('kHor'), k(pal.P.hor, dia.hor));
     p.gl.uniform3fv(p.u('kSol'), k(pal.P.sol, dia.sol)); p.gl.uniform3fv(p.u('nC'), pal.P.nClara);
     p.gl.uniform1f(p.u('noite'), pal.P.noite); p.gl.uniform1f(p.u('alto'), pal.P.alto);
   }
   /** chamado a cada minuto: a hora mudou de passo (amanhecer, fim de tarde...)? redesenha a colina */
-  function hora() { if (tipo === 'colina' && typeof CeuFundo !== 'undefined' && CeuFundo.paleta(true).chave.split(';')[0] !== chaveHora) { tipo = null; ligar('colina'); } }
+  function hora() { if (!document.hidden && tipo === 'colina' && typeof CeuFundo !== 'undefined' && chaveColina(CeuFundo.paleta(true)) !== chaveHora) { tipo = null; ligar('colina'); } }
+  // escondido (minimizado ou na bandeja), o tamanho da janela é falso: só confere a hora ao voltar
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !tipo) return;
+    if (tamDesenhado !== innerWidth + 'x' + innerHeight) { const t0 = tipo; tipo = null; ligar(t0); } else hora();
+  });
   function colina() {
     const [g, W, H] = tamanho(1);
     try {
@@ -198,7 +205,7 @@ void main(){
       const parado = document.hidden || UI.semMovimento() || fundoParado(tipo);
       const nuv = camadas[0];
       if (!parado && nuv) nuv.style.transform = `translate3d(${(-50 / 3 + 50 / 3 * Math.sin(performance.now() / 48000)).toFixed(3)}%, 0, 0)`; // a faixa tem 1,5x a tela: anda no máximo 1/3 dela
-      tAnim = setTimeout(passo, parado ? 1500 : 100);
+      tAnim = setTimeout(passo, parado ? 1500 : document.hasFocus() ? 100 : 1000); // atrás de um jogo, bem mais devagar
     };
     passo();
     if (camadas.length) { tPasso = performance.now(); tMov ||= requestAnimationFrame(moverColina); }
@@ -271,10 +278,10 @@ void main(){
     for (const c of camadas) c?.remove();
     camadas = []; cancelAnimationFrame(tMov); tMov = 0;
     if (!tipo) return;
-    montar();
+    montar(); tamDesenhado = innerWidth + 'x' + innerHeight;
     (tipo === 'colina' ? colina : onda)();
   }
-  addEventListener('resize', () => { if (!tipo) return; clearTimeout(tRedim); tRedim = setTimeout(() => { const t0 = tipo; tipo = null; ligar(t0); }, 300); });
+  addEventListener('resize', () => { if (!tipo || document.hidden) return; clearTimeout(tRedim); tRedim = setTimeout(() => { const t0 = tipo; tipo = null; ligar(t0); }, 300); });
   return { ligar, hora };
 })();
 

@@ -27,8 +27,12 @@ function ceuDe(codigo, dia) {
 
 function climaValido(c) {
   const o = c && typeof c === 'object' ? c : {};
-  const lat = Number(o.lat), lon = Number(o.lon);
-  return { ligado: !!o.ligado, cidade: texto(o.cidade, 80), lat: Number.isFinite(lat) ? lat : null, lon: Number.isFinite(lon) ? lon : null };
+  // (Number(null) é 0: sem esse cuidado, quem nunca escolheu cidade ficava no ponto 0,0, com o céu umas 3 h fora da hora)
+  const num = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+  const cidade = texto(o.cidade, 80);
+  let lat = num(o.lat), lon = num(o.lon);
+  if (lat == null || lon == null || (!cidade && lat === 0 && lon === 0)) lat = lon = null; // conserta perfis já salvos assim
+  return { ligado: !!o.ligado, cidade, lat, lon };
 }
 
 let climaAgora = null, relogioHora = null, relogioClima = null;
@@ -99,6 +103,7 @@ async function procurarCidade(nome) {
   if (!c || c.lat == null) return null;
   const achado = [c.nome, c.regiao, c.pais].filter(Boolean).join(', ');
   eu.clima = { ...eu.clima, cidade: texto(c.nome, 80), lat: Number(c.lat), lon: Number(c.lon) };
+  climaAgora = null; // o tempo da cidade antiga não vale mais (se a busca falhar, não fica com o nome novo)
   salvarEmBreve();
   atualizarClima();
   return achado;

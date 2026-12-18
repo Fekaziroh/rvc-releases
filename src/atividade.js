@@ -32,8 +32,10 @@ async function lerAtividade() {
     c.s += Math.round(Math.min(agora - (st.atv.ult || agora), ATV_MS * 1.5) / 1000); c.u = agora;
     if (Math.floor(c.s / 300) !== Math.floor(antes / 300)) salvarEmBreve(); // grava o tempo a cada 5 min (o perfil inteiro vai junto), não a cada leitura
   }
-  const mudou = jogo !== st.atv.jogo || musica !== st.atv.musica || m?.artista !== st.atv.mus?.artista;
-  const capa = !m?.capa ? null : !mudou && st.atv.mus?.capa ? st.atv.mus.capa : { id: agora.toString(36), img: m.capa };
+  // (só a música conta: abrir ou fechar um jogo fazia todo mundo baixar a mesma capa de novo)
+  const mudouMus = musica !== st.atv.musica || m?.artista !== st.atv.mus?.artista;
+  const mudou = mudouMus || jogo !== st.atv.jogo;
+  const capa = !m?.capa ? null : !mudouMus && st.atv.mus?.capa ? st.atv.mus.capa : { id: agora.toString(36), img: m.capa };
   const mus = m && { artista: m.artista, app: m.app, ini: agora - m.pos * 1000, dur: m.dur, capa };
   // jogo novo: conta desde que o processo abriu (reiniciar o RVC! não zera o tempo de jogo)
   const ini = typeof a.jogo_ini === 'number' && a.jogo_ini <= agora && agora - a.jogo_ini < 7 * 864e5 ? a.jogo_ini : agora;
@@ -184,7 +186,7 @@ function musicaDaPresenca(d) {
   if (!musica) return { musica: null };
   const t = Array.isArray(d.mt) ? d.mt.map(Number) : [], pos = t[0] >= 0 && t[0] < 86400 ? t[0] : 0, dur = t[1] > 0 && t[1] < 86400 ? t[1] : 0;
   return { musica, musArt: texto(d.ma, 60).trim(), musApp: texto(d.mp, 24).trim() || 'Música', musIni: Date.now() - pos * 1000, musDur: dur,
-    musCapa: /^[a-z0-9]{6,12}$/.test(d.mc || '') ? d.mc : null };
+    musCapa: typeof d.mc === 'string' && /^[a-z0-9]{6,12}$/.test(d.mc) ? d.mc : null };
 }
 /** A atividade de qualquer pessoa (eu incluído). */
 function atividadeDe(p) {
@@ -288,7 +290,7 @@ function capaDe(p) {
   return c?.id === p.musCapa ? c.img : null;
 }
 function receberCapa(m) {
-  if (!/^[a-z0-9]{6,12}$/.test(m.id || '') || typeof m.img !== 'string' || m.img.length > 40000 || !IMG_B64.jpg.test(m.img)) return;
+  if (typeof m.id !== 'string' || !/^[a-z0-9]{6,12}$/.test(m.id) || typeof m.img !== 'string' || m.img.length > 40000 || !IMG_B64.jpg.test(m.img)) return;
   (st.capas ||= new Map()).set(m.de, { id: m.id, img: m.img, pedida: Date.now() });
   const c = $('cartao-perfil');
   if (c?._pessoa?.id === m.de && !c.classList.contains('oculto') && c.querySelector('.atv-capa:not(:has(img))')) abrirCartaoPerfil(c._pessoa, c._ancora, true);
@@ -301,7 +303,10 @@ const horas = (h) => (h < 1 ? 'menos de 1 h' : (h < 10 ? h.toLocaleString(undefi
 const semTraduzir = (tag, cls, t) => { const e = el(tag, cls, t); e.translate = false; return e; };
 /** Linha da lista de online: "Jogando X" / "Ouvindo Spotify". */
 function linhaAtividade(p) {
-  const a = atividadeDe(p);
+  // só o texto: atividadeDe pede ícones e capa, e a lista de online pedia tudo de todo mundo sem mostrar nada disso
+  const minha = p.eu || p.id === eu.id;
+  if (minha && eu.mostrarAtv === false) return '';
+  const a = minha ? { jogo: st.atv.jogo, musica: st.atv.musica, musApp: st.atv.mus?.app } : p.offline ? {} : (st.presenca.get(p.id) || p);
   const en = eu.idioma === 'en'; // vai num lugar que não se traduz (é texto da pessoa)
   return a.jogo ? (en ? 'Playing ' : 'Jogando ') + a.jogo : a.musica ? (en ? 'Listening to ' : 'Ouvindo ') + (a.musApp || (en ? 'music' : 'música')) : '';
 }

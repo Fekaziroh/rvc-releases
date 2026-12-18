@@ -100,7 +100,7 @@ function dadosInicio() {
   const pessoas = pessoasVisiveis();
   const salas = salasVisiveis().filter((s) => s.membros.length);
   const vivos = pessoas.filter((p) => p.transmitindo && p.sala && !p.privada);
-  const conversas = Object.entries(eu.dms).sort((a, b) => (b[1].ts || 0) - (a[1].ts || 0)).slice(0, 4);
+  const conversas = dmsRecentes().slice(0, 5); // as mesmas do cartão (fixadas primeiro)
   const naoLidas = Object.values(eu.dms).reduce((n, d) => n + (d.nl || 0), 0);
   return { pessoas, salas, vivos, conversas, naoLidas, nome: grupoAtual().nome };
 }
@@ -243,6 +243,7 @@ function cfgInicio() {
   const v = eu.inicio;
   // um cartão que esta versão não conhece (veio de uma mais nova) sai sozinho, sem apagar o resto da arrumação
   if (v && Array.isArray(v.cards)) v.cards = v.cards.filter((c) => c && CARTOES_INI[c.id] && Number.isInteger(c.x) && Number.isInteger(c.y));
+  if (v && Array.isArray(v.cards)) for (const c of v.cards) for (const k of ['x0', 'y0']) if (c[k] != null && !(Number.isInteger(c[k]) && c[k] >= 0 && c[k] < 99)) delete c[k];
   const ok = v && Array.isArray(v.cards);
   if (!ok) eu.inicio = { cards: INI_PADRAO(), oi: {} };
   eu.inicio.oi ||= {};
@@ -262,7 +263,12 @@ function acomodarIni(fixo) { iniFixo = fixo; }
  *  Até a 1.3.0 todos subiam até encostar em cima: um cartão solto mais embaixo, com um vão em cima, voltava sozinho. */
 function arrumarIni(itens, fixo) {
   const cruza = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-  for (const it of itens) { it.w = Math.min(INI_COLS, it.w); it.x = Math.max(0, Math.min(INI_COLS - it.w, it.x)); it.y = Math.max(0, Math.min(Math.max(0, iniLinhas - it.h), it.y)); it.y0 = it.c.y0 ?? it.y; }
+  // começa de onde você deixou (x0, y0): janela menor empurra para dentro, e ao voltar a crescer o cartão volta para o lugar dele
+  for (const it of itens) {
+    it.w = Math.min(INI_COLS, it.w);
+    const x = it.c.x0 ?? it.x, y = Math.max(it.y, it.c.y0 ?? it.y);
+    it.x = Math.max(0, Math.min(INI_COLS - it.w, x)); it.y = Math.max(0, Math.min(Math.max(0, iniLinhas - it.h), y)); it.y0 = it.c.y0 ?? it.y;
+  }
   const ordem = [...itens].sort((a, b) => (b.c === fixo) - (a.c === fixo) || a.y - b.y || a.x - b.x);
   const postos = [];
   for (const it of ordem) {
@@ -356,7 +362,7 @@ function conteudoIni(id, d) {
     empilharQuandoApertar(box);
     iniOnlineVistos = new Set(d.pessoas.map((p) => p.id));
   } else if (id === 'conversas') {
-    const lista = dmsRecentes().slice(0, 5);
+    const lista = d.conversas;
     if (!lista.length) box.append(el('div', 'ini-vazio', 'Nenhuma conversa'));
     for (const [cid, c] of lista) {
       const av = cid.startsWith('g:') ? avatarGrupo(c, 'p') : avatar({ ...(st.presenca.get(cid) || eu.conhecidos[cid] || {}), id: cid, nome: c.nome, cor: c.cor }, 'p');
@@ -416,7 +422,7 @@ function gradeIni(d, grade = el('div', 'ini-grade')) {
   // sem sobreposição nem buracos, já com o tamanho de verdade; o lugar arrumado fica salvo
   const itens = vis.map((c) => { const p = lugar.get(c); return { c, x: p.x, y: p.y, ...dimIni(p) }; });
   arrumarIni(itens, iniFixo); iniFixo = null;
-  for (const it of itens) { it.c.x = it.x; it.c.y = it.y; if (it.c.y0 == null) it.c.y0 = it.y0; lugar.set(it.c, { ...lugar.get(it.c), x: it.x, y: it.y }); }
+  for (const it of itens) { it.c.x = it.x; it.c.y = it.y; if (it.c.y0 == null) it.c.y0 = it.y0; if (it.c.x0 == null) it.c.x0 = it.x; lugar.set(it.c, { ...lugar.get(it.c), x: it.x, y: it.y }); }
   for (const c of vis) {
     const k = CARTOES_INI[c.id], e = el('section', 'cart cart-' + c.id); e.dataset.id = c.id;
     if (c.id === 'oi') { e.append(saudacaoIni()); if (c.w != null) e.classList.add('manual'); e.addEventListener('contextmenu', (ev) => { ev.preventDefault(); ev.stopPropagation(); menuSaudacao({ x: ev.clientX, y: ev.clientY }, grade); }); }
@@ -432,7 +438,11 @@ function gradeIni(d, grade = el('div', 'ini-grade')) {
   return grade;
 }
 // a grade aberta no menu pode ter sido refeita nesse meio tempo: aí redesenha a da tela
-function redesenharGrade(grade) { if (!grade?.isConnected) return forcarInicio(); gradeIni(dadosInicio(), grade); }
+function redesenharGrade(grade) {
+  if (!grade?.isConnected) return forcarInicio();
+  const d = dadosInicio(); gradeIni(d, grade);
+  const t = $('tela-inicio'); if (t && grade.closest('#tela-inicio')) t._chave = chaveInicio(d); // a tela já está assim: o próximo render não refaz
+}
 function tirarCartao(grade, id) {
   const e = grade.querySelector(`[data-id="${id}"]`);
   const fim = () => flipIni(grade, () => { cfgInicio().cards = cfgInicio().cards.filter((c) => c.id !== id); redesenharGrade(grade); salvarInicio(); });
@@ -480,7 +490,7 @@ function pegarIni(e, grade, card, c) {
     if (!vaga) { iniMexendo = false; return; }
     tela?.classList.remove('arrastando'); if (tela && tela.scrollTop > rolaMax) tela.scrollTop = rolaMax;
     vaga.remove(); card.classList.remove('pego'); card.style.transform = ''; iniMexendo = false; som('soltar');
-    flipIni(grade, () => { soltarGradeIni(grade); c.x = alvo.x; c.y = c.y0 = alvo.y; acomodarIni(c); redesenharGrade(grade); salvarInicio(); });
+    flipIni(grade, () => { soltarGradeIni(grade); c.x = c.x0 = alvo.x; c.y = c.y0 = alvo.y; acomodarIni(c); redesenharGrade(grade); salvarInicio(); });
   };
   // Alt+Tab ou um diálogo no meio do arraste: termina também (antes o início parava de se atualizar)
   addEventListener('pointermove', mover); addEventListener('pointerup', soltar); addEventListener('pointercancel', soltar); addEventListener('blur', soltar);
@@ -503,7 +513,7 @@ function redimIni(e, grade, card, c) {
     card.classList.remove('pego', 'mudando'); iniMexendo = false; som('soltar');
     // só um clique na alça (sem mudar o tamanho): não fixa o tamanho, os cartões que crescem sozinhos continuam crescendo
     if (tam.w === w0 && tam.h === h0) { soltarGradeIni(grade); redesenharGrade(grade); return; }
-    flipIni(grade, () => { soltarGradeIni(grade); Object.assign(c, { x: base.x, y: base.y, y0: base.y }, tam); acomodarIni(c); redesenharGrade(grade); salvarInicio(); });
+    flipIni(grade, () => { soltarGradeIni(grade); Object.assign(c, { x: base.x, x0: base.x, y: base.y, y0: base.y }, tam); acomodarIni(c); redesenharGrade(grade); salvarInicio(); });
   };
   // Alt+Tab ou um diálogo no meio do arraste: termina também (antes o início parava de se atualizar)
   addEventListener('pointermove', mover); addEventListener('pointerup', soltar); addEventListener('pointercancel', soltar); addEventListener('blur', soltar);
@@ -569,6 +579,12 @@ function pilulaBarra(d, inicio) {
 }
 
 // ------------------------------------------------------------ desenhar (só quando algo mudou)
+/** Tudo o que aparece na tela inicial: mudou algo daqui, redesenha (o estilo do nome e o clima também). */
+function chaveInicio(d) {
+  return JSON.stringify([st.sala, st.salaSrv, eu.nome, eu.cor, eu.fotoId, eu.semBorda, eu.status, eu.tag?.t, eu.grupo, st.srv, servidoresDaBarra(), eu.servidores.map((e) => [e.nome, e.fotoTem]), eu.inicio, st.grupoFotoTem, d.pessoas.map((p) => [p.id, p.nome, p.sala, p.transmitindo, p.status, p.fotoId]),
+    d.salas.map((s) => [s.id, s.nome, s.membros.map((m) => [m.id, m.fotoId, m.nome])]), d.conversas, d.naoLidas, new Date().getHours(), climaAgora?.temp, eu.clima?.ligado, st.fotos.size,
+    eu.gradNome, eu.gradNomeAng, eu.gradNomeEstilo, eu.fonteNome, eu.nomeContorno, eu.nomeSombra]);
+}
 function renderInicioTela() {
   const tela = $('tela-inicio');
   if (!noInicio || !tela || iniMexendo) return;
@@ -580,14 +596,13 @@ function renderInicioTela() {
     for (const id of ['coluna-salas', 'palco', 'coluna-online']) $(id)?.getAnimations().forEach((a) => a.cancel());
   }
   const d = dadosInicio();
-  const chave = JSON.stringify([st.sala, st.salaSrv, eu.nome, eu.cor, eu.fotoId, eu.semBorda, eu.status, eu.tag?.t, eu.grupo, st.srv, servidoresDaBarra(), eu.servidores.map((e) => [e.nome, e.fotoTem]), eu.inicio, st.grupoFotoTem, d.pessoas.map((p) => [p.id, p.nome, p.sala, p.transmitindo, p.status, p.fotoId]),
-    d.salas.map((s) => [s.id, s.membros.map((m) => [m.id, m.fotoId, m.nome])]), d.conversas, d.naoLidas, new Date().getHours(), climaAgora?.temp, st.fotos.size]);
+  const chave = chaveInicio(d);
   renderDocaServidor();
   if (tela._chave === chave) { previaIni(tela, d); return; }
   const primeira = !tela._chave;
-  tela._chave = chave;
   const meio = el('div', 'ini-meio');
   meio.append(gradeIni(d));
+  tela._chave = chaveInicio(d); // depois da grade, que guarda a arrumação (senão o próximo render refazia tudo de novo)
   tela.replaceChildren(meio, el('div', 'ini-espaco')); // a barra de baixo é a #barra-srv, fixa por cima
   if (primeira) requestAnimationFrame(() => ondaEntrada(tela.querySelectorAll('.ini-grade > .cart'), 120));
 }

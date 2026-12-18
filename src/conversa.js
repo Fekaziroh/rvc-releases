@@ -101,7 +101,7 @@ function gravarConv(c) {
   gravarT.set(c.id, setTimeout(() => {
     if (!c.carregada) return;
     // só grava depois que o histórico guardou as que saíram (senão elas sumiriam se o app fechasse no meio)
-    Promise.resolve(c.arquivando).then(() => invoke('conversa_gravar', { conv: c.id, conteudo: JSON.stringify({ msgs: c.msgs.slice(c.velhas || 0).slice(-MAX_MSGS), ocultas: [...c.ocultas].slice(-2000), limpoAte: c.limpoAte || undefined, arq: c.arq || undefined }) }))
+    Promise.resolve(c.arquivando).then(() => invoke('conversa_gravar', { conv: c.id, conteudo: JSON.stringify({ msgs: c.msgs.slice(c.velhas || 0).slice(-(MAX_MSGS + (c.presas || 0))), ocultas: [...c.ocultas].slice(-2000), limpoAte: c.limpoAte || undefined, arq: c.arq || undefined }) }))
       .catch((e) => registrar('aviso', 'gravar conversa: ' + e));
   }, 800));
 }
@@ -122,6 +122,7 @@ function resumoMsg(m) {
 /** Junta mensagens novas (sem repetir) e mantém em ordem de horário. Devolve as que eram novas. */
 /** Junta mensagens recebidas. `fonte`: quem mandou (no histórico vindo de outro PC). Edição e apagar só valem se vierem
  *  do próprio autor; uma mensagem com o seu id só existe se foi você que escreveu. */
+const DO_HISTORICO = new WeakSet(); // mensagens que vieram dos arquivos de histórico (as "velhas" de cada conversa)
 function juntar(c, lista, fonte = null) {
   const ids = new Map(c.msgs.map((m) => [m.id, m]));
   const novas = [];
@@ -156,6 +157,8 @@ function juntar(c, lista, fonte = null) {
   novas.mudou = mudou;
   if (novas.length) {
     c.msgs.sort((a, b) => a.ts - b.ts);
+    // as que vieram do histórico ficam sempre no começo (uma mensagem com hora antiga caía no meio delas e não era gravada)
+    if (c.velhas) c.msgs = [...c.msgs.filter((m) => DO_HISTORICO.has(m)), ...c.msgs.filter((m) => !DO_HISTORICO.has(m))];
     // passou do limite: as mais antigas vão para o histórico (as que vieram do histórico ao rolar não contam)
     const sobra = c.msgs.length - (c.velhas || 0) - MAX_MSGS;
     if (sobra > 0) arquivar(c, c.msgs.slice(c.velhas || 0, (c.velhas || 0) + sobra));
@@ -1922,7 +1925,12 @@ function desenharPainel(box, id) {
     return;
   }
   const novasDe = st.novasDe?.get(id) || '';
-  const chave = `${id}|${box._limite}|${c.versao}|${c.msgs.length}|${st.baixandoVersao || 0}|${st.previasVersao || 0}|${st.reciboVersao || 0}|${novasDe}`; // (reciboVersao: "Enviando…" vira "Não enviada" com o painel aberto)
+  // quem aparece no painel: nome, foto e cor de cada um (e se está online, na privada) também redesenham
+  const quem = new Set(); for (const x of c.msgs.slice(-box._limite)) quem.add(x.de);
+  if (id.startsWith('p:')) quem.add(id.slice(2));
+  let gente = `${eu.estiloMsg}${!!eu.calmo}`;
+  for (const q of quem) { const p = q === eu.id ? eu : st.presenca.get(q); gente += p ? `|${p.nome}${p.cor}${p.fotoId}${p.formato}${p.corModo}${p.semCor}` : '|-'; }
+  const chave = `${id}|${box._limite}|${c.versao}|${c.msgs.length}|${st.baixandoVersao || 0}|${st.previasVersao || 0}|${st.reciboVersao || 0}|${novasDe}|${gente}`; // (reciboVersao: "Enviando…" vira "Não enviada" com o painel aberto)
   if (box._chave === chave) return;
   box._chave = chave;
   const nFix = c.msgs.filter((x) => x.fix && !x.apagada).length;
@@ -3183,7 +3191,15 @@ function arquivar(c, lista) {
     // sem conseguir ler o arquivo (preso pelo antivírus, por exemplo), não grava por cima dele: as mensagens voltam para a conversa
     for (let i = 0; ; i++) {
       try { t = await invoke('conversa_ler', { conv: nome(n) }); break; }
-      catch (e) { if (i < 2) { await new Promise((r) => setTimeout(r, 700)); continue; } juntar(c, lista); throw e; }
+      catch (e) {
+        if (i < 2) { await new Promise((r) => setTimeout(r, 700)); continue; }
+        // volta para a conversa sem arquivar de novo agora (juntar arquivaria e cairia aqui sem parar)
+        const ids = new Set(c.msgs.map((m) => m.id));
+        const voltam = lista.filter((m) => !ids.has(m.id));
+        c.msgs.splice(c.velhas || 0, 0, ...voltam); c.versao++;
+        c.presas = Math.max(0, c.msgs.length - (c.velhas || 0) - MAX_MSGS); // até o histórico gravar, a conversa guarda também estas (senão sumiriam do arquivo dela)
+        throw e;
+      }
     }
     try { const d = JSON.parse(t || '{}'); atual = Array.isArray(d.msgs) ? d.msgs : []; } catch { n++; atual = []; } // estragado: começa outro arquivo
     const ja = new Set(atual.map((m) => m.id));
@@ -3191,7 +3207,7 @@ function arquivar(c, lista) {
     if (atual.length + novas.length > POR_ARQUIVO && atual.length) { n++; atual = []; }
     atual = [...atual, ...novas].sort((a, b) => a.ts - b.ts);
     await invoke('conversa_gravar', { conv: nome(n), conteudo: JSON.stringify({ msgs: atual }) });
-    c.arq = n;
+    c.arq = n; c.presas = 0;
   }).catch((e) => registrar('erro', 'histórico: ' + e));
 }
 /** Carrega o próximo arquivo de histórico (do mais novo para o mais velho) para o começo da conversa. */
@@ -3205,7 +3221,9 @@ async function carregarHistorico(c) {
     const lista = (Array.isArray(d.msgs) ? d.msgs : []).map(msgValida).filter(Boolean).filter((m) => !c.ocultas.has(m.id) && m.ts > c.limpoAte);
     const ids = new Set(c.msgs.map((m) => m.id));
     const novas = lista.filter((m) => !ids.has(m.id));
-    c.msgs = [...novas, ...c.msgs].sort((a, b) => a.ts - b.ts);
+    for (const m of novas) DO_HISTORICO.add(m);
+    const todas = [...novas, ...c.msgs].sort((a, b) => a.ts - b.ts);
+    c.msgs = [...todas.filter((m) => DO_HISTORICO.has(m)), ...todas.filter((m) => !DO_HISTORICO.has(m))];
     c.velhas = (c.velhas || 0) + novas.length;
     c.arqLidos++;
     c.versao++;

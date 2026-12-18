@@ -361,6 +361,8 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
     registrar('aviso', 'céu: worker parou (' + motivo + ')');
     try { trabalhador.terminate(); } catch {}
     trabalhador = false;
+    // tenta de novo daqui a 5 min (uma placa que reiniciou no meio do jogo deixava todo desenho pesado na tela até fechar o app)
+    setTimeout(() => { if (trabalhador === false) trabalhador = null; }, 300000);
     for (const p of pedidos.values()) p.falhou(new Error(motivo));
     pedidos.clear();
   }
@@ -380,7 +382,7 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
           w.postMessage(o);
         });
       }
-      catch (e) { registrar('aviso', 'céu no worker: ' + e.message); trabalhador = false; } // sem WebGL no worker: desenha aqui mesmo
+      catch (e) { desistirDoWorker(e.message); } // sem WebGL no worker: fecha o worker e desenha aqui mesmo
     }
     const cv = document.createElement('canvas'); cv.width = Math.round(larg * L); cv.height = alt;
     return pintarCeu(cv, o) ? paraUrl(cv) : null;
@@ -438,6 +440,7 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
     const chave = [pal.chave, clima, larg, alt, semente, document.documentElement.dataset.tema, document.documentElement.classList.contains('tema-vivo')].join('|');
     caixa.dataset.clima = clima; caixa.dataset.periodo = pal.nome;
     const mudou = chave !== chaveAtual || forcar;
+    let soAstros = false;
     if (mudou) {
       let url = null;
       try { url = await desenhar(pal.P, clima, larg, alt); } catch (e) { registrar('aviso', 'céu: ' + e.message); }
@@ -446,7 +449,7 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
       // só a janela mudou de tamanho: troca na hora; hora ou clima: fade de 6 s
       const soTamanho = base && chaveAtual.split('|')[0] === pal.chave && base.clima === clima && (base.larg !== larg || base.alt !== alt);
       // só o brilho do sol ou da lua andou: refaz o céu e deixa as nuvens (que são o desenho pesado)
-      const soAstros = !forcar && base && !soTamanho && chaveAtual.split('|')[0].split(';')[0] === pal.chave.split(';')[0] && base.clima === clima && base.larg === larg && base.alt === alt;
+      soAstros = !forcar && base && !soTamanho && chaveAtual.split('|')[0].split(';')[0] === pal.chave.split(';')[0] && base.clima === clima && base.larg === larg && base.alt === alt;
       chaveAtual = chave;
       base = { periodo: pal.P, clima, ...tam };
       // primeira vez (acabou de escolher o Céu): o céu entra já, sem esperar as nuvens, que são o desenho pesado
@@ -466,7 +469,8 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
     if (climaAntes && CLIMAS[climaAntes].chuva && !CLIMAS[clima].chuva && pal.P.alto > .3) arcoIris();
     climaAntes = clima;
     // estrelas, chuva e névoa só recomeçam quando algo mudou (senão, a cada minuto, pulavam de lugar)
-    if (mudou) { ligarChuva(CLIMAS[clima].chuva, !!CLIMAS[clima].raios); ligarEfeitos(); }
+    // (só o sol ou a lua andando não conta: as estrelas sorteavam lugares novos a cada meia hora)
+    if (mudou && !soAstros) { ligarChuva(CLIMAS[clima].chuva, !!CLIMAS[clima].raios); ligarEfeitos(); }
   }
 
   // ------------------------------------------------------------ sol e lua (camada própria)
@@ -651,7 +655,7 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
     clearTimeout(tMexe);
     deriva();
     if (!ligado || !nuvens) return;
-    tMexe = setTimeout(() => { if (!quieto()) andar(.06); mexer(); }, 240000 + Math.random() * 240000);
+    tMexe = setTimeout(() => { if (!quieto() && document.hasFocus()) andar(.06); mexer(); }, 240000 + Math.random() * 240000);
   }
   async function andar(quanto) {
     if (!base) return;
@@ -763,9 +767,14 @@ onmessage = async (e) => { const o = e.data, t0 = performance.now(); try { const
     const minha = ++geracaoEstrelas; // um laço antigo (com a cadente passando) não continua junto com o novo
     let proxBrilho = performance.now() + 2000 + Math.random() * 4000, brilho = null;
     cintilarJa = () => { const s = fortes[0]; brilho = { s, ini: performance.now(), giro: 0 }; return [s.x * 2, s.y * 2]; }; // (testes)
+    let feitoParado = false;
     const quadro = () => {
       if (minha !== geracaoEstrelas) return;
       if (!ligado || estrelasCv !== caixa?.querySelector('.ceu-estrelas')) return;
+      // parado (escondido, modo calmo ou céu sem movimento): desenha uma vez e só confere a cada 2 s, sem redesenhar
+      const q = quieto();
+      if (q && feitoParado && !brilho && !cadente) { tEstrelas = setTimeout(quadro, 2000); return; }
+      feitoParado = q;
       const agora = performance.now(), t = agora / 1000;
       g.clearRect(0, 0, W, H);
       for (const s of cintilantes) {
