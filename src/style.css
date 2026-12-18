@@ -1807,7 +1807,7 @@ button:hover > .icone-svg[data-ic="figurinha"] { animation: ic-descola .45s var(
 .lista-sons .ouvir-som { flex: 1; }
 .sel-pacote { width: 110px; padding: 4px 8px; font-size: 12.5px; }
 
-/* ---------- cenários (Colina, Onda XMB) e luz do mouse (cenarios.js) ---------- */
+/* ---------- cenários (Colina, Onda) e luz do mouse (cenarios.js) ---------- */
 .cenario-cv { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
 :root.sem-bolhas .bolhas-cv { display: none; }
 .luz-mouse { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
@@ -1830,12 +1830,12 @@ button:hover > .icone-svg[data-ic="figurinha"] { animation: ic-descola .45s var(
 :root.msgs-bolhas .msg.minha .recibo-wrap.fixo { right: auto; left: 8px; }
 :root.msgs-bolhas .msg:hover { background: none; }
 
-/* ---------- estilo MSN: sem foto ao lado, "Fulano diz:" e o texto recuado ---------- */
-:root.msgs-msn .msg { grid-template-columns: 0 minmax(0, 1fr); column-gap: 0; }
-:root.msgs-msn .msg > .avatar { visibility: hidden; width: 0; }
-:root.msgs-msn .msg .cab b::after { content: " diz:"; font-weight: 400; color: var(--texto2); }
-:root.msgs-msn .msg .corpo > :not(.cab) { margin-left: 14px; }
-:root.msgs-msn .msg .cab .hora { order: 2; }
+/* ---------- estilo Clássico: sem foto ao lado, "Fulano diz:" e o texto recuado ---------- */
+:root.msgs-classico .msg { grid-template-columns: 0 minmax(0, 1fr); column-gap: 0; }
+:root.msgs-classico .msg > .avatar { visibility: hidden; width: 0; }
+:root.msgs-classico .msg .cab b::after { content: " diz:"; font-weight: 400; color: var(--texto2); }
+:root.msgs-classico .msg .corpo > :not(.cab) { margin-left: 14px; }
+:root.msgs-classico .msg .cab .hora { order: 2; }
 
 /* ---------- editor de imagem (editor.js) ---------- */
 .dlg-editor .dlg { justify-items: center; }
@@ -1916,12 +1916,12 @@ button:hover > .icone-svg[data-ic="figurinha"] { animation: ic-descola .45s var(
 .tem-mais-cima.tem-mais-baixo { -webkit-mask-image: linear-gradient(180deg, transparent, #000 18px, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(180deg, transparent, #000 18px, #000 calc(100% - 26px), transparent); }
 
 /* ---------- conversa privada: só as mensagens (sem foto e sem nome) ---------- */
-:root:not(.msgs-msn) .conv-privada .msg { grid-template-columns: minmax(0, 1fr) !important; column-gap: 0; padding-left: 8px; padding-right: 8px; }
-:root:not(.msgs-msn) .conv-privada .msg > .avatar { display: none; }
-:root:not(.msgs-msn) .conv-privada .msg > .corpo { grid-column: 1 !important; }
-:root:not(.msgs-msn) .conv-privada .msg .cab b { display: none; }
-:root:not(.msgs-msn) .conv-privada .msg.minha .corpo { align-items: flex-end; }
-:root:not(.msgs-msn) .conv-privada .msg .cab .hora { font-size: 10.5px; }
+:root:not(.msgs-classico) .conv-privada .msg { grid-template-columns: minmax(0, 1fr) !important; column-gap: 0; padding-left: 8px; padding-right: 8px; }
+:root:not(.msgs-classico) .conv-privada .msg > .avatar { display: none; }
+:root:not(.msgs-classico) .conv-privada .msg > .corpo { grid-column: 1 !important; }
+:root:not(.msgs-classico) .conv-privada .msg .cab b { display: none; }
+:root:not(.msgs-classico) .conv-privada .msg.minha .corpo { align-items: flex-end; }
+:root:not(.msgs-classico) .conv-privada .msg .cab .hora { font-size: 10.5px; }
 
 /* ---------- a bolha montada pela pessoa ---------- */
 :is(:root.msgs-bolhas .msg, .amostra-bolha .msg).bol-pers p:not(.so-emoji):not(.apagada) { color: var(--bpt, #fff); background: linear-gradient(180deg, var(--bp1, #9fd8ff), var(--bp2, #3b8fe0)); border-color: var(--bpb, #2a6fb8); box-shadow: 0 2px 7px color-mix(in srgb, var(--bp2, #3b8fe0) 35%, transparent); }
@@ -2021,7 +2021,7 @@ button:hover > .icone-svg[data-ic="figurinha"] { animation: ic-descola .45s var(
 .ini-doca .grande .nome { filter: drop-shadow(0 1px 1.5px rgba(0,25,60,.22)); text-shadow: none; }
 :root[data-tema="claro"]:not(.ceu-noite) .ini-doca .boas::before { background: radial-gradient(closest-side, rgba(255,255,255,.55), rgba(255,255,255,.2) 55%, transparent); }
 /* conversa privada em linhas: o ✓✓ fica no canto, então a sua mensagem não encosta nele */
-:root:not(.msgs-msn):not(.msgs-bolhas) .conv-privada .msg.minha { padding-right: 30px; }
+:root:not(.msgs-classico):not(.msgs-bolhas) .conv-privada .msg.minha { padding-right: 30px; }
 
 /* a doca do início some na hora ao entrar no servidor (a do servidor entra no lugar) */
 #tela-inicio.saindo .doca { visibility: hidden; }
@@ -2320,15 +2320,15 @@ button:hover > .icone-svg[data-ic="figurinha"] { animation: ic-descola .45s var(
 .avatar.redondo.mold-cromo:not(.mold-b)::before, .avatar.redondo.mold-neon.mold-b::before, .avatar.redondo.mold-bolha:not(.mold-b)::before { border-radius: 50%; }
 
 /* Folha A: aro verde fino com brilho e uma folhinha no canto */
-.avatar.mold-msn:not(.mold-b)::before { box-shadow: inset 0 0 0 max(1.5px, calc(var(--tam) * .035)) #5cbf32, inset 0 0 0 max(2.5px, calc(var(--tam) * .06)) rgba(255,255,255,.5); }
-.avatar.mold-msn:not(.mold-b)::after { inset: auto -9% -7% auto; width: 38%; height: 26%; border-radius: 0 100% 0 100%; rotate: -28deg;
+.avatar.mold-folha:not(.mold-b)::before { box-shadow: inset 0 0 0 max(1.5px, calc(var(--tam) * .035)) #5cbf32, inset 0 0 0 max(2.5px, calc(var(--tam) * .06)) rgba(255,255,255,.5); }
+.avatar.mold-folha:not(.mold-b)::after { inset: auto -9% -7% auto; width: 38%; height: 26%; border-radius: 0 100% 0 100%; rotate: -28deg;
   background: linear-gradient(160deg, #d9ffb0, #6fcf34 45%, #2f8a14); box-shadow: 0 1px 2px rgba(20,70,10,.4), inset 0 1px 0 rgba(255,255,255,.7); }
 /* Folha B: sem aro, um raminho abraçando o canto de cima */
-.avatar.mold-msn.mold-b { box-shadow: 0 2px 6px rgba(30,90,10,.28); }
-.avatar.mold-msn.mold-b::before, .avatar.mold-msn.mold-b::after { inset: auto; border-radius: 0 100% 0 100%; background: linear-gradient(160deg, #e6ffc4, #79d63c 45%, #2f8a14);
+.avatar.mold-folha.mold-b { box-shadow: 0 2px 6px rgba(30,90,10,.28); }
+.avatar.mold-folha.mold-b::before, .avatar.mold-folha.mold-b::after { inset: auto; border-radius: 0 100% 0 100%; background: linear-gradient(160deg, #e6ffc4, #79d63c 45%, #2f8a14);
   box-shadow: 0 1px 2px rgba(20,70,10,.35), inset 0 1px 0 rgba(255,255,255,.7); }
-.avatar.mold-msn.mold-b::before { left: -10%; top: -8%; width: 34%; height: 22%; rotate: -150deg; }
-.avatar.mold-msn.mold-b::after { left: 14%; top: -14%; width: 26%; height: 17%; rotate: -110deg; }
+.avatar.mold-folha.mold-b::before { left: -10%; top: -8%; width: 34%; height: 22%; rotate: -150deg; }
+.avatar.mold-folha.mold-b::after { left: 14%; top: -14%; width: 26%; height: 17%; rotate: -110deg; }
 
 /* Vidro A: borda de vidro fina e um reflexo curvo no alto */
 .avatar.mold-vidro:not(.mold-b) { box-shadow: 0 0 0 1px rgba(60,130,200,.35), 0 3px 8px rgba(0,40,90,.25); }
@@ -2380,8 +2380,8 @@ button:hover > .icone-svg[data-ic="figurinha"] { animation: ic-descola .45s var(
   box-shadow: calc(var(--tam) * .14) calc(var(--tam) * -.03) 0 calc(var(--tam) * -.035) rgba(200,235,255,.85); }
 
 /* fotinhas pequenas (lista, menções): só o aro; folha, plaquinha e gotas somem */
-.avatar.mini:is(.mold-msn, .mold-cromo.mold-b, .mold-bolha.mold-b, .mold-orvalho)::after,
-.avatar.mini.mold-msn.mold-b::before, .avatar.mini.mold-cromo.mold-b::before, .avatar.mini.mold-bolha.mold-b::before { display: none; }
+.avatar.mini:is(.mold-folha, .mold-cromo.mold-b, .mold-bolha.mold-b, .mold-orvalho)::after,
+.avatar.mini.mold-folha.mold-b::before, .avatar.mini.mold-cromo.mold-b::before, .avatar.mini.mold-bolha.mold-b::before { display: none; }
 
 /* escolher A ou B: segurar o clique na moldura */
 .opcao-moldura { position: relative; }
@@ -3973,16 +3973,16 @@ dialog:not(.dlg-config):not(.dlg-ligacao) { transition: --bolha-x 2.6s cubic-bez
 .pedidos-amizade[data-pilha="3"] { box-shadow: 0 6px 0 -3px var(--pilha1), 0 11px 0 -7px var(--pilha2), 0 12px 8px -5px var(--sombra); }
 /* ---------- molduras refinadas: aros mais finos, detalhes com relevo e visíveis em fundo claro ---------- */
 /* Folha A: fio verde fino com luz por dentro; folha com nervura no canto de baixo */
-.avatar.mold-msn:not(.mold-b)::before { box-shadow: inset 0 0 0 max(1.5px, calc(var(--tam) * .028)) #4fae2a, inset 0 0 0 max(2.5px, calc(var(--tam) * .045)) rgba(225,255,200,.55); }
-.avatar.mold-msn:not(.mold-b)::after, .avatar.mold-msn.mold-b::before, .avatar.mold-msn.mold-b::after {
+.avatar.mold-folha:not(.mold-b)::before { box-shadow: inset 0 0 0 max(1.5px, calc(var(--tam) * .028)) #4fae2a, inset 0 0 0 max(2.5px, calc(var(--tam) * .045)) rgba(225,255,200,.55); }
+.avatar.mold-folha:not(.mold-b)::after, .avatar.mold-folha.mold-b::before, .avatar.mold-folha.mold-b::after {
   border-radius: 0 100% 0 100%;
   background: linear-gradient(135deg, transparent calc(50% - .6px), rgba(235,255,210,.85) 50%, transparent calc(50% + .6px)), linear-gradient(160deg, #e2ffc0, #74d23a 40%, #2c8611 100%);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.75), inset 0 -1px 2px rgba(10,60,0,.3), 0 1px 2px rgba(20,70,10,.35); }
-.avatar.mold-msn:not(.mold-b)::after { inset: auto -7% -5% auto; width: 32%; height: 22%; rotate: -30deg; }
+.avatar.mold-folha:not(.mold-b)::after { inset: auto -7% -5% auto; width: 32%; height: 22%; rotate: -30deg; }
 /* Folha B: dois brotos saindo do canto de cima, menores */
-.avatar.mold-msn.mold-b { box-shadow: 0 2px 6px rgba(30,90,10,.22); }
-.avatar.mold-msn.mold-b::before { left: -5%; top: 2%; width: 28%; height: 18%; rotate: -145deg; }
-.avatar.mold-msn.mold-b::after { left: 12%; top: -5%; width: 22%; height: 15%; rotate: -105deg; }
+.avatar.mold-folha.mold-b { box-shadow: 0 2px 6px rgba(30,90,10,.22); }
+.avatar.mold-folha.mold-b::before { left: -5%; top: 2%; width: 28%; height: 18%; rotate: -145deg; }
+.avatar.mold-folha.mold-b::after { left: 12%; top: -5%; width: 22%; height: 15%; rotate: -105deg; }
 /* Vidro A: chanfro fino (linha escura fora, luz dentro); reflexo só no alto, sem lavar a foto */
 .avatar.mold-vidro:not(.mold-b) { box-shadow: 0 0 0 1px rgba(40,110,180,.4), 0 0 0 2.5px rgba(255,255,255,.55), 0 3px 8px rgba(0,40,90,.22); }
 .avatar.mold-vidro:not(.mold-b)::before { box-shadow: inset 0 0 0 1px rgba(255,255,255,.95), inset 0 -2px 4px rgba(0,50,110,.18); }

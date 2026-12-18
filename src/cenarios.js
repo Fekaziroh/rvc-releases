@@ -205,7 +205,7 @@ void main(){
   }
 
   // ------------------------------------------------------------ Onda: faixas de luz lisas, com brilho, na cor do mês
-  const FRAG_XMB = `
+  const FRAG_ONDA = `
 uniform vec2 R; uniform float t, matiz;
 vec3 hsv(float h, float s, float v){ vec3 k = clamp(abs(mod(h * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.); return v * mix(vec3(1.), k, s); }
 float onda(float x, float i){ return .56 + .075 * sin(x * 5.2 + t * .32 + i * .55) + .03 * sin(x * 10.7 - t * .21 + i * 1.7) + (i - 2.) * .011; }
@@ -240,18 +240,18 @@ void main(){
   col += (h1(gl_FragCoord.xy + t) - .5) / 160.;
   gl_FragColor = vec4(col, 1.);
 }`;
-  function xmb() {
+  function onda() {
     const k = Math.min(devicePixelRatio || 1, 1920 / innerWidth); // resolução cheia (até 1920 de largura)
     cv.width = Math.max(2, Math.round(innerWidth * k)); cv.height = Math.max(2, Math.round(innerHeight * k));
     let p = null;
-    try { p = programa(cv, FRAG_XMB, false); } catch (e) { registrar('aviso', 'xmb: ' + e.message); }
+    try { p = programa(cv, FRAG_ONDA, false); } catch (e) { registrar('aviso', 'onda: ' + e.message); }
     if (!p) return;
     glAtual = p.gl;
     p.gl.uniform1f(p.u('matiz'), CORES_MES[new Date().getMonth()]);
     let feito = false;
     const meu = ++geracao; // um laço por vez: ao religar (redimensionar), o laço velho para no próximo quadro
     const quadro = (agora) => {
-      if (tipo !== 'xmb' || meu !== geracao) return;
+      if (tipo !== 'onda' || meu !== geracao) return;
       const parado = document.hidden || UI.semMovimento() || fundoParado(tipo);
       if (!parado || !feito) { p.gl.uniform2f(p.u('R'), cv.width, cv.height); p.gl.uniform1f(p.u('t'), agora / 1000); p.desenhar(); feito = true; }
       tAnim = setTimeout(() => requestAnimationFrame(quadro), parado ? 1500 : document.hasFocus() ? 50 : 200); // ~20 qps; atrás de um jogo, 5 qps
@@ -260,7 +260,7 @@ void main(){
   }
 
   function ligar(novo) {
-    novo = novo === 'colina' || novo === 'xmb' ? novo : null;
+    novo = novo === 'colina' || novo === 'onda' ? novo : null;
     document.documentElement.classList.toggle('sem-bolhas', !!novo || eu.cenario === 'cor' || eu.bolhas === false);
     if (novo === tipo && cv) return;
     tipo = novo; clearTimeout(tAnim); geracao++;
@@ -272,7 +272,7 @@ void main(){
     camadas = []; cancelAnimationFrame(tMov); tMov = 0;
     if (!tipo) return;
     montar();
-    (tipo === 'colina' ? colina : xmb)();
+    (tipo === 'colina' ? colina : onda)();
   }
   addEventListener('resize', () => { if (!tipo) return; clearTimeout(tRedim); tRedim = setTimeout(() => { const t0 = tipo; tipo = null; ligar(t0); }, 300); });
   return { ligar, hora };

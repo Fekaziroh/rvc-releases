@@ -1736,7 +1736,8 @@ function ligarBotoes() {
     if (d._criar) { criarServidor(nome, d._rede, d._foto || null, fotoId); return; }
     if (st.srv !== d._srv) return; // trocou de servidor com a janela aberta: não grava no servidor errado
     const g = grupoAtual(), antigo = g.nome, extra = srvExtra(st.srv);
-    if (nome === antigo && fotoId === (g.fotoId || null)) return;
+    const fotoAntes = g.fotoId || null;
+    if (nome === antigo && fotoId === fotoAntes) return;
     // a foto fica no PC antes de publicar (quem receber já pede a imagem); se a publicação falhar, volta tudo
     const volta = extra ? { nome: extra.nome, fotoId: extra.fotoId, foto: extra.foto, fotoTem: extra.fotoTem } : { grupo: eu.grupo, grupoFoto: eu.grupoFoto, tem: st.grupoFotoTem };
     if (extra) { extra.nome = nome; extra.fotoId = fotoId; extra.foto = d._foto || null; extra.fotoTem = fotoId; }
@@ -1745,7 +1746,7 @@ function ligarBotoes() {
       eu.grupoFoto = d._foto || null;
       st.grupoFotoTem = fotoId;
     }
-    if (!(await publicarServidor((x) => { x.nome = nome; x.fotoId = fotoId; }, [...(nome !== antigo ? [['grupo', antigo, nome]] : []), ...((extra ? volta.fotoId : volta.grupo?.fotoId) !== fotoId || nome === antigo ? [['foto']] : [])]).catch(() => false))) {
+    if (!(await publicarServidor((x) => { x.nome = nome; x.fotoId = fotoId; }, [...(nome !== antigo ? [['grupo', antigo, nome]] : []), ...(fotoAntes !== fotoId ? [['foto']] : [])]).catch(() => false))) {
       if (extra) Object.assign(extra, volta);
       else { eu.grupo = volta.grupo; eu.grupoFoto = volta.grupoFoto; st.grupoFotoTem = volta.tem; }
       render();
@@ -1806,7 +1807,8 @@ function ligarBotoes() {
   $('btn-nova-sala').onclick = () => { $('inp-sala').value = ''; $('dlg-sala').showModal(); };
   $('btn-mic').onclick = () => {
     if (st.surdo) { alternarSurdo(); return; } // falar volta a ouvir
-    if (st.mic) { st.mudo = !st.mudo; som(st.mudo ? 'mudo' : 'ligado'); aplicarMudo(); } else ligarMic().then(render);
+    // fora da chamada só troca o mudo (abrir o microfone aqui deixava ele aberto até entrar e sair de uma sala)
+    if (st.mic || !st.sala) { st.mudo = !st.mudo; som(st.mudo ? 'mudo' : 'ligado'); aplicarMudo(); } else ligarMic().then(render);
   };
   $('btn-fone').onclick = () => alternarSurdo();
   $('btn-tela').onclick = () => (transmitindo() ? pararTela() : abrirTransmitir());
@@ -1891,8 +1893,8 @@ async function trocarMic() {
 // Fundos: Padrão (com bolhas e gradiente opcionais), Céu, Pasto e Onda
 /** "Hora do dia" do Céu e do Pasto: desligada, ficam sempre de dia. */
 function trocarHoraDia() { eu.horaDia = eu.horaDia === false; if (typeof CeuFundo !== 'undefined') CeuFundo.atualizar(); CenarioFundo.hora(); }
-function escolherFundo(v) { eu.ceu = v === '1'; eu.cenario = v === '3' ? 'colina' : v === '4' ? 'xmb' : v === '5' ? 'cor' : null; }
-const fundoAtual = () => (eu.ceu ? '1' : eu.cenario === 'colina' ? '3' : eu.cenario === 'xmb' ? '4' : eu.cenario === 'cor' ? '5' : '0');
+function escolherFundo(v) { eu.ceu = v === '1'; eu.cenario = v === '3' ? 'colina' : v === '4' ? 'onda' : v === '5' ? 'cor' : null; }
+const fundoAtual = () => (eu.ceu ? '1' : eu.cenario === 'colina' ? '3' : eu.cenario === 'onda' ? '4' : eu.cenario === 'cor' ? '5' : '0');
 /** Fundo "Cor": degradê de uma cor só, com granulado. */
 const CORES_FUNDO = [['Noite', '#1a2446'], ['Grafite', '#2a2e36'], ['Oceano', '#0f3a5a'], ['Floresta', '#173a2c'], ['Ameixa', '#3a2050'], ['Vinho', '#4a1c2c'], ['Areia', '#e8dcc6'], ['Névoa', '#c9dcef']];
 const corFundo = () => (/^#[0-9a-f]{6}$/i.test(eu.fundoCor || '') ? eu.fundoCor : CORES_FUNDO[0][1]);

@@ -700,7 +700,7 @@ async fn abrir_visor(app: AppHandle, ip: String, porta: u16, chave: String, nome
     Ok(rotulo)
 }
 
-// ---------------- aviso estilo MSN (janelinha no canto da tela) e cutucada ----------------
+// ---------------- aviso no canto da tela (janelinha) e cutucada ----------------
 
 static AVISO_DADOS: Mutex<Option<Value>> = Mutex::new(None);
 

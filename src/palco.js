@@ -185,7 +185,7 @@ function enfeitarTela(box, k) {
   ctrl.append(botaoTela('telaCheia', 'Tela cheia', () => alternarTelaCheia(box)));
   box.ondblclick = () => alternarTelaCheia(box);
   // clicar numa miniatura (no modo destaque) troca o destaque
-  box.addEventListener('click', () => { if (st.foco && st.foco !== base) focar(base); });
+  box.addEventListener('click', (e) => { if (e.target.closest('button, input') || !box.isConnected) return; if (st.foco && st.foco !== base) focar(base); }); // (Assistir e os botões da tela não trocam o destaque)
   // arrastar pelo rótulo para mudar a ordem
   box.draggable = true;
   box.addEventListener('dragstart', (e) => { if (e.target.closest('input, button')) { e.preventDefault(); return; } st.arrastando = box; box.classList.add('arrastando'); e.dataTransfer.effectAllowed = 'move'; });

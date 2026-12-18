@@ -41,7 +41,7 @@ function mostrarInicio(sim, animar = true) {
     raiz.classList.remove('no-inicio'); document.querySelector('.app').inert = false;
     const saida = [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(1.03)' }];
     tela.classList.add('saindo');
-    UI.animar(tela, saida, { duration: 170, easing: 'ease-in', fill: 'forwards' }).finished.then(() => { tela.classList.remove('saindo'); if (!noInicio) { tela.classList.add('oculto'); tela.getAnimations().forEach((a) => a.cancel()); } });
+    UI.animar(tela, saida, { duration: 170, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {}).then(() => { tela.classList.remove('saindo'); if (!noInicio) { tela.classList.add('oculto'); tela.getAnimations().forEach((a) => a.cancel()); } });
     cols.forEach((c, i) => UI.animar(c, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: 140 + 45 * i, easing: suave, fill: 'backwards' }));
   } else {
     // ---- servidor -> início

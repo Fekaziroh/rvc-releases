@@ -180,10 +180,10 @@ const CHAVE_PROIBIDA = new Set(['__proto__', 'constructor', 'prototype']);
 
 /** Rascunhos: o que ficou escrito em cada conversa. Ficam no perfil (voltam depois de fechar o app)
  *  e aparecem na lista de conversas como "Rascunho:". */
-let rascTimer = null;
+const rascTimers = new Map(); // um por conversa: escrever em duas seguidas não perde o rascunho da primeira
 function rascunho(conv) { const t = eu.rascunhos?.[conv]; return typeof t === 'string' ? t : ''; }
 function guardarRascunho(conv, t) {
-  clearTimeout(rascTimer);
+  clearTimeout(rascTimers.get(conv)); rascTimers.delete(conv);
   if (typeof conv !== 'string' || !conv || CHAVE_PROIBIDA.has(conv)) return;
   t = String(t || '').slice(0, 4000);
   if (!t.trim()) t = '';
@@ -194,7 +194,7 @@ function guardarRascunho(conv, t) {
   if (ks.length > 60) delete eu.rascunhos[ks[0]];
   salvarEmBreve();
 }
-function guardarRascunhoEmBreve(conv, t) { clearTimeout(rascTimer); rascTimer = setTimeout(() => guardarRascunho(conv, t), 800); }
+function guardarRascunhoEmBreve(conv, t) { clearTimeout(rascTimers.get(conv)); rascTimers.set(conv, setTimeout(() => guardarRascunho(conv, t), 800)); }
 /** Hora de um recibo (ms): número válido, nunca muito no futuro. 0 = sem hora. */
 const tsRecibo = (t) => { const n = Number(t); return Number.isFinite(n) && n > 1.5e12 ? Math.min(n, Date.now() + 60000) : 0; };
 function juntarHorasRecibo(ja, m) {
@@ -400,13 +400,13 @@ async function receberMsgs(m, ip) {
   const de = m.de;
   const p = st.presenca.get(de);
   if (!p) return; // só de quem está na rede agora
+  // cópias de teste não escrevem no app de verdade (nem criam grupo nele)
+  if (p.teste && !souCopiaTeste()) return;
   if (m.grupoId !== undefined) aceitarGrupo(m.grupoId, m.grupo, de);
   const id = convDoPacote(m);
   if (!id) return;
   // sala escondida (privada, de teste) que não é a minha: não guarda nem conta como não lida
   if (id.startsWith('s:') && m.salaId !== st.sala && !salaConhecida(m.salaId)) return;
-  // cópias de teste não escrevem no app de verdade
-  if (p.teste && !souCopiaTeste()) return;
   const lista = (Array.isArray(m.msgs) ? m.msgs : []).slice(0, 60).map(msgValida).filter(Boolean)
     .filter((x) => x.de === de); // só aceita mensagens que são dela mesma
   if (!lista.length) return;
@@ -417,6 +417,7 @@ async function receberMsgs(m, ip) {
   enviarDireto(ip, p.porta, { tipo: 'msg-ok', ids: lista.map((x) => x.id), ts: Date.now(), ...marcaConv(id) });
   if (!novas.length) { if (novas.mudou) { gravarConv(c); renderConversas(); } return; }
   gravarConv(c);
+  if (digitando.get(id)?.delete(de)) renderDigitando(); // a mensagem chegou: o "digitando" sai junto
   // várias de uma vez (a fila de quem estava offline chega num pacote só): o contador soma todas, não 1
   if (ehPriv(id)) lembrarDm(chavePriv(id), novas[novas.length - 1], true, novas.length);
   for (const x of novas) if (x.anexo) baixarSePequeno(x);
@@ -554,7 +555,7 @@ async function receberReacao(m) {
   if (m.on) reacaoNova = { msg: x.id, emoji: e, t: performance.now(), minha: false };
   renderConversas();
   if (m.on && x.de === eu.id && !ocupado() && !janelaAtiva()) {
-    avisoMsn({ pessoa: st.presenca.get(m.de) || { id: m.de, nome: 'Alguém' }, titulo: 'Reação', texto: `Reagiu com ${e} à sua mensagem`, alvo: id });
+    avisoCanto({ pessoa: st.presenca.get(m.de) || { id: m.de, nome: 'Alguém' }, titulo: 'Reação', texto: `Reagiu com ${e} à sua mensagem`, alvo: id });
   }
 }
 
@@ -578,7 +579,10 @@ async function receberFixar(m) {
 /** Encaminhar: escolhe a conversa (salas e privadas recentes). */
 function encaminharMsg(ancora, m) {
   const anexoOk = !m.anexo || m.de === eu.id || temAnexo.get(m.anexo.nome) > 0;
-  const mandar = (dest) => { enviarMsg(dest, m.txt, anexoOk ? m.anexo : null, { enc: true }); aviso('Mensagem encaminhada.'); };
+  const mandar = (dest) => {
+    if (!m.txt && !anexoOk) { aviso('Baixe o arquivo antes de encaminhar.', true); return; } // nada iria
+    enviarMsg(dest, m.txt, anexoOk ? m.anexo : null, { enc: true }); aviso('Mensagem encaminhada.');
+  };
   const itens = [{ rotulo: 'Encaminhar para' }];
   for (const s of salasVisiveis()) itens.push({ texto: s.nome, icone: icone('altoFalante'), acao: () => mandar(convSala(s.id)) });
   const dms = dmsRecentes();
@@ -679,7 +683,7 @@ function verLembretes() {
     const quem = x.de === eu.id ? { nome: eu.nome, cor: eu.cor } : st.presenca.get(x.de) || eu.conhecidos[x.de] || {};
     som('chegou');
     aviso('Lembrete: ' + (x.txt || 'mensagem'), 'ok');
-    avisoMsn({ pessoa: { ...quem, id: x.de }, titulo: eu.idioma === 'en' ? 'Reminder' : 'Lembrete', texto: x.txt || '', alvo: x.conv + '#msg=' + x.id });
+    avisoCanto({ pessoa: { ...quem, id: x.de }, titulo: eu.idioma === 'en' ? 'Reminder' : 'Lembrete', texto: x.txt || '', alvo: x.conv + '#msg=' + x.id });
     invoke('piscar_barra').catch(() => {});
   }
 }
@@ -787,7 +791,8 @@ function escolherReacao(ancora, id, m) {
   // o seletor completo escreve num campo escondido; cada emoji escolhido vira reação
   mais.onclick = () => {
     UI.fecharMenu();
-    const campo = el('input'); campo.style.cssText = 'position:fixed;opacity:0;pointer-events:none;';
+    document.querySelector('input.campo-reacao')?.remove(); // o de uma escolha que ficou sem emoji
+    const campo = el('input', 'campo-reacao'); campo.style.cssText = 'position:fixed;opacity:0;pointer-events:none;';
     document.body.append(campo);
     campo.addEventListener('input', () => { if (campo.value) { lembrarReacao(campo.value); reagir(id, m, campo.value); campo.remove(); fecharEmojis(); } });
     abrirEmojis(ancora, campo);
@@ -874,14 +879,14 @@ function avisarNova(id, m, p, n = 1, nm = mencionaEu(m.txt) ? 1 : 0) {
   som('msg');
   if (!janelaAtiva()) {
     const corpo = resumoMsg(m);
-    avisoMsn({ pessoa: p, titulo: id.startsWith('s:') ? nomeSala(id.slice(2)) : 'Nova mensagem', texto: corpo.slice(0, 140), alvo: id });
+    avisoCanto({ pessoa: p, titulo: id.startsWith('s:') ? nomeSala(id.slice(2)) : 'Nova mensagem', texto: corpo.slice(0, 140), alvo: id });
     if (ehPriv(id) || mencionaEu(m.txt)) invoke('piscar_barra').catch(() => {}); // privada ou menção: pisca na barra de tarefas
   }
 }
 
-// ------------------------------------------------------------ aviso estilo MSN (janelinha no canto da tela)
+// ------------------------------------------------------------ aviso no canto da tela (janelinha)
 /** Mostra a janelinha do RVC! no canto da tela, nas cores do tema. alvo: conversa que abre ao clicar. */
-function avisoMsn({ pessoa, titulo, texto: txt, alvo = '', cutucada = false, chamada = false }) {
+function avisoCanto({ pessoa, titulo, texto: txt, alvo = '', cutucada = false, chamada = false }) {
   if (souCopiaTeste() && !window.__testeAviso) return; // cópias de teste não mostram aviso
   const p = pessoa || {};
   invoke('mostrar_aviso', { dados: {
@@ -890,7 +895,7 @@ function avisoMsn({ pessoa, titulo, texto: txt, alvo = '', cutucada = false, cha
     tema: document.documentElement.classList.contains('grafite') ? 'grafite' : document.documentElement.dataset.tema, icone: iconeAtual(), gel: document.documentElement.classList.contains('botoes-gel'),
   } }).catch((e) => registrar('aviso', 'aviso na tela: ' + e));
 }
-// ------------------------------------------------------------ cutucar (como o "chamar atenção" do MSN)
+// ------------------------------------------------------------ cutucar (chamar a atenção de alguém)
 const cutucadas = new Map(); // "env:id" / "rec:id" -> quando
 function cutucar(p) {
   if (!p?.porta) return;
@@ -930,7 +935,7 @@ function receberCutucada(m) {
   som('cutucada');
   invoke('tremer_janela').catch(() => {});
   UI.animar(document.querySelector('.app'), [0, -10, 10, -8, 8, -5, 5, -2, 0].map((x, k) => ({ transform: `translate(${x}px, ${k % 2 ? 1 : -1}px)` })), { duration: 420, easing: 'linear' });
-  if (!janelaAtiva()) avisoMsn({ pessoa: p, titulo: 'Cutucada', texto: 'Te cutucou!', alvo: convDm(p.id), cutucada: true });
+  if (!janelaAtiva()) avisoCanto({ pessoa: p, titulo: 'Cutucada', texto: 'Te cutucou!', alvo: convDm(p.id), cutucada: true });
   else aviso(`${p.nome} te cutucou!`);
 }
 
@@ -1285,7 +1290,7 @@ async function abrirDm(pessoa) {
   render();
   await carregarConv(convDm(pessoa));
   renderConversas();
-  if (janelaAtiva()) marcarVistas(convDm(pessoa));
+  if (janelaAtiva() && convVisivel() === convDm(pessoa)) marcarVistas(convDm(pessoa)); // (trocou de conversa enquanto carregava: não marca a outra como vista)
   setTimeout(() => $('conversa-dm').querySelector('textarea')?.focus(), 50);
 }
 function fecharDm() { st.dm = null; st.verSala = null; render(); }
@@ -1301,7 +1306,7 @@ async function abrirChatSala(s) {
   await carregarConv(convSala(s.id));
   pedirHistorico(s.id);
   renderConversas();
-  if (janelaAtiva()) marcarVistas(convSala(s.id));
+  if (janelaAtiva() && convVisivel() === convSala(s.id)) marcarVistas(convSala(s.id));
   setTimeout(() => $('conversa-dm').querySelector('textarea')?.focus(), 50);
 }
 const nomeSala = (id) => salasVisiveis().find((s) => s.id === id)?.nome || (st.verSala?.id === id ? st.verSala.nome : id === st.sala ? st.salaNome : id);
@@ -1468,11 +1473,15 @@ function montarPainel(box) {
     // duas ou mais fotos: uma galeria (a legenda vai na primeira, que abre a grade); senão o texto vai no último arquivo
     const fotos = pend.filter((f) => f.type.startsWith('image/')), gal = fotos.length > 1 ? Date.now().toString(36) + Math.random().toString(36).slice(2, 6) : null;
     const ordem = gal ? [...fotos, ...pend.filter((f) => !fotos.includes(f))] : pend;
+    let legendaFoi = !pend.length;
     for (let i = 0; i < ordem.length; i++) {
       const naGal = gal && i < fotos.length, legenda = gal ? i === 0 : i === ordem.length - 1;
-      await mandarArquivo(conv, ordem[i], null, { ...(legenda ? { txt: t, resp } : {}), ...(naGal ? { gal } : {}) });
+      const ok = await mandarArquivo(conv, ordem[i], null, { ...(legenda ? { txt: t, resp } : {}), ...(naGal ? { gal } : {}) });
+      if (legenda && ok) legendaFoi = true;
     }
-    if (!pend.length) enviarMsg(conv, t, null, resp ? { resp } : {});
+    // sem arquivo, ou o arquivo que levava o texto não foi (grande demais, erro): o texto vai sozinho em vez de sumir
+    if (!legendaFoi && t.trim()) enviarMsg(conv, t, null, resp ? { resp } : {});
+    else if (!pend.length) enviarMsg(conv, t, null, resp ? { resp } : {});
   };
   atalhosMarca(campo);
   // ↑ com o campo vazio: edita a sua última mensagem
@@ -1709,7 +1718,7 @@ function lembrarEventos() {
     if (e.av || falta <= 0 || falta > 15 * 60000) continue;
     e.av = true; mudou = true;
     som('chegou');
-    avisoMsn({ pessoa: { nome: e.titulo || 'Evento', cor: '#e5484d' }, titulo: 'Evento', texto: `Começa em ${Math.max(1, Math.round(falta / 60000))} min`, alvo: e.conv });
+    avisoCanto({ pessoa: { nome: e.titulo || 'Evento', cor: '#e5484d' }, titulo: 'Evento', texto: `Começa em ${Math.max(1, Math.round(falta / 60000))} min`, alvo: e.conv });
   }
   if (mudou) { eu.eventosVou = [...porId.values()].slice(-50); salvarEmBreve(); }
 }
@@ -1890,6 +1899,9 @@ function desenharPainel(box, id) {
   if (trocou && campo) { if (box._conv0) guardarRascunho(box._conv0, campo.value); campo.value = rascunho(id); campo.dispatchEvent(new Event('input')); }
   if (trocou) { if (box._conv0) st.novasDe?.delete(box._conv0); box._trocouEm = Date.now(); }
   box._conv0 = id;
+  // resposta e arquivos colados ficam na conversa em que estavam (antes passavam para a próxima que ainda carregava)
+  if (trocou && box._resp) { box._resp = null; renderResposta(box); }
+  if (trocou && box._pend.length) limparPendentes(box);
   if (trocou) box._limite = LIMITE_INICIAL; // abrir a conversa desenha só o fim (antes: 200 de uma vez, engasgava)
   // outra conversa: as mensagens chegam deslizando de leve (não na primeira vez que o painel aparece)
   if (trocou && box._jaMostrou) { UI.animar(box._msgs, [{ opacity: 0, filter: 'blur(2px)' }, { opacity: 1, filter: 'none' }], { duration: 260, easing: UI.SUAVE }); box._entrar = true; }
@@ -1910,11 +1922,9 @@ function desenharPainel(box, id) {
     return;
   }
   const novasDe = st.novasDe?.get(id) || '';
-  const chave = `${id}|${box._limite}|${c.versao}|${c.msgs.length}|${st.baixandoVersao || 0}|${st.previasVersao || 0}|${novasDe}`;
+  const chave = `${id}|${box._limite}|${c.versao}|${c.msgs.length}|${st.baixandoVersao || 0}|${st.previasVersao || 0}|${st.reciboVersao || 0}|${novasDe}`; // (reciboVersao: "Enviando…" vira "Não enviada" com o painel aberto)
   if (box._chave === chave) return;
   box._chave = chave;
-  if (trocou && box._resp) { box._resp = null; renderResposta(box); }
-  if (trocou && box._pend.length) limparPendentes(box);
   const nFix = c.msgs.filter((x) => x.fix && !x.apagada).length;
   box._fixadas.classList.toggle('oculto', !nFix);
   if (nFix) { box._fixadas.replaceChildren(icone('fixar'), el('span', '', nFix === 1 ? '1 mensagem fixada' : `${nFix} mensagens fixadas`)); }
@@ -2287,7 +2297,7 @@ function recibo(m, id, curto = false) {
   if (d[1] === 'pend') {
     // passa para "Não enviada" sozinho quando acabar a espera
     const quando = Date.now() + ESPERA_ENVIO - tentouHa(m) + 300;
-    if (!tReciboPend || quando < tReciboPend.q) { clearTimeout(tReciboPend?.t); tReciboPend = { q: quando, t: setTimeout(() => { tReciboPend = null; renderConversas(); renderListaConversas(); }, quando - Date.now()) }; }
+    if (!tReciboPend || quando < tReciboPend.q) { clearTimeout(tReciboPend?.t); tReciboPend = { q: quando, t: setTimeout(() => { tReciboPend = null; st.reciboVersao = (st.reciboVersao || 0) + 1; renderConversas(); renderListaConversas(); }, quando - Date.now()) }; }
   }
   if (d[1] === 'falhou' && !curto) {
     w.classList.add('falhou');
@@ -2832,7 +2842,7 @@ function nomeComData(prefixo, ext) {
 /** Texto que vira nome de arquivo do Windows (sem < > : " / \ | ? *), curto. */
 const nomeDeArquivo = (t) => String(t || '').replace(/[<>:"/\\|?*\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60).replace(/[. ]+$/, '');
 async function mandarArquivo(id, f, mime, op = {}) {
-  if (!f) return;
+  if (!f) return false;
   if (!op.doc && !mime) { const w = await paraWebp(f); if (w) f = w; }
   // colada da área de transferência vem como "image.png": ganha a data no nome
   const base = (f.name || '').replace(/\.[a-z0-9]{1,8}$/i, '').trim();
@@ -2840,14 +2850,15 @@ async function mandarArquivo(id, f, mime, op = {}) {
     const ext = ((f.name || '').match(/\.([a-z0-9]{1,8})$/i)?.[1] || (mime || f.type).split('/')[1]?.split(';')[0] || 'bin').toLowerCase();
     f = new File([f], nomeComData(f.type === 'image/gif' ? 'GIF' : /^image\//.test(f.type) ? 'Imagem' : 'Arquivo', ext), { type: f.type });
   }
-  if (f.size > MAX_ARQUIVO) { aviso('Arquivo grande demais (máximo 200 MB).', true); return; }
+  if (f.size > MAX_ARQUIVO) { aviso('Arquivo grande demais (máximo 200 MB).', true); return false; }
   try {
     const bytes = new Uint8Array(await f.arrayBuffer());
     const ext = ((f.name || '').match(/\.([a-z0-9]{1,8})$/i)?.[1] || (mime || f.type).split('/')[1]?.split(';')[0] || '').toLowerCase();
     const nome = await invoke('anexo_gravar', bytes, { headers: { 'x-ext': ext } });
     temAnexo.set(nome, f.size);
     await enviarMsg(id, op.txt || '', { nome, original: f.name || 'arquivo', tam: f.size, mime: mime || f.type || 'application/octet-stream', ...(op.doc ? { doc: true } : {}), ...(op.gif ? { gif: true } : {}) }, { ...(op.resp ? { resp: op.resp } : {}), ...(op.gal ? { gal: op.gal } : {}) });
-  } catch (e) { aviso('Não foi possível enviar o arquivo.', true); registrar('erro', 'anexo: ' + e); }
+    return true;
+  } catch (e) { aviso('Não foi possível enviar o arquivo.', true); registrar('erro', 'anexo: ' + e); return false; }
 }
 
 // ------------------------------------------------------------ áudio
@@ -2903,9 +2914,16 @@ async function gravarAudio(box) {
   const onda = el('canvas', 'onda-gravando');
   g.replaceChildren(cancelar, ponto, tempo, onda, parar);
   g.classList.remove('oculto'); box._esc.classList.add('oculto');
-  const relogio = setInterval(() => { const s = Math.floor((Date.now() - inicio) / 1000); tempo.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (s >= 300) parar.click(); }, 250);
+  const relogio = setInterval(() => {
+    // fechou o painel ou trocou de conversa: cancela (o microfone ficava aberto e o áudio ia sozinho em 5 min)
+    if (!g.isConnected || !g.offsetParent || box._conv !== conv) { fim(false); return; }
+    const s = Math.floor((Date.now() - inicio) / 1000); tempo.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (s >= 300) parar.click();
+  }, 250);
   const pararOnda = desenharOndaAoVivo(onda, stream);
+  let parado = false;
   const fim = (mandar) => {
+    if (parado) return; // cancelar e enviar quase juntos: vale o primeiro
+    parado = true;
     clearInterval(relogio);
     pararOnda();
     rec.onstop = () => {
@@ -2963,7 +2981,7 @@ function tratarSinalConversa(m, ip) {
     case 'msg-reagir': receberReacao(m).catch(erroPacote); return true;
     case 'msg-fixar': receberFixar(m).catch(erroPacote); return true;
     case 'cutucar': receberCutucada(m); return true;
-    case 'grupo': aceitarGrupo(m.grupoId, m.grupo, m.de); return true;
+    case 'grupo': if (!st.presenca.get(m.de)?.teste || souCopiaTeste()) aceitarGrupo(m.grupoId, m.grupo, m.de); return true;
     case 'chave-gif': receberChaveGif(m); return true;
   }
   return false;
@@ -3161,8 +3179,13 @@ function arquivar(c, lista) {
   c.arquivando = Promise.resolve(c.arquivando).then(async () => {
     let n = c.arq || 1;
     const nome = (k) => c.id + '-arq' + k;
-    let atual = [];
-    try { const d = JSON.parse((await invoke('conversa_ler', { conv: nome(n) })) || '{}'); atual = Array.isArray(d.msgs) ? d.msgs : []; } catch {}
+    let atual = [], t;
+    // sem conseguir ler o arquivo (preso pelo antivírus, por exemplo), não grava por cima dele: as mensagens voltam para a conversa
+    for (let i = 0; ; i++) {
+      try { t = await invoke('conversa_ler', { conv: nome(n) }); break; }
+      catch (e) { if (i < 2) { await new Promise((r) => setTimeout(r, 700)); continue; } juntar(c, lista); throw e; }
+    }
+    try { const d = JSON.parse(t || '{}'); atual = Array.isArray(d.msgs) ? d.msgs : []; } catch { n++; atual = []; } // estragado: começa outro arquivo
     const ja = new Set(atual.map((m) => m.id));
     const novas = lista.filter((m) => !ja.has(m.id));
     if (atual.length + novas.length > POR_ARQUIVO && atual.length) { n++; atual = []; }

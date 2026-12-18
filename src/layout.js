@@ -451,17 +451,18 @@ function aplicarDivisaoSalas() { $('coluna-salas').style.setProperty('--f-salas'
       eu.divSalas = Math.round(Math.max(0.1, Math.min(0.9, (h - ps) / livre)) * 1000) / 1000;
       aplicarDivisaoSalas();
     };
-    fim = () => {
+    const acabar = () => {
       fim = null;
       d.removeEventListener('pointermove', mover);
-      for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) d.removeEventListener(t, fim);
+      for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) d.removeEventListener(t, acabar); // (antes tirava o null e os de cada arrasto ficavam)
       d.classList.remove('arrastando'); document.body.classList.remove('arrastando-div');
       eu.divSalas = fracaoSalas(eu.divSalas);
       aplicarDivisaoSalas();
       salvarEmBreve();
     };
+    fim = acabar;
     d.addEventListener('pointermove', mover);
-    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) d.addEventListener(t, fim);
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) d.addEventListener(t, acabar);
   });
   // teclado: setas sobem e descem
   d.tabIndex = 0;

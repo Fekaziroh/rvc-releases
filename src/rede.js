@@ -28,9 +28,9 @@ function aplicarAparencia() {
   UI.definirFundo(fundoParado('bolhas') ? 'parado' : 'fluido', () => som('estouro'));
   aplicarFundoGrad();
   if (typeof aplicarFundoCor === 'function') aplicarFundoCor();
-  const estiloMsg = ['bolhas', 'msn'].includes(eu.estiloMsg) ? eu.estiloMsg : 'linhas';
+  const estiloMsg = ['bolhas', 'classico'].includes(eu.estiloMsg) ? eu.estiloMsg : 'linhas';
   raiz.classList.toggle('msgs-bolhas', estiloMsg === 'bolhas');
-  raiz.classList.toggle('msgs-msn', estiloMsg === 'msn');
+  raiz.classList.toggle('msgs-classico', estiloMsg === 'classico');
   for (const b of $('seg-msgs').children) b.classList.toggle('sel', b.dataset.msgs === estiloMsg);
   CenarioFundo.ligar(eu.ceu ? null : eu.cenario);
   const rastro = eu.luzMouse === false ? 'nenhum' : eu.rastro || 'luz'; // (antes: só ligado/desligado)
@@ -39,7 +39,7 @@ function aplicarAparencia() {
   for (const b of $('cores-rastro').children) b.classList.toggle('sel', b.dataset.cor === (eu.corRastro || 'auto'));
   for (const b of $('seg-rastro').children) b.classList.toggle('sel', b.dataset.rastro === rastro);
   chave($('cfg-sw-mexe'), !fundoParado());
-  $('rot-mexe').textContent = eu.ceu ? 'Céu mexendo' : eu.cenario === 'xmb' ? 'Onda mexendo' : eu.cenario === 'colina' ? 'Pasto mexendo' : 'Bolhas mexendo';
+  $('rot-mexe').textContent = eu.ceu ? 'Céu mexendo' : eu.cenario === 'onda' ? 'Onda mexendo' : eu.cenario === 'colina' ? 'Pasto mexendo' : 'Bolhas mexendo';
   $('rot-mexe').dataset.dica = eu.ceu ? 'Nuvens, pássaros, estrelas e chuva' : eu.cenario === 'colina' ? 'Nuvens andando e morros que acompanham o mouse' : 'Acompanham o mouse';
   for (const b of $('seg-ceu').children) b.classList.toggle('sel', b.dataset.ceu === fundoAtual());
   const padrao = fundoAtual() === '0';
@@ -120,10 +120,18 @@ async function iniciar() {
   // 1.2.6: Caixas vira o padrão das mensagens; quem estava em Linhas passa uma vez (depois escolhe o que quiser)
   // "mexendo" separado por fundo: quem tinha parado, parou as bolhas (era o nome da chave)
   if (!eu.paradosPadrao) { eu.parados = eu.fundo === 'parado' ? ['bolhas'] : []; eu.paradosPadrao = true; }
-  if (!Array.isArray(eu.parados) || !eu.parados.every((x) => ['bolhas', 'ceu', 'colina', 'xmb'].includes(x))) eu.parados = [];
+  // 1.3.2: nomes novos para o fundo Onda, o estilo Clássico das mensagens e os pacotes Recado e Console
+  const NOVO = { xmb: 'onda', msn: 'classico' }, NOVO_SOM = { msn: 'recado', xmb: 'console' };
+  if (Array.isArray(eu.parados)) eu.parados = eu.parados.map((x) => (x === 'xmb' ? 'onda' : x));
+  if (eu.cenario === 'xmb') eu.cenario = NOVO.xmb;
+  if (eu.estiloMsg === 'msn') eu.estiloMsg = NOVO.msn;
+  if (NOVO_SOM[eu.pacoteSom]) eu.pacoteSom = NOVO_SOM[eu.pacoteSom];
+  if (eu.sonsManual && typeof eu.sonsManual === 'object') for (const [k, v] of Object.entries(eu.sonsManual)) if (NOVO_SOM[v]) eu.sonsManual[k] = NOVO_SOM[v];
+  if (typeof eu.moldura === 'string') eu.moldura = molduraValida(eu.moldura.split(':')[0]) || '';
+  if (!Array.isArray(eu.parados) || !eu.parados.every((x) => ['bolhas', 'ceu', 'colina', 'onda'].includes(x))) eu.parados = [];
   // 1.3: fundos novos; quem atualiza volta uma vez para o Padrão (o tema fica)
   if (!eu.fundo13) { if (p && typeof p === 'object' && p.id) { eu.ceu = false; eu.cenario = null; } eu.fundo13 = true; }
-  if (!eu.caixasPadrao) { if (eu.estiloMsg !== 'msn') eu.estiloMsg = 'bolhas'; eu.caixasPadrao = true; }
+  if (!eu.caixasPadrao) { if (eu.estiloMsg !== 'classico') eu.estiloMsg = 'bolhas'; eu.caixasPadrao = true; }
   eu.grupo = grupoValido(eu.grupo) || { nome: GRUPO_PADRAO, ts: 0 };
   eu.micVol = Math.min(200, Math.max(0, Number(eu.micVol) || 100));
   eu.sens = Math.min(-10, Math.max(-90, Number(eu.sens) || -60));
@@ -235,7 +243,7 @@ async function verAusente() {
 Object.assign(ICONES, {
   sino: '<path class="d" d="M6 10a6 6 0 0 1 12 0c0 4.2 1.6 5.8 2.5 6.5H3.5C4.4 15.8 6 14.2 6 10Z"/><path d="M6 10a6 6 0 0 1 12 0c0 4.2 1.6 5.8 2.5 6.5H3.5C4.4 15.8 6 14.2 6 10Z"/><path d="M10 19.5a2 2 0 0 0 4 0"/>',
 });
-/** "Avisar quando ficar online" (como o MSN): a lista fica no perfil. */
+/** "Avisar quando ficar online": a lista fica no perfil. */
 const avisaOnline = (id) => Array.isArray(eu.avisarOnline) && eu.avisarOnline.includes(id);
 function alternarAvisoOnline(id) {
   const l = Array.isArray(eu.avisarOnline) ? eu.avisarOnline.filter(idOk) : [];
@@ -254,7 +262,7 @@ function avisarSeOnline(p) {
   st.avisouOnline.set(p.id, Date.now());
   som('chegou');
   aviso(`${p.nome} ficou online.`, 'ok');
-  if (!janelaAtiva()) avisoMsn({ pessoa: p, titulo: p.nome, texto: eu.idioma === 'en' ? 'Is online' : 'Ficou online', alvo: convDm(p.id) });
+  if (!janelaAtiva()) avisoCanto({ pessoa: p, titulo: p.nome, texto: eu.idioma === 'en' ? 'Is online' : 'Ficou online', alvo: convDm(p.id) });
 }
 
 /** ate: o status volta para Disponível nessa hora (0 = até mudar). */
@@ -670,7 +678,10 @@ function aoReceberPresenca({ ip, dados: d }) {
     if (!p.srvs.includes(e.id)) continue;
     if (!d.teste && !e.vistos.includes(p.id)) { e.vistos = [...e.vistos, p.id].slice(-200); salvarEmBreve(); }
     // falta a foto do servidor: pede a um membro
-    if (e.fotoId && e.fotoTem !== e.fotoId && p.porta && !st.fotosPedidas.has('g' + e.fotoId)) { st.fotosPedidas.add('g' + e.fotoId); enviarDireto(ip, p.porta, { tipo: 'pedir-foto-grupo', fotoId: e.fotoId }); }
+    if (e.fotoId && e.fotoTem !== e.fotoId && p.porta && !st.fotosPedidas.has('g' + e.fotoId)) {
+      const k = 'g' + e.fotoId; st.fotosPedidas.add(k); enviarDireto(ip, p.porta, { tipo: 'pedir-foto-grupo', fotoId: e.fotoId });
+      setTimeout(() => st.fotosPedidas.delete(k), 15000); // não chegou: pede de novo a outro membro
+    }
   }
   p.chegou = antes ? antes.chegou || 0 : performance.now() > 20000 ? Date.now() : 0;
   p.pk = typeof d.pk === 'string' && d.pk.length <= 120 ? d.pk : null;
@@ -1239,8 +1250,13 @@ function alternarSurdo() {
 /** "Silenciar áudio" (todo mundo) e "Silenciar só para mim" (uma pessoa). */
 function aplicarSilencios() {
   for (const a of $('audios').children) aplicarVolumePar(a);
-  for (const box of st.midia.values()) if (box._video && box._par) box._video.muted = st.surdo || st.silenciados.has(box._par.id);
+  for (const box of st.midia.values()) {
+    if (box._video && box._par) box._video.muted = st.surdo || st.silenciados.has(box._par.id);
+    if (box._visor && box._par) box._visor.definirVolume(volumeVisor(box._par.id)); // live pela placa de vídeo também
+  }
 }
+/** Volume do som de uma live nativa: o da barrinha, ou zero para quem eu silenciei. */
+const volumeVisor = (id) => (st.silenciados.has(id) ? 0 : (st.volumesTela[id] ?? 100) / 100);
 
 function aplicarMudo() {
   if (st.mic) st.mic.getAudioTracks().forEach((t) => (t.enabled = !st.mudo));
@@ -1661,6 +1677,7 @@ function reconciliar() {
     if (p.sala !== st.sala || st.pares.has(p.id) || !p.porta) continue;
     if (st.privada && p.id !== (st.chamadaReg?.pessoa ?? st.chamadaCom)) continue; // chamada privada: só com quem foi chamado
     if ((st.bloqueio.get(p.id) || 0) > agora) continue;
+    if (!st.privada && banidoNoServidor(p.id, st.salaSrv || 'geral')) continue; // banido: não reabre a conexão a cada segundo
     criarPar(p);
   }
   for (const [id, par] of st.pares) {

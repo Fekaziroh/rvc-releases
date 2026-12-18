@@ -258,7 +258,7 @@ function renderSrvGeral() {
   const linhaRede = el('div', 'opcao-linha'); linhaRede.append(el('span', '', 'Rede'));
   if (extra && souDono()) {
     const seg = el('div', 'segmentos srv-redes');
-    montarRedes(seg, rec?.rede || extra.rede, (r) => publicarServidor((x) => { x.rede = r; }, ['rede', REDES[r]]));
+    montarRedes(seg, rec?.rede || extra.rede, (r) => publicarServidor((x) => { x.rede = r; }, ['rede', REDES[r]]).catch(() => false).then((ok) => { if (!ok) { $('srv-geral')._sig = null; renderSrvGeral(); } })); // não foi: o botão marcado volta
     linhaRede.append(seg);
   } else linhaRede.append(el('span', 'srv-valor', extra ? REDES[rec?.rede || extra.rede] : REDES[minhaRede()]));
   const linhas = [linhaDono, linhaRede];

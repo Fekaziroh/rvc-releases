@@ -237,7 +237,7 @@ function renderAgora() {
   if (vivos.length) partes.push(bloco('Ao vivo', vivos.map((p) => {
     const s = salas.get(p.sala);
     const b = el('span', 'btn primario pequeno', 'Assistir');
-    return item(avatar(p, 'p'), p.nome, `em ${s?.nome || p.salaNome}`, b, () => entrarSala(p.sala, s?.nome || p.salaNome));
+    return item(avatar(p, 'p'), p.nome, `em ${s?.nome || p.salaNome}`, b, () => assistirLive(p.sala, s?.nome || p.salaNome, p.id));
   })));
   if (dms.length || salasNovas.length) partes.push(bloco('Não lidas', [
     ...dms.map(([id, d]) => item(avatar({ ...(st.presenca.get(id) || {}), id, nome: d.nome, cor: d.cor }, 'p'), d.nome, d.previa || '', cont(d.nl), () => abrirDm(id))),
@@ -571,7 +571,13 @@ function vigiarAtividadeDoCartao(c, p) {
   }, 2000);
 }
 function abrirMeuPerfil(ancora) { abrirCartaoPerfil({ id: eu.id, eu: true, nome: eu.nome, cor: eu.cor }, ancora); }
-function fecharCartaoPerfil() { if ($('cartao-perfil').classList.contains('oculto')) return; gifDoPerfil(null); someAnimado($('cartao-perfil')); }
+function fecharCartaoPerfil() {
+  const c = $('cartao-perfil');
+  if (c.classList.contains('oculto')) return;
+  gifDoPerfil(null); someAnimado(c);
+  // fechou com o mouse em cima: a próxima abertura começa reta (o pointerleave não vem com o cartão escondido)
+  setTimeout(() => { if (c.classList.contains('oculto')) { c.classList.remove('inclinando'); c.style.setProperty('--inc-x', '0deg'); c.style.setProperty('--inc-y', '0deg'); } }, 400);
+}
 /** Foto em GIF: com o perfil da pessoa aberto, as fotos dela mexem também na lista; fora disso, ficam paradas. */
 function gifDoPerfil(id) {
   st.gifSolto = id || null;
@@ -843,7 +849,10 @@ function renderMembros() {
     preencherAvatar(c._avatar, m);
     definirPonto(c._ponto, m.eu ? statusAtual() : st.presenca.get(m.id)?.status);
     // texto igual não é reescrito: mesmo igual, trocar o texto refaz o layout (isso rodava a cada segundo na chamada)
-    if (c._nome.textContent !== m.nome) c._nome.textContent = m.nome;
+    // o nome como a pessoa personalizou (e o apelido no servidor), igual às listas
+    const nm = st.privada ? m.nome : nomeNoServidor(m.id, m.nome);
+    if (c._nome.textContent !== nm) c._nome.textContent = nm;
+    pintarNome(c._nome, m.eu ? { eu: true } : m, !st.privada);
     let det = '', alerta = false, ping = '', dicaMs = '';
     const pres = st.presenca.get(m.id);
     const par = st.pares.get(m.id);
@@ -874,7 +883,7 @@ function renderMembros() {
     if (c._det.dataset.ping !== ping) c._det.dataset.ping = ping;
     if ((c._det.dataset.dica || '') !== dicaMs) { if (dicaMs) c._det.dataset.dica = dicaMs; else delete c._det.dataset.dica; }
   }
-  if (box.classList.contains('pilulas')) requestAnimationFrame(() => posicionarPilulas(box));
+  requestAnimationFrame(() => posicionarPilulas(box)); // fora das pílulas, limpa a posição arrastada (chamada privada)
   for (const [id, c] of st.membros) {
     if (vistos.has(id)) continue;
     st.membros.delete(id);
@@ -892,7 +901,9 @@ function renderLive() {
   const b = barraLive ||= $('live-ctrl');
   const ativa = !!st.tela || !!st.nativo?.compartilhando;
   // vai para dentro da sua prévia (aparece com o mouse); sem prévia, volta para o lugar de sempre
-  const minha = ativa && [...$('telas').children].find((t) => t.classList.contains('tela') && !t._par && !t.classList.contains('cam'));
+  // a sua prévia pela chave (o tocador da sala também é uma tela sem dono e roubava a barra e o AO VIVO)
+  const minha = ativa && (st.midia.get('n:eu') || st.midia.get('t:eu'));
+  for (const t of $('telas').querySelectorAll(':scope > .tela > .vivo-canto')) if (t.parentElement !== minha) t.remove();
   if (minha) {
     if (b.parentElement !== minha) minha.append(b);
     // os botões da tela (destacar, tela cheia...) entram no fim da barra: antes ficavam um por cima do outro
@@ -1002,7 +1013,7 @@ function receberConvite(m, ip) {
   correrBarra($('convite-barra'), 30000);
   $('dlg-convite').showModal();
   // com o app à vista, só a janela; senão, também o aviso no canto (sem roubar a tela do jogo)
-  if (!janelaAtiva()) avisoMsn({ pessoa: pes, titulo: 'Chamada', texto: 'Chamada privada', chamada: true });
+  if (!janelaAtiva()) avisoCanto({ pessoa: pes, titulo: 'Chamada', texto: 'Chamada privada', chamada: true });
   const conv = st.convite;
   setTimeout(() => { if (st.convite === conv && $('dlg-convite').open) $('dlg-convite').close('nao-silencioso'); }, 32000);
   som('chamada');

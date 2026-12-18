@@ -473,6 +473,7 @@ function pararNativo() {
   fecharPreviaNativa();
   if (st.nativo?.compartilhando) { registrar('info', 'live terminou'); som('liveFim'); }
   st.nativo = null;
+  st.viaDireta?.clear(); // quem assistia por caminho direto: a próxima live conta de novo
   st.soAudio = false;
   clearInterval(st.previaTimer); st.minhaPrevia = null;
   invoke('parar_captura').catch(() => {});
@@ -637,8 +638,8 @@ function criarTileNativo({ par, ip, porta, chave, diretos = [] }) {
     const vol = el('input');
     vol.type = 'range'; vol.min = 0; vol.max = 100; vol.value = st.volumesTela[par.id] ?? 100;
     vol.title = 'Volume do som da transmissão';
-    visor.definirVolume(vol.value / 100);
-    vol.oninput = () => { visor.definirVolume(vol.value / 100); st.volumesTela[par.id] = +vol.value; guardarVolumeTela(par.id, +vol.value); };
+    visor.definirVolume(volumeVisor(par.id));
+    vol.oninput = () => { st.volumesTela[par.id] = +vol.value; visor.definirVolume(volumeVisor(par.id)); guardarVolumeTela(par.id, +vol.value); };
     ctrl.append(grupoVolume(vol));
   }
   const fs = el('button', 'icone'); fs.append(icone('telaCheia'));
@@ -1262,6 +1263,8 @@ async function tiqueDeVerdade() {
   // quem some sem avisar que saiu caiu (rede, Radmin, travou): fica "sem sinal" um tempo antes de virar offline comum
   if (!fora) for (const [id, p] of st.presenca) if (agora - p.visto > EXPIRA_MS) { st.presenca.delete(id); st.caiu.set(id, agora); mudou = true; }
   for (const [id, t] of st.bloqueio) if (t < agora) st.bloqueio.delete(id);
+  // prévia de live de quem saiu do ar ou ficou offline: não fica guardada à toa
+  if (st.previas) for (const id of st.previas.keys()) if (!st.presenca.get(id)?.prv) st.previas.delete(id);
   reconciliar();
   await Promise.all([...st.pares.values()].map((par) => coletar(par).catch(() => {})));
   verificarCongestao();
@@ -1290,5 +1293,11 @@ async function tiqueDeVerdade() {
     const v = st.visorPrevia;
     $('previa-info').textContent = v.w ? `${v.w}×${v.h} · ${v.fps} qps` : v.erro || 'conectando…';
   }
-  if (mudou || (!st.presenca.size && performance.now() < 11000)) render(); else { renderMembros(); renderLive(); renderRotulos(); }
+  if (mudou || (!st.presenca.size && performance.now() < 11000)) render();
+  else {
+    // fora de sala e sem live: nada desses três muda sozinho, então para de refazer (uma última vez ao sair)
+    const ocupado = !!(st.sala || st.midia.size || st.tela || st.nativo?.compartilhando);
+    if (ocupado || st.tiqueAtivo) { renderMembros(); renderLive(); renderRotulos(); }
+    st.tiqueAtivo = ocupado;
+  }
 }

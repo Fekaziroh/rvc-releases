@@ -207,7 +207,7 @@ const GRUPOS_SOM = [
   ['bolha', 'Bolhas', ['bolha', 'estouro']],
   ['telas', 'Telas e painéis', ['abrir', 'fechar', 'aba', 'pegar', 'soltar']],
 ];
-const PACOTES_SOM = [['aero', 'Aero'], ['msn', 'Recado'], ['xmb', 'Console'], ['cristal', 'Cristal'], ['bolhas', 'Bolhas']];
+const PACOTES_SOM = [['aero', 'Aero'], ['recado', 'Recado'], ['console', 'Console'], ['cristal', 'Cristal'], ['bolhas', 'Bolhas']];
 /** Para cada som, o pacote escolhido à mão no grupo dele (o resto segue o pacote geral). */
 function aplicarPacoteSom() {
   const mapa = {};
@@ -301,7 +301,7 @@ const IMG_B64 = { jwg: /^data:image\/(jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}
 const fotoValida = (s) => typeof s === 'string' && s.length < 200000 && IMG_B64.jwg.test(s);
 /** Banner do perfil: JPEG, WebP ou GIF (animado), um pouco maior que a foto. */
 const bannerValido = (s) => typeof s === 'string' && s.length < 360000 && IMG_B64.jwg.test(s);
-const MOLDURAS = [['', 'Simples'], ['msn', 'Folha'], ['vidro', 'Vidro'], ['cromo', 'Cromo'], ['neon', 'Neon'], ['bolha', 'Bolha'], ['orvalho', 'Orvalho']]; // "msn" fica como chave: versões antigas mandam assim
+const MOLDURAS = [['', 'Simples'], ['folha', 'Folha'], ['vidro', 'Vidro'], ['cromo', 'Cromo'], ['neon', 'Neon'], ['bolha', 'Bolha'], ['orvalho', 'Orvalho']];
 const FONTES_NOME = [['', 'Padrão', ''], ['trebuchet', 'Trebuchet', '"Trebuchet MS", sans-serif'], ['tahoma', 'Tahoma', 'Tahoma, sans-serif'], ['franklin', 'Franklin', '"Franklin Gothic Medium", sans-serif'],
   ['georgia', 'Georgia', 'Georgia, serif'], ['script', 'Script', '"Segoe Script", cursive'], ['print', 'Segoe Print', '"Segoe Print", cursive'], ['comic', 'Comic', '"Comic Sans MS", cursive'],
   ['bahn', 'Bahnschrift', 'Bahnschrift, sans-serif'], ['impact', 'Impact', 'Impact, sans-serif'], ['mono', 'Console', '"Cascadia Mono", Consolas, monospace']];
@@ -327,6 +327,7 @@ const bolhaValida = (b) => (BOLHAS_MSG.some(([k]) => k === b) ? b : '');
 // cada moldura tem duas versões: 'neon' (A) e 'neon-b' (B)
 // moldura: "neon", "neon-b" e, com cor escolhida, "neon:#ff3cac" (versões antigas descartam a com cor e mostram sem moldura)
 const molduraValida = (m) => {
+  if (typeof m === 'string') m = m.replace(/^msn(?=-b|:|$)/i, 'folha'); // chave antiga da Folha (versões até a 1.3.1)
   const r = typeof m === 'string' && /^([a-z]+(?:-b)?)(?::#[0-9a-f]{6})?$/i.exec(m);
   return r && MOLDURAS.some(([k]) => k && (k === r[1] || k + '-b' === r[1])) ? m.toLowerCase() : '';
 };
@@ -349,7 +350,7 @@ const corFxValida = (c) => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ?
 const fonteValida = (f) => (FONTES_NOME.some(([k]) => k === f) ? f : '');
 /** O que a pessoa escolheu (moldura, fonte, banner): a sua, a de quem está online ou a de quem já passou. */
 /** "Mexendo" é de cada fundo (antes era um só: parar as bolhas parava o céu, o pasto e a onda). */
-const fundoDaVez = () => (eu.ceu ? 'ceu' : eu.cenario === 'colina' || eu.cenario === 'xmb' ? eu.cenario : 'bolhas');
+const fundoDaVez = () => (eu.ceu ? 'ceu' : eu.cenario === 'colina' || eu.cenario === 'onda' ? eu.cenario : 'bolhas');
 const fundoParado = (k = fundoDaVez()) => Array.isArray(eu.parados) && eu.parados.includes(k);
 function extrasDe(p) {
   if (!p) return {};

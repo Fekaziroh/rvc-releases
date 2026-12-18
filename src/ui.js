@@ -478,8 +478,8 @@ const UI = (() => {
   // Pacotes de sons: as mesmas melodias, com outro timbre. "porEvento" deixa escolher um pacote para cada som.
   const PACOTES = {
     aero: { onda: null, f: 1, d: 1 },               // o de sempre
-    msn: { onda: 'triangle', f: 0.9, d: 1.25 },     // mais redondo e saltitante
-    xmb: { onda: 'sine', f: 1.6, d: 0.45, v: 0.8 }, // cliques curtos e macios
+    recado: { onda: 'triangle', f: 0.9, d: 1.25 },     // mais redondo e saltitante
+    console: { onda: 'sine', f: 1.6, d: 0.45, v: 0.8 }, // cliques curtos e macios
     // sinos: uma oitava acima (antes eram duas: 2 a 3 kHz puros cansavam e chiavam em fone e caixinha), com um brilho
     // baixinho na oitava de cima e um eco curto e fraco (antes o eco e as notas longas se amontoavam)
     // ataque mais lento (30 ms): seno agudo que liga em 12 ms dá um "tic" em cada nota, e com o eco e o brilho eram
