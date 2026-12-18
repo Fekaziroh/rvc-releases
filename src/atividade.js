@@ -207,10 +207,11 @@ function atividadeDe(p) {
 function iconesDe(p) {
   iconesGuardados(p.id); // o que ficou no disco aparece na hora; o que faltar é pedido
   const c = st.icones.get(p.id);
-  const nomes = [...(p.col || []).map((x) => x[0]), p.jogo].filter(Boolean);
+  // só os que o cartão mostra: as primeiras capas da estante e o jogo aberto agora
+  const nomes = [...new Set([...(p.col || []).slice(0, COL_MOSTRA).map((x) => x[0]), p.jogo].filter((n) => typeof n === 'string' && n))];
   // pede de novo só se faltar outro jogo: jogo sem imagem nenhuma nunca chega (antes, pedia tudo a cada minuto)
   const faltam = nomes.filter((n) => !c.l.has(n)).sort().join('|');
-  if (p.porta && faltam && faltam !== c.faltou && Date.now() - c.pedida > 60000) { c.pedida = Date.now(); c.faltou = faltam; enviarDireto(p.ip, p.porta, { tipo: 'pedir-icones' }); }
+  if (p.porta && faltam && faltam !== c.faltou && Date.now() - c.pedida > 60000) { c.pedida = Date.now(); c.faltou = faltam; enviarDireto(p.ip, p.porta, { tipo: 'pedir-icones', n: nomes }); }
   return c.l;
 }
 /** Ícones e capas guardados no disco (pessoa offline, ou recém-chegada antes de responder). Lê uma vez por pessoa. */
@@ -228,10 +229,11 @@ function iconesGuardados(id) {
   }
   return c.l;
 }
-function enviarIcones(ip, porta) {
+function enviarIcones(ip, porta, pedidos) {
   if (eu.mostrarAtv === false) return;
-  // os da coleção que aparece + o que está jogando agora
-  const quero = new Set([...minhaColecao().map((x) => x[0]), st.atv.jogo].filter(Boolean));
+  // os da coleção que aparece + o que está jogando agora; quem pede os nomes recebe só esses (versões antigas: todos)
+  let quero = new Set([...minhaColecao().map((x) => x[0]), st.atv.jogo].filter(Boolean));
+  if (Array.isArray(pedidos)) { const p = new Set(pedidos.slice(0, COL_ANUNCIO + 1).filter((n) => typeof n === 'string')); quero = new Set([...quero].filter((n) => p.has(n))); }
   const l = Object.entries(eu.jogos).filter(([n, v]) => quero.has(n) && (v.ic || v.cp)).map(([n, v]) => [n, v.ic || '', v.cp || '']);
   if (l.length) enviarDireto(ip, porta, { tipo: 'icones', l });
 }

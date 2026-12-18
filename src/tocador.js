@@ -52,17 +52,20 @@ function linkTocavel(txt) {
 /** Estado vindo de outro PC: só o que tem forma certa. */
 function tocadorValido(o) {
   if (!o || typeof o !== 'object' || !Array.isArray(o.fila)) return null;
-  const fila = o.fila.slice(0, TOC_FILA_MAX)
+  const bruta = o.fila.slice(0, TOC_FILA_MAX);
+  const fila = bruta
     .filter(itemValido)
     .map((x) => ({ t: x.t, id: x.id, tit: texto(x.tit, 100).trim() || null, por: idOk(x.por) ? x.por : null, ...(x.ao === true && { ao: true }),
       ...(x.t === 'yt' && Number.isInteger(x.ini) && x.ini > 0 && x.ini < 86400 && { ini: x.ini }) }));
-  const ts = Number(o.ts), pos = Number(o.pos);
-  if (!tsValido(ts) || !Number.isFinite(pos) || pos < 0 || pos > 86400 || !idOk(o.por)) return null;
-  return { fila, i: Math.max(0, Math.min(Number(o.i) | 0, fila.length)), tocando: o.tocando === true, pos, ts, por: o.por };
+  const ts = Number(o.ts), pos = Math.min(86400, Math.max(0, Number(o.pos))); // negativo (relógio adiantado) vira 0, sem jogar a mudança fora
+  if (!tsValido(ts) || !Number.isFinite(pos) || !idOk(o.por)) return null;
+  // item que esta versão não conhece sai da fila: a posição conta só os que ficaram (senão tocava outra música)
+  const i = bruta.slice(0, Math.max(0, Number(o.i) | 0)).filter(itemValido).length;
+  return { fila, i: Math.min(i, fila.length), tocando: o.tocando === true, pos, ts, por: o.por };
 }
 
 const toc = { holder: null, rot: null, cartao: null, fora: false, frame: null, chave: null, pronto: false, tempo: null, tempoEm: 0, timer: 0, dur: 0, estado: -1, cmdEm: 0, seekEm: 0, vol: -1 };
-const posAgora = (s) => (s.tocando ? s.pos + (Date.now() - s.ts) / 1000 : s.pos);
+const posAgora = (s) => Math.max(0, s.tocando ? s.pos + (Date.now() - s.ts) / 1000 : s.pos); // (relógio de outro PC adiantado dava negativo)
 const itemAtual = () => (st.sala && st.toc && st.toc.i < st.toc.fila.length ? st.toc.fila[st.toc.i] : null);
 const tocVolume = () => Math.max(0, Math.min(100, eu.tocVol ?? 60));
 
@@ -140,7 +143,13 @@ function criarFrame(it, pos) {
     : it.t === 'tw' ? `${TW}/?channel=${it.id}&parent=${encodeURIComponent(location.hostname)}&autoplay=true&muted=false`
     : it.t === 'kk' ? `${KK}/${it.id}?autoplay=true&muted=false`
     : `${SC}/player/?url=${encodeURIComponent('https://soundcloud.com' + it.id)}&auto_play=true&visual=true&show_comments=false`;
-  f.onload = () => { if (f._t === 'yt') f.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), YT); };
+  f.onload = () => {
+    if (toc.frame !== f) return;
+    // mudar o player de lugar na tela recarrega a página dele: conta como um player novo (com o estado antigo,
+    // ele voltava a tocar sozinho e despausava a sala toda)
+    Object.assign(toc, { tempo: null, estado: -1, vol: -1, criadoEm: Date.now() });
+    if (f._t === 'yt') f.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), YT);
+  };
   Object.assign(toc, { frame: f, pronto: false, tempo: null, dur: 0, estado: -1, vol: -1, criadoEm: Date.now() });
   suporte().append(f);
   clearInterval(toc.timer);

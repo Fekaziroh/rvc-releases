@@ -77,6 +77,7 @@ function receberAmizade(m) {
     if (ehAmigo(id)) { mandarAmizade(st.presenca.get(id), 'aceitar'); return; } // ela perdeu o registro: confirma de novo
     if (a.env.includes(id)) { aceitarAmizade(st.presenca.get(id)); return; } // os dois pediram
     if (a.rec.includes(id)) { anotarNome(id); salvarEmBreve(); return; }
+    if (a.rec.length >= 50) return; // pedidos demais esperando
     a.rec.push(id); anotarNome(id);
     aviso(`${nomeDe(id)} quer ser seu amigo.`);
     som('msg');

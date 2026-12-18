@@ -790,7 +790,7 @@ function servidorValido(o) {
   for (const [id, t] of Object.entries(o.exp && typeof o.exp === 'object' && !Array.isArray(o.exp) ? o.exp : {}).slice(0, 100)) if (idOk(id) && tsValido(Number(t))) exp[id] = Number(t);
   if (Object.keys(exp).length) s.exp = exp;
   if (o.id) {
-    Object.assign(s, { id: o.id, rede: REDES[o.rede] ? o.rede : 'radmin', criado: tsValido(Number(o.criado)) ? Number(o.criado) : ts });
+    Object.assign(s, { id: o.id, rede: Object.hasOwn(REDES, o.rede) ? o.rede : 'radmin', criado: tsValido(Number(o.criado)) ? Number(o.criado) : ts });
     if (o.fim === true) s.fim = true;
   }
   return s;
@@ -805,7 +805,7 @@ const idServidorOk = (x) => typeof x === 'string' && /^v-[0-9a-f]{12}$/.test(x);
 function servidoresValidos(l) {
   return (Array.isArray(l) ? l : []).filter((e) => e && idServidorOk(e.id) && idOk(e.dono)).slice(0, SERVIDORES_MAX).map((e) => {
     const rec = servidorValido(e.rec);
-    return { id: e.id, dono: e.dono, nome: texto(e.nome, 32).trim() || 'Servidor', rede: REDES[e.rede] ? e.rede : 'radmin',
+    return { id: e.id, dono: e.dono, nome: texto(e.nome, 32).trim() || 'Servidor', rede: Object.hasOwn(REDES, e.rede) ? e.rede : 'radmin',
       rec: rec && rec.id === e.id && rec.dono === e.dono ? rec : null, foto: fotoValida(e.foto) ? e.foto : null, fotoId: idFotoValido(e.fotoId), fotoTem: fotoValida(e.foto) ? idFotoValido(e.fotoTem) : null,
       auditoria: entradasValidas(e.auditoria).slice(-AUDIT_MAX), entrou: tsValido(Number(e.entrou)) ? Number(e.entrou) : 0, vistos: (Array.isArray(e.vistos) ? e.vistos : []).filter(idOk).slice(-200) };
   });
@@ -877,6 +877,14 @@ async function publicarServidor(mudar, evento, cargos = false, livre = false) {
   Object.assign(s, { ban: ant?.ban ? [...ant.ban] : undefined, exp: ant?.exp ? { ...ant.exp } : undefined });
   if (cargos) s.cg ||= { ts: 0, cargos: [], membros: {} };
   mudar(s);
+  // assina exatamente o que os outros vão aceitar: passou do limite, quem recebe cortaria e a assinatura não bateria
+  if ((s.ban?.length || 0) > 100) { aviso('Limite de banidos atingido.', true); return false; }
+  if (Object.keys(s.ap || {}).length > APELIDOS_MAX) { aviso('Limite de apelidos atingido.', true); return false; }
+  if (s.exp && Object.keys(s.exp).length > 100) s.exp = Object.fromEntries(Object.entries(s.exp).sort((x, y) => y[1] - x[1]).slice(0, 100)); // sai a expulsão mais antiga
+  const n = servidorValido({ ...s, hist: [], sig: '', cg: s.cg ? { ...s.cg, ts: Date.now(), sig: '' } : null });
+  if (!n) { aviso('Falha ao salvar. Tente de novo.', true); return false; }
+  Object.assign(s, { nome: n.nome, fotoId: n.fotoId, canais: n.canais, ap: n.ap, ban: n.ban, exp: n.exp });
+  if (s.cg && n.cg) s.cg = { ts: s.cg.ts, cargos: n.cg.cargos, membros: n.cg.membros };
   s.canais = s.canais.slice(0, CANAIS_MAX);
   if (s.ap && !Object.keys(s.ap).length) s.ap = undefined;
   if (s.ban && !s.ban.length) s.ban = undefined;
@@ -1358,7 +1366,7 @@ function aoReceberSinal({ ip, msg }) {
   if (m.tipo === 'previa') { if (pres) receberPrevia(m); return; }
   if (m.tipo === 'pedir-capa') { const c = eu.mostrarAtv !== false && st.atv.mus?.capa; if (c && pres) enviarDireto(ip, Number(m.porta) | 0, { tipo: 'capa', id: c.id, img: c.img }); return; }
   if (m.tipo === 'capa') { if (pres) receberCapa(m); return; }
-  if (m.tipo === 'pedir-icones') { if (pres) enviarIcones(ip, Number(m.porta) | 0); return; }
+  if (m.tipo === 'pedir-icones') { if (pres) enviarIcones(ip, Number(m.porta) | 0, m.n); return; }
   if (m.tipo === 'icones') { if (pres) receberIcones(m); return; }
   if (m.tipo === 'pacote-pedir') { enviarPacote(ip, Number(m.porta) | 0, pres, m.srv); return; }
   if (m.tipo === 'pacote') { receberPacote(m, pres); return; }

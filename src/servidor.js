@@ -69,7 +69,7 @@ function lerConvite(t) {
     const b = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
     const [id, dono, nome, rede, cod] = JSON.parse(new TextDecoder().decode(Uint8Array.from(b, (c) => c.charCodeAt(0))));
     if (!idServidorOk(id) || !idOk(dono) || !texto(nome, 32).trim()) return null;
-    return { id, dono, nome: texto(nome, 32).trim(), rede: REDES[rede] ? rede : 'radmin', cod: typeof cod === 'string' && lerCodigo(cod) ? cod : null };
+    return { id, dono, nome: texto(nome, 32).trim(), rede: Object.hasOwn(REDES, rede) ? rede : 'radmin', cod: typeof cod === 'string' && lerCodigo(cod) ? cod : null };
   } catch { return null; }
 }
 function entrarComConvite() {
@@ -227,7 +227,7 @@ function cartao(titulo, ...filhos) {
 function trocarSeMudou(box, filhos) {
   const t = document.createElement('div'); t.append(...filhos);
   const valores = [...t.querySelectorAll('input, textarea, select')].map((x) => x.type === 'checkbox' ? x.checked : x.value).join('\u0001');
-  const sig = t.innerHTML + '\u0002' + valores;
+  const sig = (st.srv || 'geral') + '\u0003' + t.innerHTML + '\u0002' + valores; // outro servidor: botões novos, mesmo com o mesmo HTML
   if (box._sig === sig && box.childElementCount) return false;
   box._sig = sig; box.replaceChildren(...t.childNodes);
   return true;
@@ -344,7 +344,7 @@ async function excluirCargo(c) {
 /** Sobe o cargo uma posição: quem está mais acima manda em quem está embaixo (apelidos). */
 const subirCargo = (c) => mudarCargos((cg) => { const i = cg.cargos.findIndex((k) => k.id === c.id); if (i > 0) cg.cargos.splice(i - 1, 2, cg.cargos[i], cg.cargos[i - 1]); }, ['ordem', c.nome]);
 const editarCargo = (id, f, nome) => mudarCargos((cg) => { const c = cg.cargos.find((k) => k.id === id); if (c) f(c); }, ['cargo~', nome]);
-function darCargo(c, pid) { return mudarCargos((cg) => { cg.membros[pid] = [...new Set([...(cg.membros[pid] || []), c.id])]; }, ['deu', c.nome, nomeMembro(pid)]); }
+function darCargo(c, pid) { return mudarCargos((cg) => { if (!cg.cargos.some((x) => x.id === c.id)) return; cg.membros[pid] = [...new Set([...(cg.membros[pid] || []), c.id])]; }, ['deu', c.nome, nomeMembro(pid)]); }
 function tirarCargo(c, pid) {
   return mudarCargos((cg) => { cg.membros[pid] = (cg.membros[pid] || []).filter((x) => x !== c.id); if (!cg.membros[pid].length) delete cg.membros[pid]; }, ['tirou', c.nome, nomeMembro(pid)]);
 }

@@ -190,11 +190,31 @@ void main(){
   };
   // ------------------------------------------------------------ sol e lua de verdade
   // O nascer e o pôr do sol vêm da cidade do clima (Open-Meteo); sem ela, são calculados pela data e pela posição
-  // (sem cidade: região de Americana, SP). O dia passa por hora azul, nascer, hora dourada, dia, hora dourada,
+  // (sem cidade: pelo fuso do PC). O dia passa por hora azul, nascer, hora dourada, dia, hora dourada,
   // pôr do sol rosado, hora azul e noite, nos horários de hoje.
-  const LAT0 = -22.74, LON0 = -47.33;
+  const FUSOS = {
+    'America/Sao_Paulo': [-23.5, -46.6], 'America/Bahia': [-13, -38.5], 'America/Fortaleza': [-3.7, -38.5], 'America/Recife': [-8, -34.9],
+    'America/Belem': [-1.5, -48.5], 'America/Manaus': [-3.1, -60], 'America/Cuiaba': [-15.6, -56.1], 'America/Campo_Grande': [-20.5, -54.6],
+    'America/Porto_Velho': [-8.8, -63.9], 'America/Rio_Branco': [-10, -67.8], 'America/Boa_Vista': [2.8, -60.7], 'America/Araguaina': [-7.2, -48.2],
+    'America/Maceio': [-9.7, -35.7], 'America/Noronha': [-3.9, -32.4], 'America/Argentina/Buenos_Aires': [-34.6, -58.4], 'America/Montevideo': [-34.9, -56.2],
+    'America/Santiago': [-33.4, -70.7], 'America/Asuncion': [-25.3, -57.6], 'America/La_Paz': [-16.5, -68.1], 'America/Lima': [-12, -77],
+    'America/Bogota': [4.7, -74.1], 'America/Caracas': [10.5, -66.9], 'America/Mexico_City': [19.4, -99.1], 'America/New_York': [40.7, -74],
+    'America/Chicago': [41.9, -87.6], 'America/Denver': [39.7, -105], 'America/Los_Angeles': [34, -118.2], 'America/Toronto': [43.7, -79.4],
+    'Europe/Lisbon': [38.7, -9.1], 'Europe/London': [51.5, -0.1], 'Europe/Madrid': [40.4, -3.7], 'Europe/Paris': [48.9, 2.4], 'Europe/Berlin': [52.5, 13.4],
+    'Europe/Rome': [41.9, 12.5], 'Europe/Athens': [38, 23.7], 'Europe/Moscow': [55.8, 37.6], 'Africa/Luanda': [-8.8, 13.2], 'Africa/Maputo': [-26, 32.6],
+    'Asia/Tokyo': [35.7, 139.7], 'Asia/Shanghai': [31.2, 121.5], 'Asia/Kolkata': [28.6, 77.2], 'Australia/Sydney': [-33.9, 151.2],
+  };
+  // fuso que não está na lista: longitude pelo horário de inverno do fuso (sem latitude conhecida, dia e noite de 12 h)
+  const posicaoDoFuso = () => {
+    let zona = ''; try { zona = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { /* sem Intl */ }
+    if (FUSOS[zona]) return FUSOS[zona];
+    const ano = new Date().getFullYear();
+    const min = Math.max(new Date(ano, 0, 1).getTimezoneOffset(), new Date(ano, 6, 1).getTimezoneOffset());
+    return [0, -min / 4];
+  };
+  let fusoPos = null;
   const RAD = Math.PI / 180;
-  const posicao = () => (eu.clima?.lat != null ? [Number(eu.clima.lat), Number(eu.clima.lon)] : [LAT0, LON0]);
+  const posicao = () => (eu.clima?.lat != null ? [Number(eu.clima.lat), Number(eu.clima.lon)] : (fusoPos ||= posicaoDoFuso()));
   const dataLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const minutoDe = (iso, d) => { const m = /^(\d{4}-\d\d-\d\d)T(\d\d):(\d\d)/.exec(typeof iso === 'string' ? iso : ''); return m && m[1] === dataLocal(d) ? +m[2] * 60 + +m[3] : null; };
   function solCalculado(d, lat, lon) {

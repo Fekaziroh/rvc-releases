@@ -257,7 +257,8 @@ const MAX_CONHECIDOS = 60;
 let salvarConhecidos = 0;
 /** Guarda nome, cor e quando a pessoa foi vista. Invisível não atualiza o "visto" (senão entregaria que está online). */
 function lembrarPessoa(p) {
-  if (!p || p.status === 'inv') return;
+  if (!p) return;
+  if (p.status === 'inv') { if (typeof lembrarChave === 'function') lembrarChave(p.id, p.pk, eu.conhecidos[p.id]); return; } // invisível: não guarda o perfil, mas a chave continua presa
   const c = eu.conhecidos[p.id];
   const dif = (k) => (c[k] || '') !== (p[k] || ''); // campo vazio e ausente contam igual (senão salvava a cada anúncio)
   const novo = !c || ['nome', 'cor', 'fotoId', 'bio', 'formato', 'gn', 'gp', 'mo', 'fn', 'nct', 'nsb', 'ef', 'sm', 'pr', 'eb', 'bannerId'].some((k) => (k === 'gn' || k === 'gp' ? String(c[k] || '') !== String(p[k] || '') : dif(k))) || JSON.stringify(c.bp || null) !== JSON.stringify(p.bp || null) || JSON.stringify(c.gnx || null) !== JSON.stringify(p.gnx || null) || (p.ver && c.ver !== p.ver) || (c.srvs || []).join() !== (p.srvs || []).join()
@@ -278,8 +279,10 @@ function desdeQueVejo(c) {
 function podarConhecidos() {
   const ids = Object.keys(eu.conhecidos);
   if (ids.length <= MAX_CONHECIDOS) return;
+  // amigos e donos de servidor ficam sempre (a chave deles confere cargos e assinaturas)
+  const fixos = new Set([DONO_GERAL, eu.servidor?.dono, ...eu.servidores.map((e) => e.dono), ...(eu.amizade?.amigos || [])]);
   ids.sort((a, b) => eu.conhecidos[b].visto - eu.conhecidos[a].visto);
-  for (const id of ids.slice(MAX_CONHECIDOS)) delete eu.conhecidos[id];
+  for (const id of ids.filter((x) => !fixos.has(x)).slice(Math.max(0, MAX_CONHECIDOS - ids.filter((x) => fixos.has(x)).length))) delete eu.conhecidos[id];
 }
 function conhecidosValidos(c) {
   const o = {};

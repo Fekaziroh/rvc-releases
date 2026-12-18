@@ -528,7 +528,7 @@ function criarTileConvite({ par, base }) {
   meio.append(av, el('b', '', par.nome), selo, bt);
   const rot = el('div', 'tela-rotulo', par.nome);
   box.append(meio, rot);
-  box._rotulo = rot; box._par = par;
+  box._rotulo = rot; box._par = par; box._base = base;
   $('telas').append(box);
   return box;
 }

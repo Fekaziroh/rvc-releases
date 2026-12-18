@@ -173,13 +173,13 @@ function enfeitarTela(box, k) {
     ctrl.append(botaoTela('flutuante', 'Janela flutuante', () => box._video.requestPictureInPicture().catch(() => aviso('Não foi possível abrir a janela flutuante.', true))));
   }
   // sair da live de outra pessoa: botão com texto, à vista (o olhinho sozinho passava despercebido)
-  if (remoto && !box.querySelector('.btn-jogar')) box.append(botaoJogar(box)); // ícone no canto da live (fora da barra de botões)
+  if (remoto && !box.classList.contains('cam') && !box.querySelector('.btn-jogar')) box.append(botaoJogar(box)); // ícone no canto da live (fora da barra de botões)
   // lápis: em toda live (a sua prévia também), nunca na câmera
   if (/^[nt]:/.test(k) && !box.classList.contains('cam') && !box.classList.contains('tela-aviso') && !box.querySelector('.btn-desenhar')) box.append(botaoDesenhar(box));
   if (remoto && !box.querySelector('.sair-live')) {
     const s = el('button', 'sair-live'); s.type = 'button';
     s.append(icone('sair'), el('span', '', 'Sair da live'));
-    s.onclick = (e) => { e.stopPropagation(); ocultar(base); };
+    s.onclick = (e) => { e.stopPropagation(); ocultar(box._base || base); };
     box.append(s);
   }
   ctrl.append(botaoTela('telaCheia', 'Tela cheia', () => alternarTelaCheia(box)));
