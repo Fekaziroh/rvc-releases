@@ -452,7 +452,7 @@ function insigniasDe(p) {
   // coroa só para o dono DESTE servidor, o Geral incluído (antes o Geral ficava de fora)
   if (id && donoServidor() === id) l.push(['escudo', 'dono', SIMBOLOS.coroa, 'Dono do servidor', 'Criou este servidor', null]);
   const desde = p.eu ? eu.desde : (p.dg || 0) * 864e5;
-  if (desde && desde < FUNDADOR_ATE) l.push(['estrela', 'fundador', SIMBOLOS.estrela, 'Desde o começo do RVC!', '', null]); // (era "Fundador": o grupo virou um servidor como os outros)
+  if (desde && desde < FUNDADOR_ATE) l.push(['estrela', 'fundador', SIMBOLOS.estrela, 'Fundador', 'Desde o começo do RVC!', null]);
   const pt = patenteDe(desde);
   if (pt) l.push(['hexagono', 'veterano', pt.simbolo, pt.nome, pt.sub, pt.nivel]);
   const horas = p.eu ? Math.floor(eu.horasLive / 36e5) : p.hl || 0, ns = nivelDe(horas, [5, 25, 100]);

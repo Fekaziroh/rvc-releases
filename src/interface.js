@@ -635,11 +635,24 @@ function tocarEfeitoPerfil(card, ef) {
     fx.append(s);
   }
   if (ef === 'brilhos') { fx.style.setProperty('--faixa-ang', Math.round(alea(-28, -8) * (Math.random() < .5 ? 1 : -1)) + 'deg'); if (Math.random() < .5) fx.classList.add('volta'); }
-  if (ef === 'fogo') { const k = Math.round(alea(7, 10)); for (let i = 0; i < k; i++) { // labaredas na base, por baixo das fagulhas
-    const f = el('b');
-    f.style.cssText = `--x:${((i + .5) * 100 / k + alea(-4, 4)).toFixed(1)}%;--d:${alea(0, .5).toFixed(2)}s;--t:${(alea(.75, 1.1) * ritmo).toFixed(2)}s;--s:${alea(.75, 1.4).toFixed(2)}`;
-    fx.prepend(f);
-  } }
+  if (ef === 'fogo') { // uma fogueira: base em brasa, línguas de fogo de alturas diferentes (mais altas perto do pico), núcleo claro e pedaços que se soltam
+    const ch = el('div', 'chamas'), pico = alea(28, 72), pico2 = pico + (Math.random() < .5 ? -1 : 1) * alea(22, 34), larg = alea(24, 34);
+    const altura = (x) => Math.max(Math.exp(-(((x - pico) / larg) ** 2)), .6 * Math.exp(-(((x - pico2) / (larg * .8)) ** 2)));
+    const lingua = (cls, x, h, s) => {
+      const f = el('b', cls), t = alea(.42, .78);
+      f.style.cssText = `--x:${x.toFixed(1)}%;--h:${h.toFixed(2)};--s:${s.toFixed(2)};--t:${t.toFixed(2)}s;--d:${(-alea(0, t)).toFixed(2)}s;--k:${alea(-7, 7).toFixed(1)}deg`;
+      ch.append(f);
+    };
+    const k = Math.round(alea(12, 15));
+    for (let i = 0; i < k; i++) { const x = (i + .5) * 112 / k - 6 + alea(-3, 3); lingua('', x, 1 + 1.7 * altura(x) + alea(0, .4), alea(.85, 1.25)); }
+    for (let i = 0, k2 = Math.round(k * .6); i < k2; i++) { const x = (i + .5) * 104 / k2 - 2 + alea(-4, 4); lingua('nucleo', x, .8 + 1.2 * altura(x) + alea(0, .25), alea(.6, .85)); }
+    for (let i = 0, k3 = Math.round(alea(5, 8)); i < k3; i++) { // pedaços que se soltam do alto e somem subindo
+      const x = pico + alea(-larg, larg), f = el('b', 'solta'), t = alea(.7, 1.1);
+      f.style.cssText = `--x:${x.toFixed(1)}%;--y:${(10 + 20 * altura(x)).toFixed(0)}%;--s:${alea(.35, .65).toFixed(2)};--t:${t.toFixed(2)}s;--d:${(-alea(0, t)).toFixed(2)}s;--v:${Math.round(vento * 14 + alea(-8, 8))}px`;
+      ch.append(f);
+    }
+    fx.prepend(ch);
+  }
   card.append(fx);
   setTimeout(() => fx.remove(), 3700);
 }

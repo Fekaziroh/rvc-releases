@@ -1216,7 +1216,7 @@ function montarNotas(box, texto) {
 }
 function pilula(exp) { return el('span', 'pill ' + (exp ? 'exp' : 'of'), exp ? 'experimental' : 'oficial'); }
 
-/** Sobre: as notas da versão instalada; "Versões" abre, ao lado, a lista com as outras. */
+/** Sobre: as notas da versão instalada; "Versões" (à esquerda) abre, ao lado, a lista com as outras. */
 let notaSobre = null;
 function abrirListaNotas(abrir) {
   const caixa = $('notas-sobre'), lista = $('notas-versoes');
@@ -1262,7 +1262,7 @@ async function renderNotasSobre() {
   outras.append(icone('lista'), el('span', '', 'Versões'), el('span', 'notas-qtd', String(versoes.length)));
   outras.setAttribute('aria-expanded', String($('notas-sobre').classList.contains('lista-aberta')));
   outras.onclick = () => abrirListaNotas();
-  cab.replaceChildren(tit, outras);
+  cab.replaceChildren(outras, tit); // do lado da lista, que abre à esquerda
   texto.replaceChildren();
   montarNotas(texto, v.notas?.trim() || 'Melhorias e correções.');
   texto.scrollTop = 0;
