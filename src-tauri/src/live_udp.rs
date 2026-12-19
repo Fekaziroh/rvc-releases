@@ -300,6 +300,26 @@ mod teste_cifra {
         assert!(abrir(&chave_cifra("abc", &[8; 16]), &mut dado(5, 1, 0, 1, 0, b"x", &k)).is_none());
         assert_eq!(ola("abc", &[1; 16]).len(), 4 + 32);
     }
+    /// Quadro-chave HEVC (byte 1 = 3) de quem não marcava a chave: aparece assim mesmo (antes a live ficava preta).
+    #[test]
+    fn chave_hevc_sem_marca_aparece() {
+        let (tx, rx) = std::sync::mpsc::sync_channel(8);
+        let mut r = Recepcao::nova();
+        let agora = Instant::now();
+        for (i, q) in [[1u8, 2], [1, 3], [1, 2]].iter().enumerate() {
+            let mut corpo = Vec::new();
+            corpo.extend_from_slice(&(i as u32).to_le_bytes());
+            corpo.extend_from_slice(&(i as u32).to_le_bytes());
+            corpo.extend_from_slice(&0u16.to_le_bytes());
+            corpo.extend_from_slice(&1u16.to_le_bytes());
+            corpo.extend_from_slice(q);
+            r.dado(0, &corpo, agora, &tx);
+            r.entregar(agora, &tx);
+        }
+        assert_eq!(rx.try_recv().unwrap(), vec![1, 3]);
+        assert_eq!(rx.try_recv().unwrap(), vec![1, 2]);
+        assert!(rx.try_recv().is_err());
+    }
 }
 
 #[cfg(test)]
@@ -534,7 +554,9 @@ impl Recepcao {
             if som {
                 let _ = tx.try_send(quadro); // som não espera o vídeo
             } else {
-                self.prontos.insert(q, (quadro, m.chave));
+                // quem transmite numa versão antiga não marcava a chave em HEVC (byte 1 = 3): o próprio quadro diz
+                let chave = m.chave || quadro.get(1).is_some_and(|b| b & 1 == 1);
+                self.prontos.insert(q, (quadro, chave));
             }
         }
     }

@@ -609,7 +609,7 @@ fn enviar_udp(sock: Arc<UdpSocket>, para: SocketAddr, fila: Arc<Fila>, _est: Arc
             }
             Item::Quadro(m) => {
                 let som = m.first() == Some(&2);
-                let marcas = if som { live_udp::M_SOM } else if m.get(1) == Some(&1) { live_udp::M_CHAVE } else { 0 };
+                let marcas = if som { live_udp::M_SOM } else if m.get(1).is_some_and(|b| b & 1 == 1) { live_udp::M_CHAVE } else { 0 }; // bit 1: chave (HEVC vale 3)
                 let q = if som {
                     ns = ns.wrapping_add(1);
                     ns

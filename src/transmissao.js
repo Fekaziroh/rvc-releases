@@ -851,6 +851,8 @@ function assistirLive(salaId, salaNome, id) {
   // vendo outra coisa (início, mensagens, uma conversa): vai para a sala, onde a live aparece
   const irParaSala = () => { if (st.modoMsgs) sairMensagens(); else if (st.dm || st.verSala) { st.dm = null; st.verSala = null; render(); } };
   if (noInicio) entrarNoServidor(irParaSala); else irParaSala();
+  // o meio (onde a live aparece) recolhido: abria a live escondida e parecia que o clique não fazia nada
+  if (st.meioFechado) { st.meioFechado = false; aplicarColunas(); renderTrilhos(); }
   if (st.sala !== salaId) { entrarSala(salaId, salaNome); return; }
   atualizarMidia(); renderOcultas();
   const base = [...quererMidia().keys()].map(baseTela).find((b) => /^[nt]:/.test(b) && b.split(':')[1] === id);
