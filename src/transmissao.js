@@ -1039,7 +1039,7 @@ function medirVolumes() {
     // aura em todo lugar onde a pessoa aparece (lista de salas, online, Início...), só quando muda
     if (card._falando !== falando) {
       card._falando = falando;
-      for (const a of document.querySelectorAll(`.avatar[data-fala="${CSS.escape(id)}"]`)) if (a !== card._avatar) a.classList.toggle('falando', falando);
+      for (const a of document.querySelectorAll(`.sala-membros .avatar[data-fala="${CSS.escape(id)}"]`)) a.classList.toggle('falando', falando); // o anel fica só na sala de voz
     }
     sobreporFalando(id, falando);
   }

@@ -186,7 +186,8 @@ button { cursor: pointer; }
 .avatar.p { --tam: 32px; }
 .avatar.g { --tam: 52px; }
 .avatar.gg { --tam: 88px; border-width: 3px; border-color: var(--vidro-forte); }
-.avatar.falando { box-shadow: 0 0 0 2px var(--verde), 0 0 12px color-mix(in srgb, var(--verde) 70%, transparent); }
+/* anel de quem fala: só na sala de voz (a lista da sala e as pessoas da chamada), não em toda foto da pessoa */
+:is(.sala-membros, .membro) .avatar.falando { box-shadow: 0 0 0 2px var(--verde), 0 0 12px color-mix(in srgb, var(--verde) 70%, transparent); }
 
 /* ---------- cartão de voz + seu painel ---------- */
 .cartao-voz {
@@ -1847,7 +1848,7 @@ button:hover > .icone-svg[data-ic="figurinha"] { animation: ic-descola .45s var(
 
 /* ---------- quem fala: acende e apaga com suavidade (e vale também com moldura) ---------- */
 .avatar.falando { transition-duration: .18s; }
-.avatar.falando[class*="mold-"] { box-shadow: 0 0 0 2px var(--verde), 0 0 12px color-mix(in srgb, var(--verde) 70%, transparent) !important; }
+:is(.sala-membros, .membro) .avatar.falando[class*="mold-"] { box-shadow: 0 0 0 2px var(--verde), 0 0 12px color-mix(in srgb, var(--verde) 70%, transparent) !important; }
 .membro .eq { opacity: 0; transition: opacity .35s var(--suave), visibility 0s linear .35s; }
 .membro.falando .eq { opacity: 1; transition: opacity var(--rapido) var(--suave); }
 
@@ -2238,8 +2239,8 @@ button:hover > .icone-svg[data-ic="figurinha"] { animation: ic-descola .45s var(
 .avatar canvas.gif-parado { width: 100%; height: 100%; object-fit: cover; display: block; }
 .avatar img.gif-anim { display: none; }
 /* GIF na foto: mexe só com o mouse no painel da direita, com o perfil da pessoa aberto ou falando (economiza processador) */
-:root:not(.calmo) :is(.coluna-online:hover .avatar, .avatar.gif-solto, .avatar.falando, #perfil-previa .avatar, #cartao-perfil .avatar) > img.gif-anim { display: block; }
-:root:not(.calmo) :is(.coluna-online:hover .avatar, .avatar.gif-solto, .avatar.falando, #perfil-previa .avatar, #cartao-perfil .avatar) > canvas.gif-parado { display: none; }
+:root:not(.calmo) :is(.coluna-online:hover .avatar, .avatar.gif-solto, :is(.sala-membros, .membro) .avatar.falando, #perfil-previa .avatar, #cartao-perfil .avatar) > img.gif-anim { display: block; }
+:root:not(.calmo) :is(.coluna-online:hover .avatar, .avatar.gif-solto, :is(.sala-membros, .membro) .avatar.falando, #perfil-previa .avatar, #cartao-perfil .avatar) > canvas.gif-parado { display: none; }
 /* tela de mensagens: "Conversas" com o envelope vira o título, com a mesma divisória do cabeçalho do servidor */
 :root.modo-msgs #topo-conversas { position: relative; padding: 16px 12px 14px 16px; margin-bottom: 6px; }
 :root.modo-msgs #topo-conversas::after { content: ""; position: absolute; left: 22px; right: 22px; bottom: 0; height: 1px;
