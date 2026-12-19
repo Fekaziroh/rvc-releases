@@ -326,7 +326,9 @@ function renderOcultas() {
   // só o que ainda existe (a pessoa pode ter parado a live)
   const existe = (base) => [...quererMidia().keys()].some((k) => baseTela(k) === base);
   const itens = [];
-  for (const base of st.ocultas) if (existe(base)) {
+  // live escondida com o cartão na tela (prévia e Assistir): a pílula repetiria o cartão; só aparece com o cartão fechado no X
+  const temCartao = (base) => /^[nt]:/.test(base) && !st.dispensadas.has(base) && base.split(':')[1] !== 'eu';
+  for (const base of st.ocultas) if (existe(base) && !temCartao(base)) {
     const c = el('button', 'chip-oculta'); c.type = 'button';
     c.append(icone('olho'), el('span', '', nomeDe(base)));
     c.title = 'Voltar a ver'; c.onclick = () => mostrar(base);
