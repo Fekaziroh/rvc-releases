@@ -124,7 +124,7 @@ function renderBotaoCamera() {
 
 // ------------------------------------------------------------ botões de cada tela
 function botaoTela(nome, titulo, acao) {
-  const b = el('button', 'icone-b'); b.type = 'button';
+  const b = el('button', 'icone-b bt-' + nome); b.type = 'button';
   b.append(icone(nome)); b.title = titulo; b.setAttribute('aria-label', titulo);
   b.onclick = (e) => { e.stopPropagation(); acao(); };
   return b;
@@ -156,8 +156,11 @@ function menuTela(pos, box) {
 }
 
 /** Põe os botões de foco, flutuante, destacar, ocultar e tela cheia numa tela recém-criada. */
+// tela pequena (a faixa de baixo com outra live grande, por exemplo): os controles encolhem para não ficar um por cima do outro
+const medeTelas = new ResizeObserver((l) => { for (const e of l) { const w = e.contentRect.width; e.target.classList.toggle('pequena', w > 0 && w < 340); e.target.classList.toggle('mini', w > 0 && w < 230); } });
 function enfeitarTela(box, k) {
   box._chave = k;
+  medeTelas.observe(box);
   const base = baseTela(k);
   const ctrl = box.querySelector('.tela-ctrl') || box.appendChild(el('div', 'tela-ctrl'));
   // o botão de tela cheia antigo sai: entra o conjunto novo

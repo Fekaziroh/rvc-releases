@@ -4728,3 +4728,23 @@ input, textarea { caret-color: var(--acento); }
 /* aparições de leve depois da animação de abrir: só uma ou duas, mais apagadas, sem faixa de luz nem brasa */
 .perfil-fx.sutil { filter: opacity(.55); }
 .perfil-fx.sutil::before, .perfil-fx.sutil::after { display: none; }
+/* volume da live: abre num balão em cima do alto-falante, sem empurrar os outros botões (na live pequena, abrir a barra
+   mudava a linha de lugar, o mouse saía do alto-falante, a barra fechava e voltava: piscava sem parar) */
+.tela-ctrl .vol-grupo { position: relative; }
+.tela-ctrl .vol-desliza { position: absolute; right: -10px; bottom: 100%; z-index: 2; isolation: isolate; max-width: none; width: max-content; margin: 0; padding: 7px 10px 16px;
+  opacity: 0; visibility: hidden; transform: translateY(4px); transition: opacity var(--rapido), transform var(--rapido) var(--suave), visibility 0s linear var(--rapido); }
+.tela-ctrl .vol-desliza::before { content: ""; position: absolute; inset: 0 0 9px; z-index: -1; border-radius: 10px; background: rgba(8,24,44,.78); border: 1px solid rgba(255,255,255,.2); }
+.tela-ctrl .vol-grupo:hover .vol-desliza, .tela-ctrl .vol-grupo:focus-within .vol-desliza { max-width: none; margin: 0; opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+/* live pequena: nome numa linha só (com reticências), Sair da live só o ícone, botões menores */
+.tela.pequena > .tela-rotulo { display: block; max-width: calc(100% - 64px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; padding: 4px 8px; }
+.tela.pequena > .sair-live { padding: 5px 7px; gap: 0; }
+.tela.pequena > .sair-live > span { display: none; }
+.tela.pequena > .tela-ctrl { gap: 4px; padding: 4px 6px; right: 8px; bottom: 8px; }
+.tela.pequena .tela-ctrl input[type=range] { width: 80px; }
+.tela.pequena > :is(.btn-jogar, .btn-desenhar), .tela.pequena .jog-canto { width: 28px; height: 28px; left: 8px; bottom: 8px; }
+.tela.mini > .tela-rotulo { max-width: calc(100% - 50px); }
+.tela.mini .tela-ctrl .vol-pct { display: none; }
+.tela.pequena > .btn-desenhar { left: 40px; }
+.tela.pequena:not(:has(> .btn-jogar:not(.oculto), > .jog-canto)) > .btn-desenhar { left: 8px; }
+/* bem pequena: sem o botão de janela flutuante (o Abrir em outra janela continua) */
+.tela.mini > .tela-ctrl > .bt-flutuante { display: none; }
