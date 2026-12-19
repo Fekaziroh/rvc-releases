@@ -17,6 +17,11 @@ function menuServidor(pos, id = st.srv) {
   const av = avisosSalas(id);
   if (av.nl || av.mencoes) itens.push({ texto: 'Marcar como lido', icone: icone('checks'), acao: () => marcarSrvLido(id) });
   if (extra) itens.push({ texto: 'Convidar', icone: icone('pessoaMais'), acao: () => copiarConvite(id) });
+  const fixo = eu.srvsFixos.includes(id);
+  itens.push({ texto: fixo ? 'Desafixar da barra' : 'Fixar na barra', icone: icone('fixar'), acao: () => {
+    eu.srvsFixos = fixo ? eu.srvsFixos.filter((x) => x !== id) : [...eu.srvsFixos, id].slice(-BARRA_MAX);
+    salvarEmBreve(); renderDocaServidor();
+  } });
   itens.push(itemSilenciar('srv:' + id, ['Silenciar servidor', 'Reativar avisos']));
   if (pg) itens.push({ texto: 'Criar canal', icone: icone('mais'), acao: aqui(() => { $('inp-sala').value = ''; $('dlg-sala').showModal(); }) });
   if (pa) itens.push({ texto: 'Registro de auditoria', icone: icone('lista'), acao: aqui(() => abrirCfgServidor('auditoria')) });
@@ -104,6 +109,7 @@ async function sairDoServidor(id) {
   if (st.salaSrv === id) sairSala();
   eu.servidores = eu.servidores.filter((x) => x.id !== id);
   eu.barraSrvs = eu.barraSrvs.filter((x) => x !== id);
+  eu.srvsFixos = eu.srvsFixos.filter((x) => x !== id);
   trocarServidor(st.srv === id ? 'geral' : st.srv);
   anunciar();
 }

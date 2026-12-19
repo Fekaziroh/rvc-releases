@@ -182,6 +182,7 @@ async function iniciar() {
   validarPacotes(); // emojis e sons dos servidores (depois dos servidores: só os de que ainda sou)
   eu.srvsFim = (Array.isArray(eu.srvsFim) ? eu.srvsFim : []).map((f) => ({ rec: servidorValido(f?.rec), ate: Number(f?.ate) })).filter((f) => f.rec?.fim && f.ate > Date.now()).slice(-10);
   eu.barraSrvs = (Array.isArray(eu.barraSrvs) ? eu.barraSrvs : []).filter((x) => x === 'geral' || idServidorOk(x)).slice(0, BARRA_MAX);
+  eu.srvsFixos = [...new Set((Array.isArray(eu.srvsFixos) ? eu.srvsFixos : []).filter((x) => x === 'geral' || idServidorOk(x)))].slice(0, BARRA_MAX);
   st.srv = srvExtra(eu.srvAtual) ? eu.srvAtual : 'geral';
   eu.auditoria = entradasValidas(eu.auditoria).slice(-AUDIT_MAX);
   eu.silenciadas = Array.isArray(eu.silenciadas) ? eu.silenciadas.filter((x) => typeof x === 'string' && x.length <= 70).slice(-100) : [];
@@ -988,6 +989,7 @@ function removerServidor(id, canais, msg) {
   eu.servidores = eu.servidores.filter((e) => e.id !== id);
   if (eu.pacotes) delete eu.pacotes[id];
   eu.barraSrvs = eu.barraSrvs.filter((x) => x !== id);
+  eu.srvsFixos = eu.srvsFixos.filter((x) => x !== id);
   if (st.srv === id) trocarServidor('geral');
   if (msg) aviso(msg);
   salvarEmBreve(); anunciar(); render();

@@ -152,7 +152,8 @@ function maisServidores(cls) {
 }
 /** Os servidores da barra (até 3). Clique abre; botão direito, o menu dele; segurar, a lista de todos. O + só cabe com menos de 3. */
 function botoesServidores(cls, marcar, clsMais) {
-  const ids = servidoresDaBarra(), bts = [];
+  // numa chamada a barra fica só com os servidores fixados (botão direito no servidor: Fixar na barra)
+  const ids = st.sala ? eu.srvsFixos.filter((id) => id === 'geral' || srvExtra(id)) : servidoresDaBarra(), bts = [];
   for (const id of ids) {
     const b = el('button', cls + (marcar && id === st.srv ? ' sel' : '')); b.type = 'button'; b.dataset.srv = id;
     // (o servidor da chamada fica na barra como os outros: antes sumia e só voltava com o mouse em cima)
@@ -686,7 +687,7 @@ function renderDocaServidor() {
   }
   const d = dadosInicio();
   // só o servidor da chamada importa: trocar de canal no mesmo servidor não refaz a pílula (as fotos piscavam)
-  const chave = JSON.stringify([st.sala && !st.privada ? st.salaSrv || 'geral' : '', eu.grupo, st.grupoFotoTem, st.srv, noInicio, servidoresDaBarra(), eu.servidores.map((e) => [e.nome, e.fotoTem]), [...st.presenca.values()].map((p) => p.srvs.join()), d.pessoas.length, d.vivos.length, d.naoLidas, !!st.modoMsgs, avisosSalas()]);
+  const chave = JSON.stringify([st.sala && !st.privada ? st.salaSrv || 'geral' : '', !!st.sala, eu.srvsFixos, eu.grupo, st.grupoFotoTem, st.srv, noInicio, servidoresDaBarra(), eu.servidores.map((e) => [e.nome, e.fotoTem]), [...st.presenca.values()].map((p) => p.srvs.join()), d.pessoas.length, d.vivos.length, d.naoLidas, !!st.modoMsgs, avisosSalas()]);
   if (barra._chave === chave) return;
   barra._chave = chave;
   const pil = pilulaBarra(d, noInicio);
