@@ -1227,16 +1227,19 @@ function abrirListaNotas(abrir) {
   if (!caixa) return;
   abrir ??= !caixa.classList.contains('lista-aberta');
   caixa.classList.toggle('lista-aberta', abrir);
-  $('notas-cab')?.querySelector('.notas-outras')?.setAttribute('aria-expanded', String(abrir));
+  caixa.querySelector(':scope > .notas-outras')?.setAttribute('aria-expanded', String(abrir));
   som(abrir ? 'abrir' : 'fechar');
   if (abrir && !UI.semMovimento()) {
-    [...lista.children].slice(0, 18).forEach((x, i) => UI.animar(x, [{ opacity: 0, transform: 'translateX(-14px)' }, { opacity: 1, transform: 'none' }], { duration: 340, delay: 60 + i * 22, easing: UI.MOLA, fill: 'backwards' }));
+    // as versões descem de baixo do botão, que fica parado no alto da coluna
+    [...lista.children].slice(0, 18).forEach((x, i) => UI.animar(x, [{ opacity: 0, transform: 'translateY(-10px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: 40 + i * 20, easing: UI.MOLA, fill: 'backwards' }));
     requestAnimationFrame(() => lista.querySelector('.sel')?.scrollIntoView({ block: 'nearest' }));
   }
 }
 async function renderNotasSobre() {
   const lista = $('notas-versoes'), texto = $('notas-texto'), cab = $('notas-cab');
   if (!lista) return;
+  // o tamanho do botão e do cabeçalho, para o botão ficar parado no alto da coluna (a aba pode ter aberto agora)
+  requestAnimationFrame(() => { const c = $('notas-sobre'), o = c?.querySelector(':scope > .notas-outras'); if (o?.offsetWidth) c.style.setProperty('--bot', o.offsetWidth + 'px'); if (cab.offsetHeight) c.style.setProperty('--cab', cab.offsetHeight + 'px'); });
   if (!lista.children.length) { cab.replaceChildren(); texto.replaceChildren(el('p', 'sub', 'Carregando…')); }
   let versoes;
   try { versoes = await listarVersoes(); } catch (e) { texto.replaceChildren(el('p', 'sub', 'Não foi possível carregar.')); registrar('aviso', 'notas no Sobre: ' + e); return; }
@@ -1262,11 +1265,20 @@ async function renderNotasSobre() {
   const h = el('h4'); h.append(`RVC! ${v.versao}`, pilula(v.exp));
   tit.append(h);
   if (v.data) tit.append(el('span', 'sub notas-data', new Date(v.data).toLocaleDateString(local(), { day: '2-digit', month: 'long', year: 'numeric' })));
-  const outras = el('button', 'notas-outras'); outras.type = 'button';
-  outras.append(icone('lista'), el('span', '', 'Versões'), el('span', 'notas-qtd', String(versoes.length)));
-  outras.setAttribute('aria-expanded', String($('notas-sobre').classList.contains('lista-aberta')));
-  outras.onclick = () => abrirListaNotas();
-  cab.replaceChildren(outras, tit); // do lado da lista, que abre à esquerda
+  // o botão fica no alto da coluna das versões (não muda de lugar ao abrir e fechar a lista); feito uma vez só
+  const caixa = $('notas-sobre');
+  let outras = caixa.querySelector(':scope > .notas-outras');
+  if (!outras) {
+    outras = el('button', 'notas-outras'); outras.type = 'button';
+    outras.append(icone('lista'), el('span', '', 'Versões'), el('span', 'notas-qtd'));
+    outras.onclick = () => abrirListaNotas();
+    caixa.append(outras);
+  }
+  outras.querySelector('.notas-qtd').textContent = String(versoes.length);
+  outras.setAttribute('aria-expanded', String(caixa.classList.contains('lista-aberta')));
+  cab.replaceChildren(tit);
+  const medir = () => { if (outras.offsetWidth) caixa.style.setProperty('--bot', outras.offsetWidth + 'px'); if (cab.offsetHeight) caixa.style.setProperty('--cab', cab.offsetHeight + 'px'); };
+  medir(); requestAnimationFrame(medir); // (com a aba escondida não tem tamanho: mede de novo quando aparecer)
   texto.replaceChildren();
   montarNotas(texto, v.notas?.trim() || 'Melhorias e correções.');
   texto.scrollTop = 0;
