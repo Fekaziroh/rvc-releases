@@ -19,6 +19,8 @@ Object.assign(ICONES, {
 });
 
 st.camMsid = new MediaStream();
+st.dispensadas = new Set(); // cartões de live fechados no X (voltam pelo AO VIVO ou pela faixa de escondidas)
+st.assistindoIds = new Set(); // de quem você assistia (por pessoa: vale quando a live dela fecha e abre de novo)
 st.assistindo = new Set();   // lives que você clicou para assistir (as outras ficam num cartão até o clique)
 st.ocultas = new Set();      // "n:<pessoa>", "t:<pessoa>", "c:<pessoa>": telas que você escondeu
 st.destacadas = new Map();   // mesma chave -> rótulo da janela separada
@@ -173,10 +175,10 @@ function enfeitarTela(box, k) {
     ctrl.append(botaoTela('flutuante', 'Janela flutuante', () => box._video.requestPictureInPicture().catch(() => aviso('Não foi possível abrir a janela flutuante.', true))));
   }
   // sair da live de outra pessoa: botão com texto, à vista (o olhinho sozinho passava despercebido)
-  if (remoto && !box.classList.contains('cam') && !box.querySelector('.btn-jogar')) box.append(botaoJogar(box)); // ícone no canto da live (fora da barra de botões)
+  if (remoto && !box.classList.contains('cam') && !box.classList.contains('tela-convite') && !box.querySelector('.btn-jogar')) box.append(botaoJogar(box)); // ícone no canto da live (fora da barra de botões)
   // lápis: em toda live (a sua prévia também), nunca na câmera
   if (/^[nt]:/.test(k) && !box.classList.contains('cam') && !box.classList.contains('tela-aviso') && !box.querySelector('.btn-desenhar')) box.append(botaoDesenhar(box));
-  if (remoto && !box.querySelector('.sair-live')) {
+  if (remoto && !box.classList.contains('tela-convite') && !box.querySelector('.sair-live')) { // (o cartão tem o X)
     const s = el('button', 'sair-live'); s.type = 'button';
     s.append(icone('sair'), el('span', '', 'Sair da live'));
     s.onclick = (e) => { e.stopPropagation(); ocultar(box._base || base); };
@@ -277,7 +279,7 @@ function ocultar(base) {
   renderOcultas();
 }
 function mostrar(base) {
-  st.ocultas.delete(base);
+  st.ocultas.delete(base); st.dispensadas.delete(base);
   atualizarMidia();
   renderOcultas();
 }

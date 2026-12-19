@@ -1087,7 +1087,7 @@ function sairSala(trocando = false) {
   st.saindo = true; // fechar as conexões abaixo não pode virar "fulano desligou" (era você que saiu)
   if (transmitindo() || st.nativo) pararTela();
   desligarCamera();
-  st.ocultas.clear(); st.assistindo.clear(); st.foco = null; // na próxima sala, cada live volta a pedir o Assistir
+  st.ocultas.clear(); st.assistindo.clear(); st.assistindoIds.clear(); st.dispensadas.clear(); st.foco = null; // na próxima sala, cada live volta a pedir o Assistir
   for (const b of [...st.destacadas.keys()]) trazerDeVolta(b);
   for (const id of [...st.pares.keys()]) {
     enviar(st.pares.get(id), { tipo: 'tchau' });
@@ -1594,6 +1594,11 @@ function criarPar(info) {
     try {
       const d = JSON.parse(e.data);
       if (d.risco) receberRisco(par, d.risco); // lápis na live (desenho.js)
+      // só o risco, sem o estado: antes caía no estado abaixo e apagava tudo da pessoa (live, câmera, mudo). Quem
+      // transmitia e desenhava na própria live sumia para todos, e o AO VIVO não abria mais nada.
+      if (!('mudo' in d)) return;
+      // pediu o meu estado (abriu o AO VIVO e a live dessa pessoa não tinha chegado aqui): manda de novo
+      if (d.quer === 1 && Date.now() - (par.respondeuEm || 0) > 2000) { par.respondeuEm = Date.now(); setTimeout(() => enviarEstado(par), 0); }
       if (d.toc) receberTocador(d.toc); // tocador da sala (YouTube / SoundCloud)
       // passar o controle (controle.js): o que posso usar e meu número de jogador
       const ctrl = d.ctrl && typeof d.ctrl === 'object' && (d.ctrl.tm === true || d.ctrl.pad === true) ? { tm: d.ctrl.tm === true, pad: d.ctrl.pad === true, n: Math.max(2, Math.min(8, Number(d.ctrl.n) | 0)) } : null;
@@ -1672,9 +1677,9 @@ function fecharPar(id, saiu = false) {
   }
 }
 
-function enviarEstado(par) {
+function enviarEstado(par, quer = false) {
   if (par.dc && par.dc.readyState === 'open') {
-    par.dc.send(JSON.stringify({ toc: st.toc || undefined, ctrl: ctrlPara(par.id), mudo: st.mudo, surdo: st.surdo, micSemSom: !!st.avisoMic, transmitindo: transmitindo(), nativa: st.nativo?.compartilhando ? st.nativo.porta : null, chave: st.nativo?.compartilhando ? st.nativo.chave : null, udp: st.nativo?.compartilhando ? 1 : undefined, cam: st.cam ? st.camMsid.id : null,
+    par.dc.send(JSON.stringify({ quer: quer ? 1 : undefined, toc: st.toc || undefined, ctrl: ctrlPara(par.id), mudo: st.mudo, surdo: st.surdo, micSemSom: !!st.avisoMic, transmitindo: transmitindo(), nativa: st.nativo?.compartilhando ? st.nativo.porta : null, chave: st.nativo?.compartilhando ? st.nativo.chave : null, udp: st.nativo?.compartilhando ? 1 : undefined, cam: st.cam ? st.camMsid.id : null,
       conexao: eu.conexao || 'auto', nativa6: st.nativo?.compartilhando && st.nativo.ip6 ? st.nativo.ip6 : undefined, nativa4: st.nativo?.compartilhando && st.nativo.ip4 ? st.nativo.ip4 : undefined, furos: st.furos?.size ? Object.fromEntries(st.furos) : undefined,
       rep: st.rede?.ip && !(st.repasseFalhou > Date.now()) ? 1 : undefined, aac: 1, hevc: suportaHevc ? 1 : undefined, soAudio: st.nativo?.compartilhando && st.soAudio ? (st.fonteSel?.nomeAudio || 'Som do PC').slice(0, 60) : undefined, soAudioIc: st.nativo?.compartilhando && st.soAudio ? st.fonteSel?.iconeAudio || undefined : undefined, plano: st.nativo?.compartilhando && st.planoRep ? st.planoRep : undefined, repasse: st.meuRepasse?.porta ? { porta: st.meuRepasse.porta, chave: st.meuRepasse.chave } : undefined }));
   }

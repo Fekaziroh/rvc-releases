@@ -97,7 +97,8 @@ function receberTocador(o) {
 function sairTocador() { st.toc = null; toc.fora = false; aplicarTocador(); }
 /** Sair do player só neste PC (os outros continuam): no lugar, um cartão com a prévia. Voltar abre no ponto da sala. */
 function sairDoPlayer(sim) {
-  if (toc.fora === sim) return;
+  if (!sim) toc.escondido = null;
+  if (toc.fora === sim) { if (!sim) aplicarTocador(); return; }
   toc.fora = sim;
   som(sim ? 'fechar' : 'abrir');
   aplicarTocador();
@@ -114,6 +115,22 @@ function cartaoFora(it) {
   const bt = el('button', 'btn primario', 'Assistir'); bt.type = 'button';
   bt.onclick = (e) => { e.stopPropagation(); sairDoPlayer(false); };
   meio.append(site, toc.cartao, bt);
+  c.append(meio, botaoFecharPrevia(() => { toc.escondido = chaveItem(st.toc?.i); som('fechar'); aplicarTocador(); }));
+  return c;
+}
+/** X no canto de uma prévia (do player ou de uma live): tira o cartão do palco. */
+function botaoFecharPrevia(acao) {
+  const x = el('button', 'fechar-previa'); x.type = 'button'; x.dataset.dica = 'Fechar'; x.setAttribute('aria-label', 'Fechar');
+  x.append(icone('fechar'));
+  x.onclick = (e) => { e.stopPropagation(); acao(); };
+  return x;
+}
+/** Ao vivo pausado: a capa escurecida com "Pausado" (antes era só preto). */
+function cartaoPausado(it) {
+  const c = el('div', 'toc-pausado');
+  const capa = capaItem(it);
+  if (capa) { const img = el('img'); img.src = capa; img.alt = ''; img.draggable = false; img.onerror = () => img.remove(); c.append(img); }
+  const meio = el('div', 'toc-pausado-meio'); meio.append(icone('pausar'), el('span', '', 'Pausado'));
   c.append(meio);
   return c;
 }
@@ -132,7 +149,7 @@ function criarFrame(it, pos) {
   if (toc.fora) { suporte().replaceChildren(cartaoFora(it)); return; }
   suporte().querySelector('.toc-fora')?.remove();
   // ao vivo pausado: sem player (voltar abre de novo na ponta)
-  if (aoVivo(it) && !st.toc?.tocando) { suporte().replaceChildren(el('div', 'toc-pausado', 'Pausado')); return; }
+  if (aoVivo(it) && !st.toc?.tocando) { suporte().replaceChildren(cartaoPausado(it)); return; }
   suporte().querySelector('.toc-pausado')?.remove();
   const f = el('iframe');
   f._t = it.t;
@@ -262,7 +279,8 @@ function aplicarTocador() {
   renderTocador();
 }
 /** Para o palco (quererMidia): o player, se estiver no modo Vídeo. */
-const tocadorNoPalco = () => !!(itemAtual() && eu.tocVideo !== false);
+// fora do player com a prévia fechada (X): some do palco até a próxima música ou até voltar a assistir
+const tocadorNoPalco = () => !!(itemAtual() && eu.tocVideo !== false && !(toc.fora && toc.escondido && toc.escondido === chaveItem(st.toc.i)));
 function criarTileTocador() {
   const box = el('div', 'tela tocador');
   const it = itemAtual();

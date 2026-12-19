@@ -975,7 +975,9 @@ function dicaPing() {
 function renderRotulos() {
   for (const box of st.midia.values()) {
     if (box._visor) { const v = box._visor; const t = (box._par ? box._par.nome : 'Você') + (v.w ? ` · ${v.w}×${v.h} · ${v.fps} qps · ${fmt(v.mbps)} Mbps` : v.erro ? ' · ' + v.erro : ' · conectando…'); if (box._rotulo.textContent !== t) box._rotulo.textContent = t; continue; }
+    box._previa?.(); // cartão de live: a prévia mais nova de quem transmite
     if (!box._rotulo || !box._par) continue;
+    if (box.classList.contains('tela-convite')) continue; // o rótulo do cartão é só o nome
     const r = box._par.stats?.receb;
     let t = box._par.nome;
     if (r) t += ` · ${r.w || '–'}×${r.h || '–'} · ${r.fps ?? '–'} qps · ${fmt(r.mbps)} Mbps · ${r.codec || ''}`;

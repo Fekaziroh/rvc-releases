@@ -523,11 +523,16 @@ function criarTileConvite({ par, base }) {
   const meio = el('div', 'convite-live');
   const av = avatar({ ...(st.presenca.get(par.id) || {}), id: par.id, nome: par.nome, cor: par.cor }, 'g');
   const bt = el('button', 'btn primario', 'Assistir'); bt.type = 'button';
-  bt.onclick = () => { st.assistindo.add(base); som('abrir'); atualizarMidia(); };
+  bt.onclick = () => { st.assistindo.add(base); st.ocultas.delete(base); st.dispensadas.delete(base); som('abrir'); atualizarMidia(); renderOcultas(); };
   const selo = el('span', 'selo-vivo', 'AO VIVO');
   meio.append(av, el('b', '', par.nome), selo, bt);
   const rot = el('div', 'tela-rotulo', par.nome);
-  box.append(meio, rot);
+  // a prévia de quem transmite atrás do cartão (a mesma do mouse em cima do AO VIVO), atualizada pelo rótulo
+  const capa = el('img', 'convite-capa'); capa.alt = ''; capa.draggable = false; capa.hidden = true;
+  box._previa = () => { const img = previaDe(st.presenca.get(par.id)); if (img && capa.src !== img) { capa.src = img; capa.hidden = false; } };
+  box._previa();
+  const x = botaoFecharPrevia(() => { st.ocultas.add(base); st.dispensadas.add(base); som('fechar'); atualizarMidia(); renderOcultas(); });
+  box.append(capa, meio, rot, x);
   box._rotulo = rot; box._par = par; box._base = base;
   $('telas').append(box);
   return box;
@@ -847,6 +852,7 @@ function assistirLive(salaId, salaNome, id) {
   st.querAssistir = id; st.querAssistirAte = Date.now() + 60e3; // se não entrar na sala, o pedido não fica valendo para depois
   // escondida ou em outra janela: volta para a sala
   for (const b of [...st.ocultas]) if (b.split(':')[1] === id) st.ocultas.delete(b);
+  for (const b of [...st.dispensadas]) if (b.split(':')[1] === id) st.dispensadas.delete(b);
   for (const b of [...st.destacadas.keys()]) if (b.split(':')[1] === id) trazerDeVolta(b);
   // vendo outra coisa (início, mensagens, uma conversa): vai para a sala, onde a live aparece
   const irParaSala = () => { if (st.modoMsgs) sairMensagens(); else if (st.dm || st.verSala) { st.dm = null; st.verSala = null; render(); } };
@@ -854,6 +860,16 @@ function assistirLive(salaId, salaNome, id) {
   // o meio (onde a live aparece) recolhido: abria a live escondida e parecia que o clique não fazia nada
   if (st.meioFechado) { st.meioFechado = false; aplicarColunas(); renderTrilhos(); }
   if (st.sala !== salaId) { entrarSala(salaId, salaNome); return; }
+  // a live dessa pessoa ainda não chegou por aqui: diz o que está acontecendo, pede o estado dela de novo e,
+  // sem conexão, tenta reconectar (o pedido de assistir vale por 60 s: a live abre assim que chegar)
+  const par = st.pares.get(id);
+  registrar('info', `AO VIVO de ${id.slice(0, 8)}: conexão ${par?.pc.connectionState || 'nenhuma'}, canal ${par?.dc?.readyState || '-'}, live ${par?.remoto?.chave ? 'sim' : 'não'}`);
+  if (!par?.remoto?.chave) {
+    aviso(`Conectando à live de ${st.presenca.get(id)?.nome || par?.nome || '…'}`);
+    if (par?.dc?.readyState === 'open') enviarEstado(par, true);
+    else if (par && par.pc.connectionState !== 'connected') { try { par.pc.restartIce(); } catch {} }
+    else if (!par) reconciliar();
+  }
   atualizarMidia(); renderOcultas();
   const base = [...quererMidia().keys()].map(baseTela).find((b) => /^[nt]:/.test(b) && b.split(':')[1] === id);
   if (base && st.midia.size > 1 && st.foco !== base) focar(base); // com mais de uma tela, já em destaque
@@ -862,13 +878,22 @@ function atualizarMidia() {
   garantirRepasse();
   const quer = quererMidia();
   // o que você escondeu ou levou para outra janela não aparece aqui (e a live escondida nem é baixada)
-  for (const k of [...quer.keys()]) { const b = baseTela(k); if (!k.startsWith('a:') && (st.ocultas.has(b) || st.destacadas.has(b))) quer.delete(k); }
+  for (const [k, q] of [...quer]) {
+    const b = baseTela(k);
+    if (k.startsWith('a:') || !(st.ocultas.has(b) || st.destacadas.has(b))) continue;
+    quer.delete(k);
+    // saiu da live de alguém: no lugar, o cartão com a prévia dela e "Assistir" (o X tira o cartão também)
+    if (/^[nt]:/.test(k) && q.par && st.ocultas.has(b) && !st.destacadas.has(b) && !st.dispensadas.has(b)) quer.set('v:' + q.par.id, { tipo: 'convite', par: q.par, base: b });
+  }
   // live de outra pessoa só abre com um clique (a não ser com "Abrir lives sozinho"): até lá, um cartão no lugar, e nada é baixado
   if (eu.liveAuto !== true) for (const [k, q] of [...quer]) {
     if (/^[nt]:/.test(k) && q.par && st.querAssistir === q.par.id && Date.now() < (st.querAssistirAte || 0)) { st.assistindo.add(baseTela(k)); st.querAssistir = null; }
+    // já assistia essa pessoa nesta sala: a live dela fechou e abriu de novo (ou mudou de jeito), abre sozinha
+    if (/^[nt]:/.test(k) && q.par && st.assistindoIds.has(q.par.id)) st.assistindo.add(baseTela(k));
+    if (/^[nt]:/.test(k) && q.par && st.assistindo.has(baseTela(k))) st.assistindoIds.add(q.par.id);
     if (!/^[nt]:/.test(k) || !q.par || st.assistindo.has(baseTela(k))) continue;
     quer.delete(k);
-    quer.set('v:' + q.par.id, { tipo: 'convite', par: q.par, base: baseTela(k) });
+    if (!st.dispensadas.has(baseTela(k))) quer.set('v:' + q.par.id, { tipo: 'convite', par: q.par, base: baseTela(k) });
   }
 
   for (const [k, e] of st.midia) {
