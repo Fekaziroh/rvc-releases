@@ -3,6 +3,14 @@
 // para todos da sala; cada um desenha por cima da mesma live, na cor do perfil de quem riscou. O traço some sozinho.
 
 const RISCO_FICA = 3000, RISCO_SOME = 900, RISCO_MAX = 60, RISCO_PONTOS = 2000;
+// o que cada um escolhe no botão direito do lápis: quanto tempo o traço fica (1 a 6 s; mais que isso viraria pichação
+// na live dos outros), o tom da própria cor (mais claro ou mais escuro, a cor continua a do perfil) e a opacidade
+const FICA_MIN = 1, FICA_MAX = 6;
+const lapisValido = (l) => ({
+  fica: Math.min(FICA_MAX, Math.max(FICA_MIN, Math.round(Number(l?.fica) || RISCO_FICA / 1000))),
+  tom: Math.min(2, Math.max(-2, Math.round(Number(l?.tom) || 0))),
+  op: Math.min(100, Math.max(40, Math.round((Number(l?.op) || 100) / 10) * 10)),
+});
 const riscos = new Map(); // `${autor}:${id}` -> { alvo, cor, pts: [x, y, ...], fim }
 const desenho = { box: null, atual: null, novos: [], envio: 0, laco: 0, n: 0 };
 
@@ -12,13 +20,46 @@ function telaDaLive(alvo) {
   return null;
 }
 // sem cor no perfil (cinza): o amarelo de destaque, que aparece em qualquer imagem
-const corRisco = () => (eu.corModo === 'nenhuma' || !eu.cor ? '#ffc857' : eu.cor);
+const corBase = () => (eu.corModo === 'nenhuma' || !eu.cor ? '#ffc857' : eu.cor);
+/** A cor do traço: a do perfil, puxada para o branco ou para o preto conforme o tom escolhido. */
+function corRisco() {
+  const c = corBase(), tom = lapisValido(eu.lapis).tom;
+  if (!tom) return c;
+  const alvo = tom > 0 ? 255 : 0, k = Math.abs(tom) * .28;
+  return '#' + [1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * (1 - k) + alvo * k).toString(16).padStart(2, '0')).join('');
+}
 const alvoDa = (box) => (box._par ? box._par.id : eu.id);
 
 function botaoDesenhar(box) {
   const b = botaoTela('lapis', 'Desenhar', () => (desenho.box === box ? pararDeDesenhar() : comecarADesenhar(box)));
   b.classList.add('btn-desenhar');
+  b.removeAttribute('title'); b.dataset.dica = 'Desenhar|Botão direito: opções';
+  b.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); menuLapis({ x: e.clientX, y: e.clientY }); };
   return b;
+}
+/** Botão direito no lápis: três réguas (tempo, tom, opacidade), com a amostra do traço. */
+function menuLapis(pos) {
+  const l = lapisValido(eu.lapis);
+  const amostra = el('span', 'lapis-amostra');
+  const pintar = () => { amostra.style.background = corRisco(); amostra.style.opacity = lapisValido(eu.lapis).op / 100; };
+  const regua = (rotulo, min, max, valor, texto, mudar) => {
+    const box = el('div', 'volume lapis-regua');
+    const r = el('input'); r.type = 'range'; r.min = min; r.max = max; r.step = 1; r.value = valor;
+    const val = el('span', 'valor', texto(valor));
+    const linha = el('div', 'linha-vol'); linha.append(el('span', '', rotulo), val);
+    r.oninput = () => { val.textContent = texto(+r.value); mudar(+r.value); eu.lapis = lapisValido(eu.lapis); pintar(); salvarEmBreve(); };
+    box.append(linha, r);
+    return box;
+  };
+  const TONS = ['Mais escuro', 'Escuro', 'Normal', 'Claro', 'Mais claro'];
+  const cab = el('div', 'lapis-cab'); cab.append(amostra, el('span', '', 'Lápis'));
+  pintar();
+  UI.abrirMenu(pos, [
+    { elemento: cab },
+    { elemento: regua('Some depois de', FICA_MIN, FICA_MAX, l.fica, (v) => `${v} s`, (v) => { eu.lapis = { ...lapisValido(eu.lapis), fica: v }; }) },
+    { elemento: regua('Tom', -2, 2, l.tom, (v) => TONS[v + 2], (v) => { eu.lapis = { ...lapisValido(eu.lapis), tom: v }; }) },
+    { elemento: regua('Opacidade', 4, 10, l.op / 10, (v) => `${v * 10}%`, (v) => { eu.lapis = { ...lapisValido(eu.lapis), op: v * 10 }; }) },
+  ]);
 }
 
 function telaRisco(box) {
@@ -29,7 +70,8 @@ function telaRisco(box) {
       if (desenho.box !== box || e.button !== 0) return;
       e.preventDefault(); c.setPointerCapture(e.pointerId);
       desenho.atual = { id: ++desenho.n, alvo: alvoDa(box) };
-      riscos.set(eu.id + ':' + desenho.atual.id, { alvo: desenho.atual.alvo, cor: corRisco(), pts: [], fim: 0 });
+      const l = lapisValido(eu.lapis);
+      riscos.set(eu.id + ':' + desenho.atual.id, { alvo: desenho.atual.alvo, cor: corRisco(), fica: l.fica * 1000, op: l.op / 100, pts: [], fim: 0 });
       ponto(e);
     };
     c.onpointermove = (e) => { if (desenho.atual) ponto(e); };
@@ -60,7 +102,9 @@ function enviarRisco(fim) {
   clearTimeout(desenho.envio); desenho.envio = 0;
   const a = desenho.atual;
   if (!a || (!desenho.novos.length && !fim)) return;
-  const msg = JSON.stringify({ risco: { a: a.alvo, i: a.id, c: corRisco(), p: desenho.novos.splice(0), f: fim ? 1 : 0 } });
+  const l = lapisValido(eu.lapis);
+  // t e o: versões antigas ignoram (o traço fica 3 s e sem transparência para quem não atualizou)
+  const msg = JSON.stringify({ risco: { a: a.alvo, i: a.id, c: corRisco(), t: l.fica * 1000, o: l.op / 100, p: desenho.novos.splice(0), f: fim ? 1 : 0 } });
   for (const par of st.pares.values()) if (par.dc?.readyState === 'open') par.dc.send(msg);
 }
 
@@ -79,7 +123,9 @@ function receberRisco(par, d) {
       const meu = desenho.atual && eu.id + ':' + desenho.atual.id;
       for (const k2 of riscos.keys()) if (k2 !== meu) { riscos.delete(k2); break; }
     }
-    r = { alvo: d.a, cor: /^#[0-9a-f]{6}$/i.test(d.c) ? d.c : '#ffc857', pts: [], fim: 0 };
+    const t = Number(d.t), o = Number(d.o);
+    r = { alvo: d.a, cor: /^#[0-9a-f]{6}$/i.test(d.c) ? d.c : '#ffc857', fica: Number.isFinite(t) ? Math.min(FICA_MAX, Math.max(FICA_MIN, t / 1000)) * 1000 : RISCO_FICA,
+      op: Number.isFinite(o) ? Math.min(1, Math.max(.4, o)) : 1, pts: [], fim: 0 };
     riscos.set(k, r);
   }
   if (r.pts.length < RISCO_PONTOS * 2) r.pts.push(...d.p);
@@ -99,7 +145,7 @@ function pintarRiscos() {
   for (const [k, r] of riscos) {
     // quem desenhava saiu no meio do traço (o fim nunca chegou): o traço termina sozinho
     if (!r.fim && r.ult && agora - r.ult > 4000) r.fim = r.ult;
-    if (r.fim && agora - r.fim > RISCO_FICA + RISCO_SOME) { riscos.delete(k); continue; }
+    if (r.fim && agora - r.fim > (r.fica || RISCO_FICA) + RISCO_SOME) { riscos.delete(k); continue; }
     const box = telaDaLive(r.alvo);
     if (!box) { riscos.delete(k); continue; }
     if (!porTela.has(box)) porTela.set(box, []);
@@ -125,7 +171,7 @@ function pintarRiscos() {
     g.lineWidth = 4 * dpr;
     g.shadowColor = 'rgba(0,0,0,.4)'; g.shadowBlur = 3 * dpr;
     for (const r of lista) {
-      g.globalAlpha = r.fim ? Math.max(0, Math.min(1, 1 - (agora - r.fim - RISCO_FICA) / RISCO_SOME)) : 1;
+      g.globalAlpha = (r.op ?? 1) * (r.fim ? Math.max(0, Math.min(1, 1 - (agora - r.fim - (r.fica || RISCO_FICA)) / RISCO_SOME)) : 1);
       g.strokeStyle = r.cor;
       g.beginPath();
       for (let i = 0; i < r.pts.length; i += 2) g[i ? 'lineTo' : 'moveTo'](x0 + r.pts[i] * sx, y0 + r.pts[i + 1] * sy);
@@ -135,7 +181,7 @@ function pintarRiscos() {
     g.restore();
   }
   // só anima enquanto algum traço está sumindo; nos 3 s em que ele fica parado na tela, espera sem desenhar
-  const fins = [...riscos.values()].filter((r) => r.fim).map((r) => r.fim + RISCO_FICA);
+  const fins = [...riscos.values()].filter((r) => r.fim).map((r) => r.fim + (r.fica || RISCO_FICA));
   clearTimeout(desenho.confere);
   if (fins.some((t) => t <= agora)) animarRiscos();
   else if (fins.length) desenho.confere = setTimeout(animarRiscos, Math.min(...fins) - agora + 5);
@@ -148,7 +194,7 @@ function comecarADesenhar(box) {
   desenho.box = box;
   telaRisco(box);
   box.classList.add('desenhando');
-  for (const b of box.querySelectorAll('.btn-desenhar')) { b.classList.add('ligado'); b.title = 'Parar de desenhar'; }
+  for (const b of box.querySelectorAll('.btn-desenhar')) { b.classList.add('ligado'); b.dataset.dica = 'Parar de desenhar|Botão direito: opções'; }
 }
 
 function pararDeDesenhar() {
@@ -157,7 +203,7 @@ function pararDeDesenhar() {
   if (desenho.atual) { const r = riscos.get(eu.id + ':' + desenho.atual.id); if (r) r.fim = performance.now(); enviarRisco(true); desenho.atual = null; }
   desenho.box = null;
   box.classList.remove('desenhando');
-  for (const b of box.querySelectorAll('.btn-desenhar')) { b.classList.remove('ligado'); b.title = 'Desenhar'; }
+  for (const b of box.querySelectorAll('.btn-desenhar')) { b.classList.remove('ligado'); b.dataset.dica = 'Desenhar|Botão direito: opções'; }
 }
 
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && desenho.box) pararDeDesenhar(); });

@@ -4748,3 +4748,8 @@ input, textarea { caret-color: var(--acento); }
 .tela.pequena:not(:has(> .btn-jogar:not(.oculto), > .jog-canto)) > .btn-desenhar { left: 8px; }
 /* bem pequena: sem o botão de janela flutuante (o Abrir em outra janela continua) */
 .tela.mini > .tela-ctrl > .bt-flutuante { display: none; }
+/* botão direito no lápis da live */
+.menu-app .lapis-cab { display: flex; align-items: center; gap: 8px; padding: 6px 10px 2px; font: 600 12.5px var(--f-texto); color: var(--texto); }
+.lapis-amostra { width: 28px; height: 5px; border-radius: 3px; box-shadow: 0 1px 2px rgba(0,0,0,.35); }
+.menu-app .lapis-regua { min-width: 210px; }
+.menu-app .lapis-regua input[type=range] { width: 100%; }
