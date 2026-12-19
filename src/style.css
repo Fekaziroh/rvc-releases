@@ -4709,3 +4709,7 @@ input, textarea { caret-color: var(--acento); }
 .tela-convite > .convite-capa { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(.42) saturate(1.1); }
 .tela-convite:has(> .convite-capa) .convite-live { position: relative; }
 .tela-convite:has(> .convite-capa) .convite-live b { color: #fff; }
+/* só cartões no alto (live sem clicar em Assistir, live que você saiu, player fora): faixa baixa, o chat fica com o resto */
+.sala-corpo.chat-baixo:not(.sem-conversa):has(#telas:not(:empty)):not(:has(#telas > .tela:not(.tela-convite):not(.tocador.fora))) { grid-template-rows: minmax(96px, 210px) 8px minmax(0, 1fr); }
+.sala-corpo.chat-baixo:has(#telas:not(:empty)):not(:has(#telas > .tela:not(.tela-convite):not(.tocador.fora))) .convite-live { gap: 6px; padding: 12px; }
+.sala-corpo.chat-baixo:has(#telas:not(:empty)):not(:has(#telas > .tela:not(.tela-convite):not(.tocador.fora))) .convite-live .avatar { --tam: 40px; }
