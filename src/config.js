@@ -497,7 +497,11 @@ function fecharAnimado(d, valor) {
     d._fechar = null; d.classList.remove('fechando'); d.getAnimations().forEach((a) => a.cancel());
     if (d.open) d.close(valor);
   };
-  UI.animar(d, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(6px) scale(.97)' }], { duration: 150, easing: 'ease-in', fill: 'forwards' }).finished.then(fim, fim);
+  // em janela (na chamada): o diálogo é do tamanho da tela e transparente; quem encolhe é só a janela de dentro.
+  // Encolher o diálogo inteiro, com o desfoque da chamada atrás, engasgava e a janela sumia de uma vez.
+  const alvo = d.classList.contains('janela') ? d.querySelector(':scope > .config') || d : d;
+  if (alvo !== d) alvo.getAnimations().forEach((a) => a.cancel()); // a animação de abrir ainda segurava o lugar
+  UI.animar(alvo, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(8px) scale(.96)' }], { duration: 170, easing: 'cubic-bezier(.4,0,.9,.6)', fill: 'forwards' }).finished.then(() => { if (alvo !== d) alvo.getAnimations().forEach((a) => a.cancel()); fim(); }, fim);
 }
 /** Abrir de novo enquanto fecha: desfaz a saída. */
 function cancelarFechamento(d) {
@@ -1486,8 +1490,8 @@ function ligarConfig() {
     $('cores-rastro').append(livre);
   }
   for (const b of $('seg-rastro').children) {
-    b.onclick = () => { eu.rastro = b.dataset.rastro; eu.luzMouse = true; aplicarAparencia(); salvarEmBreve(); previaRastro(b.dataset.rastro); };
-    b.onpointerenter = () => previaRastro(b.dataset.rastro);
+    b.onclick = () => { eu.rastro = b.dataset.rastro; eu.luzMouse = true; aplicarAparencia(); salvarEmBreve(); if (b.dataset.rastro !== rastroPrevia?.tipo) previaRastro(b.dataset.rastro); };
+    b.onpointerenter = () => { if (b.dataset.rastro !== rastroPrevia?.tipo) previaRastro(b.dataset.rastro); }; // a mesma opção de novo não recomeça
   }
   // os botões nascem depois da primeira aplicarAparencia: marca o escolhido aqui também
   for (const b of $('seg-rastro').children) b.classList.toggle('sel', b.dataset.rastro === (eu.luzMouse === false ? 'nenhum' : eu.rastro || 'luz'));
@@ -1946,6 +1950,7 @@ function previaRastro(tipo) {
   rastroPrevia ||= fazerRastro(cv);
   rastroPrevia.cor(eu.corRastro && eu.corRastro !== 'auto' ? eu.corRastro : corRastroDoTema());
   rastroPrevia.ligar(tipo);
+  rastroPrevia.tipo = tipo;
   cancelAnimationFrame(rastroPrevia.raf);
   if (tipo === 'nenhum') return;
   const ini = performance.now(), w = cv.clientWidth, h = cv.clientHeight;

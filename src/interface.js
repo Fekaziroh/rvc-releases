@@ -536,6 +536,7 @@ function abrirCartaoPerfil(p, ancora, deNovo = false) {
   const cartao = c.querySelector('.perfil-cartao'), ef = extrasDe(p).ef;
   if (ef && cartao) {
     if (!deNovo || !estavaAberto) tocarEfeitoPerfil(cartao, ef);
+    else aparicoesSutis(cartao, ef); // cartão refeito (música, jogo): as aparições de leve continuam
     // passar o mouse no banner toca de novo (sem ficar em loop)
     cartao.querySelector('.perfil-banner')?.addEventListener('mouseenter', () => tocarEfeitoPerfil(cartao, ef));
   }
@@ -618,44 +619,103 @@ const FX_PERFIL = {
   neve: { n: 26, y: [0, 0], s: [.35, 1.4], t: [2, 2.4], d: [0, .7], cores: ['#ffffff'] },
   fogo: { n: 18, y: [0, 0], s: [.4, 1.2], t: [1.3, 2.1], d: [.1, 1.3], cores: ['#ffd76a', '#ffb347', '#ff7a00', '#ff5a2a'] },
 };
-function tocarEfeitoPerfil(card, ef) {
+function tocarEfeitoPerfil(card, ef, sutil = false) {
   const cfg = FX_PERFIL[ef];
   if (!cfg || eu.calmo || card.querySelector('.perfil-fx') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const fx = el('div', 'perfil-fx ' + ef), alea = (a, b) => a + Math.random() * (b - a), um = (l) => l[Math.floor(Math.random() * l.length)];
+  const fx = el('div', 'perfil-fx ' + ef + (sutil ? ' sutil' : '')), alea = (a, b) => a + Math.random() * (b - a), um = (l) => l[Math.floor(Math.random() * l.length)];
   // cada vez sai diferente: vento (para que lado caem ou sobem), quantidade, ritmo, lado mais cheio e, nos brilhos, faixa e altura
-  const vento = alea(-1, 1), n = Math.round(cfg.n * alea(.75, 1.2)), ritmo = alea(.85, 1.2), atraso = alea(.7, 1.35);
+  const vento = alea(-1, 1), n = sutil ? Math.round(alea(1, ef === 'neve' ? 4 : 2.6)) : Math.round(cfg.n * alea(.75, 1.2)), ritmo = alea(.85, 1.2), atraso = sutil ? alea(.2, .6) : alea(.7, 1.35);
   const torto = alea(.7, 1.45), espelha = Math.random() < .5;
   const lado = (x) => { const t = Math.pow(x / 100, torto); return (espelha ? 1 - t : t) * 100; };
   const [y0, y1] = ef === 'brilhos' ? (() => { const a = alea(0, 32); return [a, a + alea(34, 66)]; })() : cfg.y;
   for (let i = 0; i < n; i++) {
     const s = el('i'), sz = alea(...cfg.s);
     // espalha pela largura em faixas (sem amontoar) e dá profundidade: as menores são mais lentas e mais apagadas
-    const x = lado((i + alea(.1, .9)) * 100 / n);
+    const x = sutil ? alea(6, 94) : lado((i + alea(.1, .9)) * 100 / n);
     const v = Math.round(vento * (ef === 'fogo' ? 18 : 30) + alea(-14, 14));
     s.style.cssText = `--x:${x.toFixed(1)}%;--y:${alea(y0, y1).toFixed(1)}%;--d:${(alea(...cfg.d) * atraso).toFixed(2)}s;--t:${(alea(...cfg.t) * ritmo * (ef === 'neve' ? 1.25 - sz * .25 : 1)).toFixed(2)}s;--s:${sz.toFixed(2)};--r:${Math.round(alea(-200, 200))}deg;--v:${v}px;--c:${um(cfg.cores)};--o:${(ef === 'neve' ? .45 + sz * .4 : 1).toFixed(2)};--b:${alea(.7, 1.4).toFixed(2)}s`;
     fx.append(s);
   }
-  if (ef === 'brilhos') { fx.style.setProperty('--faixa-ang', Math.round(alea(-28, -8) * (Math.random() < .5 ? 1 : -1)) + 'deg'); if (Math.random() < .5) fx.classList.add('volta'); }
-  if (ef === 'fogo') { // uma fogueira: base em brasa, línguas de fogo de alturas diferentes (mais altas perto do pico), núcleo claro e pedaços que se soltam
-    const ch = el('div', 'chamas'), pico = alea(28, 72), pico2 = pico + (Math.random() < .5 ? -1 : 1) * alea(22, 34), larg = alea(24, 34);
-    const altura = (x) => Math.max(Math.exp(-(((x - pico) / larg) ** 2)), .6 * Math.exp(-(((x - pico2) / (larg * .8)) ** 2)));
-    const lingua = (cls, x, h, s) => {
-      const f = el('b', cls), t = alea(.42, .78);
-      f.style.cssText = `--x:${x.toFixed(1)}%;--h:${h.toFixed(2)};--s:${s.toFixed(2)};--t:${t.toFixed(2)}s;--d:${(-alea(0, t)).toFixed(2)}s;--k:${alea(-7, 7).toFixed(1)}deg`;
-      ch.append(f);
-    };
-    const k = Math.round(alea(12, 15));
-    for (let i = 0; i < k; i++) { const x = (i + .5) * 112 / k - 6 + alea(-3, 3); lingua('', x, 1 + 1.7 * altura(x) + alea(0, .4), alea(.85, 1.25)); }
-    for (let i = 0, k2 = Math.round(k * .6); i < k2; i++) { const x = (i + .5) * 104 / k2 - 2 + alea(-4, 4); lingua('nucleo', x, .8 + 1.2 * altura(x) + alea(0, .25), alea(.6, .85)); }
-    for (let i = 0, k3 = Math.round(alea(5, 8)); i < k3; i++) { // pedaços que se soltam do alto e somem subindo
-      const x = pico + alea(-larg, larg), f = el('b', 'solta'), t = alea(.7, 1.1);
-      f.style.cssText = `--x:${x.toFixed(1)}%;--y:${(10 + 20 * altura(x)).toFixed(0)}%;--s:${alea(.35, .65).toFixed(2)};--t:${t.toFixed(2)}s;--d:${(-alea(0, t)).toFixed(2)}s;--v:${Math.round(vento * 14 + alea(-8, 8))}px`;
-      ch.append(f);
-    }
-    fx.prepend(ch);
-  }
+  if (ef === 'brilhos' && !sutil) { fx.style.setProperty('--faixa-ang', Math.round(alea(-28, -8) * (Math.random() < .5 ? 1 : -1)) + 'deg'); if (Math.random() < .5) fx.classList.add('volta'); }
+  if (ef === 'fogo' && !sutil) fx.prepend(fogoDeVerdade(vento));
   card.append(fx);
   setTimeout(() => fx.remove(), 3700);
+  if (!sutil) aparicoesSutis(card, ef);
+}
+/** Depois da animação de abrir, enquanto o cartão fica aberto: de vez em quando um ou dois (um brilho, uma bolha, uma
+ *  folha, um floco, uma fagulha), bem de leve. Um relógio por cartão, que para quando o cartão fecha ou é refeito. */
+function aparicoesSutis(card, ef) {
+  if (card._sutil) return;
+  card._sutil = true;
+  const vez = () => {
+    if (!card.isConnected || card.closest('.oculto, dialog:not([open])')) { card._sutil = false; return; }
+    if (!document.hidden && card.getClientRects().length) tocarEfeitoPerfil(card, ef, true);
+    setTimeout(vez, 4500 + Math.random() * 5500);
+  };
+  setTimeout(vez, 5200 + Math.random() * 3000);
+}
+/** Fogo de verdade, num canvas: centenas de pontos de luz que somam (do branco no pé ao vermelho na ponta), sobem
+ *  tremulando com o vento e encolhem ao esfriar. Mais altos perto de dois picos; 3,5 s, depois para (nada fica rodando). */
+function fogoDeVerdade(vento) {
+  const cv = el('canvas', 'fogo-cv'), ctx = cv.getContext('2d');
+  const alea = (a, b) => a + Math.random() * (b - a);
+  // do mais quente ao mais frio; cada cor vira uma bola de luz pronta (desenhar imagem é bem mais leve que gradiente)
+  const cores = [[255, 250, 230], [255, 232, 150], [255, 196, 70], [255, 150, 40], [242, 100, 26], [205, 56, 16], [120, 30, 10]];
+  const bolas = cores.map(([r, g, b]) => {
+    const s = document.createElement('canvas'); s.width = s.height = 64;
+    const x = s.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, `rgba(${r},${g},${b},1)`); gr.addColorStop(.4, `rgba(${r},${g},${b},.5)`); gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
+    x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+    return s;
+  });
+  const pico = alea(.25, .75), pico2 = pico + (Math.random() < .5 ? -1 : 1) * alea(.2, .32), larg = alea(.2, .3);
+  const altura = (x) => Math.max(Math.exp(-(((x - pico) / larg) ** 2)), .65 * Math.exp(-(((x - pico2) / (larg * .8)) ** 2)));
+  const ps = [];
+  let W = 0, H = 0, ini = 0, ultimo = 0, sobra = 0;
+  const quanto = (t) => (t < .35 ? t / .35 : t < 2.5 ? 1 : Math.max(0, (3.3 - t) / .8)); // acende, queima, apaga
+  const quadro = (agora) => {
+    if (!cv.isConnected) return;
+    if (!W) {
+      W = Math.max(40, Math.round(cv.clientWidth / 2)); H = Math.max(30, Math.round(cv.clientHeight / 2)); // meia resolução: mais leve e mais macio
+      cv.width = W; cv.height = H; ini = ultimo = agora;
+    }
+    const t = (agora - ini) / 1000, dt = Math.min(.05, (agora - ultimo) / 1000); ultimo = agora;
+    const env = quanto(t);
+    // nascem no pé, mais onde a chama é alta
+    sobra += dt * env * (W / 150) * 210;
+    for (; sobra >= 1; sobra--) {
+      let x, a, tent = 0;
+      do { x = Math.random(); a = altura(x); } while (Math.random() > .3 + .7 * a && ++tent < 6);
+      const vida = alea(.42, .8) * (.65 + .65 * a);
+      ps.push({ x: x * W, y: H + alea(0, H * .06), vx: vento * H * .25 + alea(-.12, .12) * H, vy: -H * alea(.95, 1.35) * (.75 + .45 * a), r: H * alea(.11, .2) * (.7 + .5 * a), vida, idade: 0, fase: alea(0, 6.3) });
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.clearRect(0, 0, W, H);
+    // brasa embaixo
+    if (env > 0) {
+      const g = ctx.createLinearGradient(0, H, 0, H * .72);
+      g.addColorStop(0, `rgba(255,150,40,${.5 * env})`); g.addColorStop(1, 'rgba(255,90,20,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, H * .72, W, H * .28);
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = ps.length - 1; i >= 0; i--) {
+      const p = ps[i];
+      p.idade += dt;
+      const k = p.idade / p.vida;
+      if (k >= 1) { ps.splice(i, 1); continue; }
+      // sobe tremulando: o ar quente balança de um lado para o outro e o vento leva
+      p.vx += Math.sin(t * 9 + p.fase + p.y * .05) * H * 1.6 * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy *= 1 - .4 * dt;
+      const cor = bolas[Math.min(bolas.length - 1, Math.floor(k * bolas.length * .95))];
+      const r = p.r * (1 - k * .6) * (k < .12 ? .45 + k / .12 * .55 : 1);
+      ctx.globalAlpha = Math.pow(1 - k, 1.3) * .5;
+      ctx.drawImage(cor, p.x - r, p.y - r, r * 2, r * 2);
+    }
+    ctx.globalAlpha = 1;
+    if (t < 3.9 && (ps.length || env > 0)) requestAnimationFrame(quadro);
+  };
+  requestAnimationFrame(quadro);
+  return cv;
 }
 function montarCartao(p, comAcoes) {
   const card = el('div', 'perfil-cartao');

@@ -3367,7 +3367,7 @@ body.arrastando-div, body.arrastando-div * { cursor: row-resize !important; user
 .ini-pilula .ic.mais { width: 0; margin: 0 -2px; opacity: 0; overflow: hidden; transition: width .25s var(--suave), opacity .15s, margin .25s var(--suave); }
 /* só com o mouse parado nos servidores (ou no próprio +); abre com atraso e fecha devagar, para a pílula não crescer debaixo do clique */
 .ini-pilula .ic.mais { transition-delay: .5s; }
-#barra-srv.mostra-mais .ic.mais, .ini-pilula .ic.mais:focus-visible { width: 32px; margin: 0; opacity: 1; transition-delay: 0s; }
+#barra-srv.mostra-mais .ic.mais, .ini-pilula .ic.mais:focus-visible { width: 32px; margin: 0; opacity: 1; transition-delay: .12s, .22s, .12s; } /* o + entra depois dos servidores: abre o lugar e só então aparece */
 .ini-pilula .ic.mais .icone-svg { width: 16px; height: 16px; }
 /* colunas com o mesmo vidro da barra (aro claro em vez da borda), sem desfoque ao vivo */
 .app > .vidro { border-color: transparent; box-shadow: inset 1px 1px 0 0 var(--vl-aro), inset -1px -1px 0 0 var(--vl-aro2), inset 0 0 16px -6px var(--vl-halo), 0 14px 30px -14px var(--sombra), 0 2px 6px -2px var(--sombra); }
@@ -4714,3 +4714,17 @@ input, textarea { caret-color: var(--acento); }
 .sala-corpo.chat-baixo:not(.sem-conversa):has(#telas:not(:empty)):not(:has(#telas > .tela:not(.tela-convite):not(.tocador.fora))) { grid-template-rows: minmax(96px, 210px) 8px minmax(0, 1fr); }
 .sala-corpo.chat-baixo:has(#telas:not(:empty)):not(:has(#telas > .tela:not(.tela-convite):not(.tocador.fora))) .convite-live { gap: 6px; padding: 12px; }
 .sala-corpo.chat-baixo:has(#telas:not(:empty)):not(:has(#telas > .tela:not(.tela-convite):not(.tocador.fora))) .convite-live .avatar { --tam: 40px; }
+/* janela pequena das configurações (na chamada): a lista de abas não sobe para baixo da barra (o título ficava cortado) */
+.dlg-config.janela .config-nav { margin-top: 0; }
+/* opções empilhadas (Efeito, por exemplo): cabem na largura, e as que não cabem descem para a linha de baixo */
+.opcao-linha.empilhada > .segmentos { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 2px; width: 100%; }
+.opcao-linha.empilhada > .segmentos .segmento { padding: 5px 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root.botoes-gel .opcao-linha.empilhada > .segmentos:has(> .segmento:nth-child(5)) { border-radius: 16px; }
+/* fechando em janela: o diálogo não anima (só a janela de dentro); o fundo perde o desfoque e some */
+.dlg-config.janela.fechando { animation: none !important; }
+.dlg-config.janela.fechando[open]::backdrop { backdrop-filter: none; animation: fundo-sai .17s ease-in forwards; }
+/* fogo de verdade (canvas): a chama ocupa a parte de baixo do cartão */
+.perfil-fx .fogo-cv { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 64%; }
+/* aparições de leve depois da animação de abrir: só uma ou duas, mais apagadas, sem faixa de luz nem brasa */
+.perfil-fx.sutil { filter: opacity(.55); }
+.perfil-fx.sutil::before, .perfil-fx.sutil::after { display: none; }

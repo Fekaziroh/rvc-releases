@@ -155,8 +155,7 @@ function botoesServidores(cls, marcar, clsMais) {
   const ids = servidoresDaBarra(), bts = [];
   for (const id of ids) {
     const b = el('button', cls + (marcar && id === st.srv ? ' sel' : '')); b.type = 'button'; b.dataset.srv = id;
-    // na chamada de um canal deste servidor ele já está na pílula da chamada: some da barra (volta com o mouse em cima, como o +)
-    if (st.sala && !st.privada && (st.salaSrv || 'geral') === id) b.classList.add('na-chamada');
+    // (o servidor da chamada fica na barra como os outros: antes sumia e só voltava com o mouse em cima)
     b.append(fotoServidor('doca-foto', id));
     const v = st.srv; st.srv = id;
     const nome = grupoAtual().nome, on = [...st.presenca.values()].filter((p) => (p.status !== 'inv' || p.sala) && doServidor(p)).length;
