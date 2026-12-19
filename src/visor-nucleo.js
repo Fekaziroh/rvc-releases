@@ -112,6 +112,7 @@ const udpRuim = new Set();
 function criarVisor(ip, porta, comSom = false, chave = '', udp = false, diretos = []) {
   const canvas = el('canvas', 'visor');
   const g = canvas.getContext('2d', { alpha: false, desynchronized: true });
+  const tsLive = []; // horário (µs) dos quadros mostrados no último segundo da live
   const v = { canvas, w: 0, h: 0, fps: 0, mbps: 0, erro: null, quadros: 0, bytes: 0, total: 0, fechado: false, temSom: false, volume: 1, via: '' };
   // para comparar TCP e UDP: quadros mostrados, travadas (imagem parada mais de 150 ms) e a maior delas
   const med = { ini: 0, quadros: 0, ultimo: 0, travadas: 0, maior: 0, parado: 0 };
@@ -142,6 +143,8 @@ function criarVisor(ip, porta, comSom = false, chave = '', udp = false, diretos 
         if (gap > med.maior) med.maior = gap;
       }
       med.ultimo = agora; med.ultTs = f.timestamp; med.quadros++;
+      if (f.timestamp < (tsLive[tsLive.length - 1] ?? 0)) tsLive.length = 0; // a live recomeçou (o relógio dela volta a zero)
+      tsLive.push(f.timestamp);
       v.w = f.displayWidth; v.h = f.displayHeight;
       f.close();
       v.quadros++;
@@ -290,7 +293,12 @@ function criarVisor(ip, porta, comSom = false, chave = '', udp = false, diretos 
   };
   let segundos = 0;
   const relogio = setInterval(() => {
-    v.fps = v.quadros; v.mbps = (v.bytes * 8) / 1e6; v.quadros = 0; v.bytes = 0;
+    // qps pelo relógio da live (o horário de cada quadro, de quem transmite): o atraso da rede e do relógio daqui não
+    // mexem no número; só cai quando falta quadro de verdade. Sem quadro neste segundo, 0.
+    const fim = tsLive[tsLive.length - 1] ?? 0;
+    while (tsLive.length && tsLive[0] <= fim - 1e6) tsLive.shift();
+    v.fps = v.quadros ? tsLive.length : 0;
+    v.mbps = (v.bytes * 8) / 1e6; v.quadros = 0; v.bytes = 0;
     if (++segundos % 60 === 0) resumir();
     if (Date.now() - janela.ini >= 20000) {
       // com perda na rede, o TCP trava mais que o UDP (teste de 30/11: 30% de perda, o UDP recuperava 98% e o TCP travava todo minuto).

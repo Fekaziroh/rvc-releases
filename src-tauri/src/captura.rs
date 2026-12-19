@@ -794,8 +794,13 @@ fn rodar_dentro(
             n_entrada += 1;
             pedidos -= 1;
             proximo += intervalo;
-            if agora > proximo + intervalo * 2 {
-                proximo = agora + intervalo; // atrasou demais: recomeça o ritmo
+            // a placa demorou para pedir o próximo (jogo ocupando a placa): até 4 quadros de atraso, recupera mandando
+            // os seguintes sem esperar (antes, com 2, já pulava, e a live ficava em 56 a 58 qps)
+            if agora > proximo + intervalo * 4 {
+                // atrasou demais: recomeça o ritmo, e o relógio da live anda junto com o tempo real
+                // (quem assiste conta os quadros por esse relógio: assim o que faltou aparece, e só isso)
+                n_entrada += (agora.duration_since(proximo).as_secs_f64() / intervalo.as_secs_f64()) as u64;
+                proximo = agora + intervalo;
             }
         } else {
             let espera = proximo.saturating_duration_since(Instant::now()).min(Duration::from_millis(1));
